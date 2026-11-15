@@ -7,5 +7,6 @@ admin.site.has_permission = lambda request: request.user.is_active and request.u
 urlpatterns = [
     path('admin/', admin.site.urls),
     path('api/auth/', include('accounts.urls')),
-    path('api/staff/', include("accounts.staff_urls"))
+    path('api/staff/', include("accounts.staff_urls")),
+    path("api/", include("catalog.urls")),
 ]
