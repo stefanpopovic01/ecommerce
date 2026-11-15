@@ -1,13 +1,18 @@
-from django.shortcuts import render
+from django.db.models import F, Max, Min, Q, Sum
+from django.db.models import Prefetch
+
 from rest_framework.views import APIView
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
+from rest_framework.generics import ListAPIView
 
-from .models import Category
+from .models import Category, Product, ProductImage
+from .serializers import ProductListSerializer
 
 
 
 class CategoryTreeView(APIView):
+    authentication_classes = []
     permission_classes = [AllowAny]
 
     def get(self, request):
@@ -32,3 +37,38 @@ class CategoryTreeView(APIView):
                 nodes[r['parent_id']]['children'].append(node)
 
         return Response(roots)
+
+
+
+class ProductListView(ListAPIView):
+    authentication_classes = []
+    permission_classes = [AllowAny]
+    serializer_class = ProductListSerializer
+
+    def get_queryset(self):
+
+        active_variants = Q(variants__is_active=True)
+
+        return (
+            Product.objects.filter(status=Product.Status.ACTIVE)
+            .select_related("category")
+            .annotate(
+                min_price=Min("variants__price", filter=active_variants),
+                max_price=Max("variants__price", filter=active_variants),
+                compare_at_price=Max("variants__compare_at_price", filter=active_variants),
+                available_stock=Sum(
+                    F("variants__inventory__quantity") - F("variants__inventory__reserved_quantity"),
+                    filter=active_variants,
+                ),
+            )
+            .filter(min_price__isnull=False)
+            .prefetch_related(
+                Prefetch(
+                    "images",
+                    queryset=ProductImage.objects.order_by("sort_order", "created_at")[:1],
+                    to_attr="primary_images",
+                )
+            )
+            .order_by("-created_at")
+        )
+
