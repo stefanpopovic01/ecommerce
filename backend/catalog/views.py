@@ -5,11 +5,11 @@ from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework.views import APIView
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
-from rest_framework.generics import ListAPIView
+from rest_framework.generics import ListAPIView, RetrieveAPIView
 from rest_framework.filters import OrderingFilter, SearchFilter
 
-from .models import Category, Product, ProductImage
-from .serializers import ProductListSerializer
+from .models import Category, Product, ProductImage, ProductVariant
+from .serializers import ProductListSerializer, ProductDetailSerializer, ProductListSerializer
 from .filters import ProductFilter
 
 
@@ -79,3 +79,26 @@ class ProductListView(ListAPIView):
             )
         )
 
+
+
+class ProductDetailView(RetrieveAPIView):
+    authentication_classes = []
+    permission_classes = [AllowAny]
+    serializer_class = ProductDetailSerializer
+    lookup_field = "slug"
+
+    def get_queryset(self):
+        return (
+            Product.objects.filter(status=Product.Status.ACTIVE)
+            .select_related("category__parent")
+            .prefetch_related(
+                Prefetch("images", queryset=ProductImage.objects.order_by("sort_order", "created_at")),
+                Prefetch(
+                    "variants",
+                    queryset=ProductVariant.objects.filter(is_active=True)
+                    .select_related("inventory")
+                    .order_by("created_at"),
+                    to_attr="active_variants",
+                ),
+            )
+        )
