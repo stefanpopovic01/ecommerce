@@ -53,7 +53,7 @@ class UserSerializer(serializers.ModelSerializer):
         fields = ['id', 'first_name', 'last_name', 'email', 'phone', 'email_verified_at', 'created_at', 'updated_at', 'has_password']
         read_only_fields = ["id", "email", "email_verified_at", "created_at", "updated_at"]
 
-    def get_has_password(self, obj):
+    def get_has_password(self, obj) -> bool:
         return obj.has_usable_password()
 
 
@@ -206,3 +206,21 @@ class AddressSerializer(serializers.ModelSerializer):
             )
 
         return attrs
+
+
+
+# --- Documentation-only serializers ----------------------------------------
+# Some views build their responses by hand, so these serializers only describe
+# the response shapes for the API docs.
+
+class DetailResponseSerializer(serializers.Serializer):
+    detail = serializers.CharField()
+
+
+class TokenPairSerializer(serializers.Serializer):
+    access = serializers.CharField()
+    refresh = serializers.CharField()
+
+
+class TokenPairWithUserSerializer(TokenPairSerializer):
+    user = UserSerializer()

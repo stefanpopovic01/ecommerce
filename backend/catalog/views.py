@@ -7,9 +7,10 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.generics import ListAPIView, RetrieveAPIView
 from rest_framework.filters import OrderingFilter, SearchFilter
+from drf_spectacular.utils import extend_schema
 
 from .models import Category, Product, ProductImage, ProductVariant
-from .serializers import CategoryDetailSerializer, ProductDetailSerializer, ProductListSerializer
+from .serializers import CategoryDetailSerializer, ProductDetailSerializer, ProductListSerializer, CategoryTreeNodeSerializer, SitemapSerializer
 from .filters import ProductFilter
 
 
@@ -17,6 +18,7 @@ class CategoryTreeView(APIView):
     authentication_classes = []
     permission_classes = [AllowAny]
 
+    @extend_schema(responses=CategoryTreeNodeSerializer(many=True), operation_id="categories_tree")
     def get(self, request):
 
         rows = list(Category.objects.values("id", "name", "slug", "parent_id"))
@@ -119,6 +121,7 @@ class SitemapView(APIView):
     authentication_classes = []
     permission_classes = [AllowAny]
 
+    @extend_schema(responses=SitemapSerializer)
     def get(self, request):
         products = Product.objects.filter(status=Product.Status.ACTIVE).values("slug", "updated_at")
         categories = Category.objects.values("slug", "updated_at")

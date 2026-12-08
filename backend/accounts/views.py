@@ -1,5 +1,4 @@
 import logging
-logger = logging.getLogger(__name__)
 
 from django.db import transaction
 from django.utils import timezone
@@ -12,12 +11,15 @@ from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenObtainPairView
-from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, OutstandingToken
+from drf_spectacular.utils import extend_schema
 
 from .models import User, Address
 from .services import get_or_create_google_user, send_verification_email, send_password_reset_email, reset_password, change_password, delete_account, send_account_deletion_email
 from .serializers import UserSerializer, RegisterSerializer, MyTokenObtainPairSerializer, DeleteAccountSerializer, GoogleLoginSerializer, VerifyEmailSerializer, PasswordResetRequestSerializer, PasswordResetConfirmSerializer, ChangePasswordSerializer
 from .serializers import AccountDeletionConfirmSerializer, AddressSerializer
+from .serializers import DetailResponseSerializer, TokenPairSerializer, TokenPairWithUserSerializer
+
+logger = logging.getLogger(__name__)
 
 
 
@@ -49,6 +51,7 @@ class MeView(generics.RetrieveUpdateDestroyAPIView):
     def get_object(self):
         return self.request.user
 
+    @extend_schema(request=DeleteAccountSerializer, responses={204: None})
     def destroy(self, request, *args, **kwargs):
         user = self.get_object()
 
@@ -78,6 +81,7 @@ class MeView(generics.RetrieveUpdateDestroyAPIView):
 class GoogleLoginView(APIView):
     permission_classes = [AllowAny]
 
+    @extend_schema(request=GoogleLoginSerializer, responses=TokenPairWithUserSerializer)
     def post(self, request):
         serializer = GoogleLoginSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -98,6 +102,7 @@ class GoogleLoginView(APIView):
 class VerifyEmailView(APIView):
     permission_classes = [AllowAny]
 
+    @extend_schema(request=VerifyEmailSerializer, responses=DetailResponseSerializer)
     def post(self, request):
         serializer = VerifyEmailSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -115,6 +120,7 @@ class ResendVerificationEmailView(APIView):
     throttle_classes = [ScopedRateThrottle] 
     throttle_scope = "email_verification"
 
+    @extend_schema(request=None, responses=DetailResponseSerializer)
     def post(self, request):
         if request.user.email_verified_at is not None:
             return Response({"detail": "Email already verified."}, status=status.HTTP_400_BAD_REQUEST)
@@ -129,6 +135,7 @@ class PasswordResetRequestView(APIView):
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "password_reset"
 
+    @extend_schema(request=PasswordResetRequestSerializer, responses=DetailResponseSerializer)
     def post(self, request):
         serializer = PasswordResetRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -152,6 +159,7 @@ class PasswordResetRequestView(APIView):
 class PasswordResetConfirmView(APIView):
     permission_classes = [AllowAny]
 
+    @extend_schema(request=PasswordResetConfirmSerializer, responses=DetailResponseSerializer)
     def post(self, request):
         serializer = PasswordResetConfirmSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -166,6 +174,7 @@ class ChangePasswordView(APIView):
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "password_change"
 
+    @extend_schema(request=ChangePasswordSerializer, responses=TokenPairSerializer)
     def post(self, request):
         if not request.user.has_usable_password():
             return Response(
@@ -187,6 +196,7 @@ class AccountDeletionRequestView(APIView):
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "account_deletion"
 
+    @extend_schema(request=None, responses=DetailResponseSerializer)
     def post(self, request):
         if request.user.has_usable_password():
             return Response(
@@ -200,6 +210,7 @@ class AccountDeletionRequestView(APIView):
 class AccountDeletionConfirmView(APIView):
     permission_classes = [AllowAny]
 
+    @extend_schema(request=AccountDeletionConfirmSerializer, responses={204: None})
     def post(self, request):
         serializer = AccountDeletionConfirmSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -215,6 +226,8 @@ class AddressViewSet(ModelViewSet):
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
 
     def get_queryset(self):
+        if getattr(self, "swagger_fake_view", False):  # API docs generation, no real user
+            return Address.objects.none()
         return Address.objects.filter(user=self.request.user).order_by(
             "-is_default_shipping", "-is_default_billing", "-created_at"
         )
@@ -263,4 +276,3 @@ class AddressViewSet(ModelViewSet):
             )
 
         serializer.save()
-

@@ -17,7 +17,7 @@ class StaffMeSerializer(serializers.ModelSerializer):
         fields = ["id", "email", "first_name", "last_name", "is_superuser", "groups", "permissions"]
         read_only_fields = fields
 
-    def get_permissions(self, obj):
+    def get_permissions(self, obj) -> list[str]:
         return sorted(obj.get_all_permissions())
 
 
@@ -45,10 +45,10 @@ class StaffUserDetailSerializer(serializers.ModelSerializer):
         read_only_fields = ["id", "email", "is_staff", "is_active", "groups",
                             "email_verified_at", "last_login", "created_at", "updated_at"]
 
-    def get_has_password(self, obj):
+    def get_has_password(self, obj) -> bool:
         return obj.has_usable_password()
 
-    def get_has_google(self, obj):
+    def get_has_google(self, obj) -> bool:
         return obj.oauth_accounts.exists()
 
 

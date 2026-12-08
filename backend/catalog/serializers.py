@@ -1,5 +1,6 @@
 from rest_framework import serializers
 from .models import Category, Product, ProductImage, ProductVariant
+from drf_spectacular.utils import extend_schema_field
 
 
 class ProductImageSerializer(serializers.ModelSerializer):
@@ -9,7 +10,7 @@ class ProductImageSerializer(serializers.ModelSerializer):
         model = ProductImage
         fields = ["id", "public_id", "alt_text"]
 
-    def get_public_id(self, obj):
+    def get_public_id(self, obj) -> str | None:
         return obj.image.public_id if obj.image else None
 
 
@@ -33,11 +34,12 @@ class ProductListSerializer(serializers.ModelSerializer):
         model = Product
         fields = ["id", "name", "slug", "category", "min_price", "max_price", "compare_at_price", "in_stock", "image"]
 
+    @extend_schema_field(ProductImageSerializer(allow_null=True))
     def get_image(self, obj):
         images = getattr(obj, "primary_images", [])
         return ProductImageSerializer(images[0]).data if images else None
 
-    def get_in_stock(self, obj):
+    def get_in_stock(self, obj) -> bool:
         return (obj.available_stock or 0) > 0
 
 
@@ -64,7 +66,7 @@ class ProductDetailImageSerializer(serializers.ModelSerializer):
         model = ProductImage
         fields = ["id", "public_id", "alt_text", "variant_id"]
 
-    def get_public_id(self, obj):
+    def get_public_id(self, obj) -> str | None:
         return obj.image.public_id if obj.image else None
 
 
@@ -81,10 +83,10 @@ class VariantSerializer(serializers.ModelSerializer):
         inv = getattr(obj, "inventory", None)
         return inv.quantity - inv.reserved_quantity if inv else 0
 
-    def get_in_stock(self, obj):
+    def get_in_stock(self, obj) -> bool:
         return self._available(obj) > 0
 
-    def get_low_stock(self, obj):
+    def get_low_stock(self, obj) -> bool:
         available = self._available(obj)
         return available > 0 and available <= obj.inventory.low_stock_threshold
 
@@ -108,3 +110,24 @@ class CategoryDetailSerializer(serializers.ModelSerializer):
     class Meta:
         model = Category
         fields = ["id", "name", "slug", "description", "parent"]
+
+
+# --- Documentation-only serializers ----------------------------------------
+# The category tree and sitemap views build their responses by hand, so these
+# serializers only describe the response shape for the API docs.
+
+class CategoryTreeNodeSerializer(serializers.Serializer):
+    id = serializers.UUIDField()
+    name = serializers.CharField()
+    slug = serializers.CharField()
+    children = serializers.ListField(child=serializers.DictField(), help_text="Nested categories, same shape.")
+
+
+class SitemapEntrySerializer(serializers.Serializer):
+    slug = serializers.CharField()
+    updated_at = serializers.DateTimeField()
+
+
+class SitemapSerializer(serializers.Serializer):
+    products = SitemapEntrySerializer(many=True)
+    categories = SitemapEntrySerializer(many=True)
