@@ -98,3 +98,13 @@ class ProductDetailSerializer(serializers.ModelSerializer):
         model = Product
         fields = ["id", "name", "slug", "description", "attributes", "meta_title", "meta_description",
                   "category", "images", "variants"]
+
+
+# --- Category detail ----------------------------------------------------------
+
+class CategoryDetailSerializer(serializers.ModelSerializer):
+    parent = ParentCategorySerializer(read_only=True)
+
+    class Meta:
+        model = Category
+        fields = ["id", "name", "slug", "description", "parent"]

@@ -9,7 +9,7 @@ from rest_framework.generics import ListAPIView, RetrieveAPIView
 from rest_framework.filters import OrderingFilter, SearchFilter
 
 from .models import Category, Product, ProductImage, ProductVariant
-from .serializers import ProductListSerializer, ProductDetailSerializer, ProductListSerializer
+from .serializers import CategoryDetailSerializer, ProductDetailSerializer, ProductListSerializer
 from .filters import ProductFilter
 
 
@@ -102,3 +102,24 @@ class ProductDetailView(RetrieveAPIView):
                 ),
             )
         )
+
+
+
+class CategoryDetailView(RetrieveAPIView):
+    """One category's name, description and parent: the header and SEO tags of a category page."""
+    authentication_classes = []
+    permission_classes = [AllowAny]
+    serializer_class = CategoryDetailSerializer
+    lookup_field = "slug"
+    queryset = Category.objects.select_related("parent")
+
+
+class SitemapView(APIView):
+    """Every public page's slug and last change, for the frontend's sitemap.xml."""
+    authentication_classes = []
+    permission_classes = [AllowAny]
+
+    def get(self, request):
+        products = Product.objects.filter(status=Product.Status.ACTIVE).values("slug", "updated_at")
+        categories = Category.objects.values("slug", "updated_at")
+        return Response({"products": list(products), "categories": list(categories)})
