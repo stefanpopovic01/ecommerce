@@ -1,14 +1,16 @@
 from django.db.models import F, Max, Min, Q, Sum
 from django.db.models import Prefetch
+from django_filters.rest_framework import DjangoFilterBackend
 
 from rest_framework.views import APIView
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.generics import ListAPIView
+from rest_framework.filters import OrderingFilter, SearchFilter
 
 from .models import Category, Product, ProductImage
 from .serializers import ProductListSerializer
-
+from .filters import ProductFilter
 
 
 class CategoryTreeView(APIView):
@@ -45,6 +47,12 @@ class ProductListView(ListAPIView):
     permission_classes = [AllowAny]
     serializer_class = ProductListSerializer
 
+    filter_backends = [DjangoFilterBackend, SearchFilter, OrderingFilter]
+    filterset_class = ProductFilter
+    search_fields = ["name", "description"]
+    ordering_fields = ["created_at", "min_price", "name"]
+    ordering = ["-created_at"]
+
     def get_queryset(self):
 
         active_variants = Q(variants__is_active=True)
@@ -69,6 +77,5 @@ class ProductListView(ListAPIView):
                     to_attr="primary_images",
                 )
             )
-            .order_by("-created_at")
         )
 
