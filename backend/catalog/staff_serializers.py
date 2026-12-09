@@ -1,6 +1,8 @@
 from rest_framework import serializers
 
-from .models import Category
+from .models import Category, Product, ProductVariant
+from .serializers import ProductDetailImageSerializer
+from .services import create_product
 
 
 # --- Categories -------------------------------------------------------------
@@ -46,4 +48,148 @@ class StaffCategorySerializer(serializers.ModelSerializer):
                 {"name": "A category with this name already exists at this level."}
             )
 
+        return attrs
+
+
+# --- Products ---------------------------------------------------------------
+
+class StaffCategoryRefSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Category
+        fields = ["id", "name"]
+
+
+class StaffProductListSerializer(serializers.ModelSerializer):
+    """One row in the dashboard's product table. Staff see stock numbers; customers never do."""
+    category = StaffCategoryRefSerializer(read_only=True)
+    min_price = serializers.DecimalField(max_digits=10, decimal_places=2, read_only=True)
+    max_price = serializers.DecimalField(max_digits=10, decimal_places=2, read_only=True)
+    variant_count = serializers.IntegerField(read_only=True)
+    available_stock = serializers.SerializerMethodField()
+    image = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Product
+        fields = ["id", "name", "slug", "status", "category", "min_price", "max_price",
+                  "variant_count", "available_stock", "image", "created_at", "updated_at"]
+
+    def get_available_stock(self, obj) -> int:
+        return obj.available_stock or 0
+
+    def get_image(self, obj) -> str | None:
+        images = getattr(obj, "primary_images", [])
+        return images[0].image.public_id if images and images[0].image else None
+
+
+class StaffVariantSerializer(serializers.ModelSerializer):
+    """A variant as staff see it: every variant, active or not, with its stock numbers."""
+    quantity = serializers.SerializerMethodField()
+    reserved_quantity = serializers.SerializerMethodField()
+    available = serializers.SerializerMethodField()
+    low_stock_threshold = serializers.SerializerMethodField()
+
+    class Meta:
+        model = ProductVariant
+        fields = ["id", "sku", "price", "compare_at_price", "attributes", "weight_grams", "is_active",
+                  "quantity", "reserved_quantity", "available", "low_stock_threshold"]
+
+    def _inv(self, obj):
+        return getattr(obj, "inventory", None)
+
+    def get_quantity(self, obj) -> int:
+        inv = self._inv(obj)
+        return inv.quantity if inv else 0
+
+    def get_reserved_quantity(self, obj) -> int:
+        inv = self._inv(obj)
+        return inv.reserved_quantity if inv else 0
+
+    def get_available(self, obj) -> int:
+        inv = self._inv(obj)
+        return inv.quantity - inv.reserved_quantity if inv else 0
+
+    def get_low_stock_threshold(self, obj) -> int | None:
+        inv = self._inv(obj)
+        return inv.low_stock_threshold if inv else None
+
+
+class StaffProductDetailSerializer(serializers.ModelSerializer):
+    category = StaffCategoryRefSerializer(read_only=True)
+    variants = StaffVariantSerializer(many=True, read_only=True)
+    images = ProductDetailImageSerializer(many=True, read_only=True)
+
+    class Meta:
+        model = Product
+        fields = ["id", "name", "slug", "status", "category", "description", "attributes",
+                  "meta_title", "meta_description", "variants", "images", "created_at", "updated_at"]
+
+
+class VariantInputSerializer(serializers.Serializer):
+    """One variant in the create-product request."""
+    sku = serializers.CharField(max_length=255)
+    price = serializers.DecimalField(max_digits=10, decimal_places=2, min_value=0)
+    compare_at_price = serializers.DecimalField(max_digits=10, decimal_places=2, required=False, allow_null=True)
+    attributes = serializers.DictField(required=False, default=dict)
+    weight_grams = serializers.IntegerField(required=False, allow_null=True, min_value=0)
+    is_active = serializers.BooleanField(required=False, default=True)
+    stock = serializers.IntegerField(required=False, default=0, min_value=0)
+
+    def validate(self, attrs):
+        compare = attrs.get("compare_at_price")
+        if compare is not None and compare <= attrs["price"]:
+            raise serializers.ValidationError(
+                {"compare_at_price": "The original price must be higher than the price."}
+            )
+        return attrs
+
+
+def check_can_be_active(status, has_active_variant):
+    """Publishing rule: an active product needs at least one active variant to sell."""
+    if status == Product.Status.ACTIVE and not has_active_variant:
+        raise serializers.ValidationError(
+            {"status": "A product needs at least one active variant before it can be active."}
+        )
+
+
+class StaffProductCreateSerializer(serializers.ModelSerializer):
+    category = serializers.PrimaryKeyRelatedField(queryset=Category.objects.all(), allow_null=True, required=False)
+    variants = VariantInputSerializer(many=True, allow_empty=False)
+
+    class Meta:
+        model = Product
+        fields = ["name", "slug", "status", "category", "description", "attributes",
+                  "meta_title", "meta_description", "variants"]
+
+    def validate_variants(self, variants):
+        skus = [v["sku"] for v in variants]
+        if len(skus) != len(set(skus)):
+            raise serializers.ValidationError("The same SKU appears more than once.")
+        taken = list(ProductVariant.objects.filter(sku__in=skus).values_list("sku", flat=True))
+        if taken:
+            raise serializers.ValidationError(f"SKU already used by another product: {', '.join(sorted(taken))}")
+        return variants
+
+    def validate(self, attrs):
+        check_can_be_active(
+            attrs.get("status", Product.Status.DRAFT),
+            any(v["is_active"] for v in attrs["variants"]),
+        )
+        return attrs
+
+    def create(self, validated_data):
+        return create_product(**validated_data, user=self.context["request"].user)
+
+
+class StaffProductUpdateSerializer(serializers.ModelSerializer):
+    """Edit the product itself. Variants, stock and images have their own endpoints."""
+    category = serializers.PrimaryKeyRelatedField(queryset=Category.objects.all(), allow_null=True, required=False)
+
+    class Meta:
+        model = Product
+        fields = ["name", "slug", "status", "category", "description", "attributes",
+                  "meta_title", "meta_description"]
+
+    def validate(self, attrs):
+        if "status" in attrs:
+            check_can_be_active(attrs["status"], self.instance.variants.filter(is_active=True).exists())
         return attrs

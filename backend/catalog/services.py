@@ -6,7 +6,8 @@ from .inventory import receive_stock
 
 @transaction.atomic
 def create_product(*, name, slug, variants, category=None, description="",
-                   status=Product.Status.DRAFT, attributes=None, user=None):
+                   status=Product.Status.DRAFT, attributes=None, meta_title="",
+                   meta_description="", user=None):
     """Create a product with its variants, an inventory row for each, and initial stock."""
     if not variants:
         raise ValueError("A product needs at least one variant.")
@@ -18,6 +19,7 @@ def create_product(*, name, slug, variants, category=None, description="",
     product = Product.objects.create(
         category=category, name=name, slug=slug, description=description,
         status=status, attributes=attributes or {},
+        meta_title=meta_title, meta_description=meta_description,
     )
 
     for v in variants:

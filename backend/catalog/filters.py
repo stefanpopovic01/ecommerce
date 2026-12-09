@@ -1,6 +1,7 @@
 import django_filters
+from django.db.models import Exists, OuterRef, Q
 
-from .models import Category, Product
+from .models import Category, Product, ProductVariant
 
 
 class ProductFilter(django_filters.FilterSet):
@@ -68,3 +69,34 @@ class ProductFilter(django_filters.FilterSet):
         if value:
             return queryset.filter(compare_at_price__isnull=False)
         return queryset
+
+
+class StaffProductFilter(django_filters.FilterSet):
+    """
+    Filters for the staff product list (all statuses):
+
+        ?search=majica           name or any variant's SKU contains the text
+        ?status=draft            draft / active / archived
+        ?category=<uuid>         exactly this category (no subcategories)
+        ?in_stock=false          only products with nothing left to sell
+    """
+
+    search = django_filters.CharFilter(method="filter_search")
+    status = django_filters.ChoiceFilter(choices=Product.Status.choices)
+    category = django_filters.UUIDFilter(field_name="category_id")
+    in_stock = django_filters.BooleanFilter(method="filter_in_stock")
+
+    class Meta:
+        model = Product
+        fields = []
+
+    def filter_search(self, queryset, name, value):
+        # Exists() checks the SKUs in a subquery instead of joining variants again,
+        # so the annotated sums (stock, prices) aren't multiplied by the extra join.
+        sku_match = ProductVariant.objects.filter(product=OuterRef("pk"), sku__icontains=value)
+        return queryset.filter(Q(name__icontains=value) | Q(Exists(sku_match)))
+
+    def filter_in_stock(self, queryset, name, value):
+        if value:
+            return queryset.filter(available_stock__gt=0)
+        return queryset.filter(Q(available_stock__lte=0) | Q(available_stock__isnull=True))
