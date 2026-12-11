@@ -158,6 +158,7 @@ class Command(BaseCommand):
         parser.add_argument("--reset", action="store_true", help="Delete the existing catalog first.")
 
     def handle(self, *args, **options):
+        self.create_shipping_methods()
         if options["reset"]:
             if not settings.DEBUG:
                 raise CommandError("Refusing to delete the catalog with DEBUG=False (production?).")
@@ -177,6 +178,18 @@ class Command(BaseCommand):
             f"Seeded {Category.objects.count()} categories, {Product.objects.count()} products "
             f"and {Collection.objects.count()} collection."
         ))
+
+    def create_shipping_methods(self):
+        """Two defaults every shop starts with; staff change them in the dashboard."""
+        from shipping.models import ShippingMethod
+
+        if ShippingMethod.objects.exists():
+            return
+        ShippingMethod.objects.create(name="Dostava na adresu", estimated_days_min=2, estimated_days_max=3,
+                                      price=Decimal("450.00"), free_over=Decimal("5000.00"), sort_order=1)
+        ShippingMethod.objects.create(name="Lično preuzimanje", description="U radnji, radnim danima 9–17h",
+                                      price=Decimal("0.00"), requires_address=False, sort_order=2)
+        self.stdout.write("Created default shipping methods.")
 
     def reset(self):
         with transaction.atomic():

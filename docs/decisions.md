@@ -39,3 +39,25 @@ Products in a collection carry a position, and `?collection=` sorts by it by def
 **One active cart per customer, enforced by the database.** A partial unique constraint (`user` where `status = 'active'`) plus a check that every cart has a user or a token. Old carts stay as `converted`/`abandoned` rows for later analytics instead of being deleted.
 
 **Cart changes lock the cart row.** `add_item`, `set_quantity` and `merge_guest_cart` take `select_for_update()` on the cart. Without it, two fast clicks on "add to cart" both try to insert the same line and one fails on the unique constraint (tested: `test_cart_concurrency.py`).
+
+## Shipping
+
+**Couriers sit behind one interface, so the app isn't tied to any courier.** 
+
+Orders and the dashboard only call `get_provider(code)` and the `CourierProvider` methods (`create_shipment`, `get_label`, `track`, `cancel`) in `shipping/couriers.py`. Each courier is one class registered in `PROVIDERS`. The `manual` provider (staff type in the tracking number from the courier's own website) works with any courier, so every shop can launch without an integration. A real courier means writing one adapter, with its API keys in that client's environment variables. The interface will probably change a bit when the first real adapter is written. That's expected.
+
+**The list of couriers lives in code, not in the database or in model choices.** 
+
+A method's `courier` is checked with a validator against `PROVIDERS`, not with `choices=`, so adding a courier needs no migration. Staff can't pick a courier that has no adapter.
+
+**Shipping price is flat, with an optional free-shipping threshold.** 
+
+`price_for(subtotal)` is the single place that rule lives, and checkout will call it. "Free over" means *at least*: 5000 exactly ships free. Weight or zone pricing gets added only when a client needs it.
+
+**Shipping methods are deactivated, never deleted.** 
+
+Old orders point to them. Orders also keep their own copy of the name and price, so editing a method never changes past orders.
+
+**In-store pickup is just a method with `requires_address = False`.** 
+
+Checkout will skip the address for it.

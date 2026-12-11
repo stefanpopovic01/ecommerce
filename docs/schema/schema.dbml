@@ -246,13 +246,18 @@ Table order_status_history {
 
 Table shipping_methods {
   id uuid [primary key, default: `gen_random_uuid()`]
-  name varchar [not null]
-  price numeric(10, 2) [not null]
-  estimated_days_min integer
-  estimated_days_max integer
-  is_active boolean [not null, default: true]
-  created_at timestamp [default: `now()`]
-  updated_at timestamp [default: `now()`]
+  name varchar(100) [not null]
+  description varchar(255) [not null, default: '', note: 'Only what days cannot say: pickup hours, "Samo za Beograd"']
+  estimated_days_min smallint [note: 'Working days. NULL = not shown']
+  estimated_days_max smallint [note: 'CHECK min <= max']
+  price numeric(10, 2) [not null, note: 'CHECK >= 0']
+  free_over numeric(10, 2) [note: 'Free when cart subtotal >= this. NULL = never free. CHECK > 0']
+  requires_address boolean [not null, default: true, note: 'false = in-store pickup']
+  courier varchar(30) [not null, default: 'manual', note: 'Provider code from shipping/couriers.py']
+  is_active boolean [not null, default: true, note: 'Deactivate, never delete']
+  sort_order integer [not null, default: 0]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
 }
 
 Table shipments {
