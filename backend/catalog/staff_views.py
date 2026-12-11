@@ -1,7 +1,7 @@
 from django.db.models import Count, F, Max, Min, Prefetch, Q, Sum
 from django_filters.rest_framework import DjangoFilterBackend
 from drf_spectacular.utils import extend_schema, extend_schema_view
-from rest_framework import status, viewsets
+from rest_framework import mixins, status, viewsets
 from rest_framework.filters import OrderingFilter
 from rest_framework.permissions import IsAdminUser
 from rest_framework.response import Response
@@ -16,6 +16,8 @@ from .staff_serializers import (
     StaffProductDetailSerializer,
     StaffProductListSerializer,
     StaffProductUpdateSerializer,
+    StaffVariantSerializer,
+    StaffVariantWriteSerializer,
 )
 
 
@@ -123,3 +125,41 @@ class StaffProductViewSet(viewsets.ModelViewSet):
         serializer.is_valid(raise_exception=True)
         product = serializer.save()
         return self._detail_response(product, status.HTTP_200_OK)
+
+
+# --- Variants ---------------------------------------------------------------
+
+@extend_schema_view(
+    create=extend_schema(request=StaffVariantWriteSerializer, responses={201: StaffVariantSerializer}),
+    partial_update=extend_schema(request=StaffVariantWriteSerializer, responses=StaffVariantSerializer),
+)
+class StaffVariantViewSet(mixins.CreateModelMixin, mixins.RetrieveModelMixin,
+                          mixins.UpdateModelMixin, viewsets.GenericViewSet):
+    """
+    Add a variant to a product, view it, edit it, deactivate it (PATCH is_active=false).
+
+    No list (a product's variants come with the product detail) and no delete:
+    stock history and orders point at variants, so they're deactivated instead.
+    """
+    permission_classes = [IsAdminUser, StrictModelPermissions]
+    http_method_names = ["get", "post", "patch"]
+    queryset = ProductVariant.objects.select_related("inventory", "product")
+
+    def get_serializer_class(self):
+        if self.action == "retrieve":
+            return StaffVariantSerializer
+        return StaffVariantWriteSerializer
+
+    def _variant_response(self, variant, status_code):
+        variant = self.get_queryset().get(pk=variant.pk)  # reload with its inventory
+        return Response(StaffVariantSerializer(variant).data, status=status_code)
+
+    def create(self, request, *args, **kwargs):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        return self._variant_response(serializer.save(), status.HTTP_201_CREATED)
+
+    def partial_update(self, request, *args, **kwargs):
+        serializer = self.get_serializer(self.get_object(), data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        return self._variant_response(serializer.save(), status.HTTP_200_OK)

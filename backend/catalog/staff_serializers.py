@@ -2,7 +2,7 @@ from rest_framework import serializers
 
 from .models import Category, Product, ProductVariant
 from .serializers import ProductDetailImageSerializer
-from .services import create_product
+from .services import add_variant, create_product
 
 
 # --- Categories -------------------------------------------------------------
@@ -135,11 +135,7 @@ class VariantInputSerializer(serializers.Serializer):
     stock = serializers.IntegerField(required=False, default=0, min_value=0)
 
     def validate(self, attrs):
-        compare = attrs.get("compare_at_price")
-        if compare is not None and compare <= attrs["price"]:
-            raise serializers.ValidationError(
-                {"compare_at_price": "The original price must be higher than the price."}
-            )
+        check_compare_at_price(attrs["price"], attrs.get("compare_at_price"))
         return attrs
 
 
@@ -193,3 +189,56 @@ class StaffProductUpdateSerializer(serializers.ModelSerializer):
         if "status" in attrs:
             check_can_be_active(attrs["status"], self.instance.variants.filter(is_active=True).exists())
         return attrs
+
+
+# --- Variants ---------------------------------------------------------------
+
+def check_compare_at_price(price, compare_at_price):
+    if compare_at_price is not None and compare_at_price <= price:
+        raise serializers.ValidationError(
+            {"compare_at_price": "The original price must be higher than the price."}
+        )
+
+
+class StaffVariantWriteSerializer(serializers.ModelSerializer):
+    """
+    Create a variant for an existing product (POST, with `product` and optional starting `stock`)
+    or edit one (PATCH). Stock can't be changed here: use the stock endpoints, so it's logged.
+    """
+    product = serializers.PrimaryKeyRelatedField(queryset=Product.objects.all())
+    price = serializers.DecimalField(max_digits=10, decimal_places=2, min_value=0)
+    stock = serializers.IntegerField(write_only=True, required=False, default=0, min_value=0)
+
+    class Meta:
+        model = ProductVariant
+        fields = ["product", "sku", "price", "compare_at_price", "attributes", "weight_grams",
+                  "is_active", "stock"]
+
+    def get_fields(self):
+        fields = super().get_fields()
+        if self.instance is not None:
+            # Editing: the variant can't move to another product, and stock has its own endpoints.
+            fields["product"].read_only = True
+            fields.pop("stock")
+        return fields
+
+    def validate(self, attrs):
+        # On PATCH, fields not sent keep their current value.
+        price = attrs.get("price", getattr(self.instance, "price", None))
+        compare = attrs.get("compare_at_price", getattr(self.instance, "compare_at_price", None))
+        check_compare_at_price(price, compare)
+
+        # Don't leave an active product with nothing to sell.
+        if self.instance and attrs.get("is_active") is False and self.instance.is_active:
+            product = self.instance.product
+            others_active = product.variants.filter(is_active=True).exclude(pk=self.instance.pk).exists()
+            if product.status == Product.Status.ACTIVE and not others_active:
+                raise serializers.ValidationError(
+                    {"is_active": "This is the product's last active variant. "
+                                  "Set the product to draft or archived first."}
+                )
+        return attrs
+
+    def create(self, validated_data):
+        product = validated_data.pop("product")
+        return add_variant(product, user=self.context["request"].user, **validated_data)
