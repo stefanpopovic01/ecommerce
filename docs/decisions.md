@@ -13,3 +13,7 @@ Same reason as products: stock history and orders point at them. An active produ
 ## Stock and prices have separate permissions
 
 Editing a variant (`change_productvariant`) doesn't allow changing its stock (`change_inventory`), so catalog staff and warehouse staff can be given different access. Stock only changes through the receive and adjust endpoints, never directly, including in the Django admin, so every change is in the stock history.
+
+## Images upload straight from the browser to Cloudinary
+
+The backend only signs each upload and then stores the returned `public_id`; files never pass through our server. The API secret never leaves the server, and the signature covers the folder and expires after about an hour. Only images in the `products/` folder can be attached.
