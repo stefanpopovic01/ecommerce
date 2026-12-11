@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from .models import Category, Product, ProductVariant
+from .models import Category, Inventory, Product, ProductVariant, StockMovement
 from .serializers import ProductDetailImageSerializer
 from .services import add_variant, create_product
 
@@ -242,3 +242,47 @@ class StaffVariantWriteSerializer(serializers.ModelSerializer):
     def create(self, validated_data):
         product = validated_data.pop("product")
         return add_variant(product, user=self.context["request"].user, **validated_data)
+
+
+# --- Stock ------------------------------------------------------------------
+
+class ReceiveStockSerializer(serializers.Serializer):
+    quantity = serializers.IntegerField(min_value=1, help_text="Units that arrived.")
+    note = serializers.CharField(required=False, allow_blank=True, default="", max_length=500)
+
+
+class AdjustStockSerializer(serializers.Serializer):
+    quantity = serializers.IntegerField(min_value=0, help_text="The real count on the shelf.")
+    note = serializers.CharField(required=False, allow_blank=True, default="", max_length=500)
+
+
+class StockMovementSerializer(serializers.ModelSerializer):
+    created_by = serializers.SerializerMethodField()
+
+    class Meta:
+        model = StockMovement
+        fields = ["id", "reason", "quantity_change", "reserved_change", "quantity_after",
+                  "reserved_after", "note", "created_by", "created_at"]
+
+    def get_created_by(self, obj) -> str | None:
+        return obj.created_by.email if obj.created_by else None  # None: done by the system
+
+
+class StaffProductRefSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Product
+        fields = ["id", "name", "slug"]
+
+
+class LowStockSerializer(serializers.ModelSerializer):
+    """A variant that's running out, for the dashboard's 'needs reordering' list."""
+    product = StaffProductRefSerializer(read_only=True)
+    quantity = serializers.IntegerField(source="inventory.quantity", read_only=True)
+    reserved_quantity = serializers.IntegerField(source="inventory.reserved_quantity", read_only=True)
+    available = serializers.IntegerField(read_only=True)
+    low_stock_threshold = serializers.IntegerField(source="inventory.low_stock_threshold", read_only=True)
+
+    class Meta:
+        model = ProductVariant
+        fields = ["id", "sku", "attributes", "product", "quantity", "reserved_quantity",
+                  "available", "low_stock_threshold"]

@@ -1,15 +1,17 @@
 from django.db.models import Count, F, Max, Min, Prefetch, Q, Sum
 from django_filters.rest_framework import DjangoFilterBackend
 from drf_spectacular.utils import extend_schema, extend_schema_view
-from rest_framework import mixins, status, viewsets
+from rest_framework import generics, mixins, status, viewsets
+from rest_framework.decorators import action
 from rest_framework.filters import OrderingFilter
 from rest_framework.permissions import IsAdminUser
 from rest_framework.response import Response
 
-from core.permissions import StrictModelPermissions
+from core.permissions import StrictModelPermissions, require_perm
 
 from .filters import StaffProductFilter
-from .models import Category, Product, ProductImage, ProductVariant
+from .inventory import InsufficientStock, adjust_stock, receive_stock
+from .models import Category, Product, ProductImage, ProductVariant, StockMovement
 from .staff_serializers import (
     StaffCategorySerializer,
     StaffProductCreateSerializer,
@@ -18,6 +20,10 @@ from .staff_serializers import (
     StaffProductUpdateSerializer,
     StaffVariantSerializer,
     StaffVariantWriteSerializer,
+    AdjustStockSerializer,
+    LowStockSerializer,
+    ReceiveStockSerializer,
+    StockMovementSerializer,
 )
 
 
@@ -163,3 +169,60 @@ class StaffVariantViewSet(mixins.CreateModelMixin, mixins.RetrieveModelMixin,
         serializer = self.get_serializer(self.get_object(), data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
         return self._variant_response(serializer.save(), status.HTTP_200_OK)
+
+    # --- Stock actions: the only way staff change stock, so every change is logged ---
+
+    @extend_schema(request=ReceiveStockSerializer, responses=StaffVariantSerializer)
+    @action(detail=True, methods=["post"],
+            permission_classes=[IsAdminUser, require_perm("catalog.change_inventory")])
+    def receive(self, request, pk=None):
+        """A delivery arrived: add units to the shelf."""
+        variant = self.get_object()
+        serializer = ReceiveStockSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        receive_stock(variant, serializer.validated_data["quantity"],
+                      user=request.user, note=serializer.validated_data["note"])
+        return self._variant_response(variant, status.HTTP_200_OK)
+
+    @extend_schema(request=AdjustStockSerializer, responses=StaffVariantSerializer)
+    @action(detail=True, methods=["post"],
+            permission_classes=[IsAdminUser, require_perm("catalog.change_inventory")])
+    def adjust(self, request, pk=None):
+        """Stock count correction: set the shelf quantity to what was actually counted."""
+        variant = self.get_object()
+        serializer = AdjustStockSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            adjust_stock(variant, serializer.validated_data["quantity"],
+                         user=request.user, note=serializer.validated_data["note"])
+        except InsufficientStock as e:
+            return Response({"quantity": [str(e)]}, status=status.HTTP_400_BAD_REQUEST)
+        return self._variant_response(variant, status.HTTP_200_OK)
+
+    @extend_schema(responses=StockMovementSerializer(many=True))
+    @action(detail=True, methods=["get"], url_path="stock-history",
+            permission_classes=[IsAdminUser, require_perm("catalog.view_stockmovement")])
+    def stock_history(self, request, pk=None):
+        """Every stock change for this variant, newest first."""
+        variant = self.get_object()
+        movements = StockMovement.objects.filter(variant=variant).select_related("created_by")
+        page = self.paginate_queryset(movements)
+        return self.get_paginated_response(StockMovementSerializer(page, many=True).data)
+
+
+class StaffLowStockView(generics.ListAPIView):
+    """
+    Active variants of active products that are at or below their low-stock threshold
+    (sold out included), emptiest first: the dashboard's "needs reordering" list.
+    """
+    permission_classes = [IsAdminUser, require_perm("catalog.view_inventory")]
+    serializer_class = LowStockSerializer
+
+    def get_queryset(self):
+        return (
+            ProductVariant.objects.filter(is_active=True, product__status=Product.Status.ACTIVE)
+            .select_related("product", "inventory")
+            .annotate(available=F("inventory__quantity") - F("inventory__reserved_quantity"))
+            .filter(available__lte=F("inventory__low_stock_threshold"))
+            .order_by("available", "sku")
+        )
