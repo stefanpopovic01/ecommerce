@@ -38,6 +38,7 @@ INSTALLED_APPS = [
     "drf_spectacular",
     'accounts',
     "catalog",
+    "cart"
 ]
 
 MIDDLEWARE = [
@@ -144,6 +145,7 @@ REST_FRAMEWORK = {
         "login": "10/min",
         "register": "5/hour",
         "account_deletion": "3/hour",
+        "cart": "120/min"
     },
     "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
     'PAGE_SIZE': 25,

@@ -25,3 +25,17 @@ Groups are created with `python manage.py setup_groups`, not clicked together in
 ## Collection pages keep the order staff chose
 
 Products in a collection carry a position, and `?collection=` sorts by it by default. The filter uses `Exists()`/`Subquery()` rather than a join, so price and stock totals stay correct.
+
+## Cart
+
+**The cart checks stock but doesn't reserve it.** Adding to cart only confirms the quantity is available right now (on_hand − reserved). Stock gets reserved at checkout, when the order is created. Reserving on add-to-cart would let abandoned carts lock up stock for days, and anyone could empty the shop by filling carts. The trade-off: two people can have the last item in their carts and only the first to check out gets it. The cart response flags this (`issue: "out_of_stock"` / `"not_enough_stock"`) so the frontend can warn before checkout.
+
+**Carts always show the current price.** `price_at_add` is stored only to tell the customer "the price changed since you added this" (`price_changed`). Totals use today's price. The price that's legally binding gets frozen on the order, not the cart.
+
+**Guest carts use a random token, not a session.** The API is stateless (JWT), so a guest cart is found by the `X-Cart-Token` header (32 random bytes, unguessable). The frontend stores it and sends it back. Logged-in customers don't need a token; their cart is found through their account, so it follows them across devices. CORS must allow the `X-Cart-Token` header once the frontend is on another domain.
+
+**Merging after login is an explicit call.** After login the frontend calls `POST /api/cart/merge/` with the guest token. Guest quantities are added to the customer's cart, capped at available stock (but the customer's own quantities are never reduced), items no longer for sale are dropped, and the guest cart is marked `converted` so its token stops working. Calling it twice changes nothing. Kept out of the login view so login stays about authentication only.
+
+**One active cart per customer, enforced by the database.** A partial unique constraint (`user` where `status = 'active'`) plus a check that every cart has a user or a token. Old carts stay as `converted`/`abandoned` rows for later analytics instead of being deleted.
+
+**Cart changes lock the cart row.** `add_item`, `set_quantity` and `merge_guest_cart` take `select_for_update()` on the cart. Without it, two fast clicks on "add to cart" both try to insert the same line and one fails on the unique constraint (tested: `test_cart_concurrency.py`).
