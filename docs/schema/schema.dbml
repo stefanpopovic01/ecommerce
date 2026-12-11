@@ -1,199 +1,256 @@
+// =====================================================================
+// E-commerce backend schema
+//
+// Conventions (apply to every table):
+// - Real table names are Django's app_model names (accounts_user, catalog_product...).
+// - Text columns are NOT NULL DEFAULT '' (never NULL); JSON columns default to '{}'.
+// - "Enums" are varchar + Django choices, not Postgres enum types (new value = no migration).
+// - Timestamps are timestamptz (Django USE_TZ = True).
+// - Defaults shown are applied by Django when it creates a row, not by the database.
+//
+// Sections 1-4 match the database. Section 5 is not built yet and will be
+// revised as each part is built (orders: COD redesign, shipments: courier providers).
+// =====================================================================
+
+
+// ---------------------------------------------------------------------
+// 1. ACCOUNTS
+// ---------------------------------------------------------------------
+
 Table users {
   id uuid [primary key, default: `gen_random_uuid()`]
-  email varchar [unique, not null]
-  password varchar(128) [not null]
+  email varchar(254) [unique, not null]
+  password varchar(128) [not null, note: 'Django hash; unusable for Google-only accounts']
   first_name varchar(150) [not null]
   last_name varchar(150) [not null]
-  phone varchar
-  email_verified_at timestamp
-  created_at timestamp [default: `now()`]
-  updated_at timestamp [default: `now()`]
+  phone varchar(128) [not null, default: '', note: 'E.164 via phonenumber-field']
+  email_verified_at timestamptz [note: 'NULL = not verified']
+  is_active boolean [not null, default: true, note: 'false = deactivated/deleted account, cannot log in']
+  is_staff boolean [not null, default: false, note: 'can use the staff API/dashboard; what they can do comes from groups']
+  is_superuser boolean [not null, default: false, note: 'all permissions; developer/owner only']
+  last_login timestamptz
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    `lower(email)` [unique, name: 'unique_user_email_ci', note: 'Marko@x.rs and marko@x.rs are the same account']
+  }
+  Note: 'Groups and permissions use Django tables: accounts_user_groups, accounts_user_user_permissions, auth_group, auth_permission'
 }
 
 Table oauth_accounts {
   id uuid [primary key, default: `gen_random_uuid()`]
   user_id uuid [ref: > users.id, not null]
-  provider varchar [not null]
-  provider_user_id varchar [not null] // Google "sub", stable account ID
-  email varchar [not null]
-  created_at timestamp [default: `now()`]
-  updated_at timestamp [default: `now()`]
+  provider varchar(20) [not null, note: 'google']
+  provider_user_id varchar(255) [not null, note: 'Google "sub", stable account ID']
+  email varchar(254) [not null]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
 
   indexes {
-    (provider, provider_user_id) [unique]
+    (provider, provider_user_id) [unique, name: 'unique_oauth_identity']
   }
 }
 
 Table addresses {
   id uuid [primary key, default: `gen_random_uuid()`]
   user_id uuid [ref: > users.id, not null]
-  label varchar // for example Home, Work etc
-  full_name varchar [not null]
-  line1 varchar [not null] // main street address
-  line2 varchar // optional extra bit: apartment, floor
-  city varchar [not null]
-  state varchar
-  postal_code varchar [not null]
+  label varchar(150) [not null, default: '', note: 'e.g. Kuća, Posao']
+  full_name varchar(256) [not null]
+  line1 varchar(256) [not null, note: 'main street address']
+  line2 varchar(256) [not null, default: '', note: 'apartment, floor']
+  city varchar(256) [not null]
+  state varchar(256) [not null, default: '']
+  postal_code varchar(64) [not null]
   country varchar(2) [not null, note: 'ISO 3166-1 alpha-2, e.g. RS']
-  phone varchar
+  phone varchar(128) [not null, default: '', note: 'E.164 via phonenumber-field']
   is_default_shipping boolean [not null, default: false]
   is_default_billing boolean [not null, default: false]
-  created_at timestamp [default: `now()`]
-  updated_at timestamp [default: `now()`]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
 
   indexes {
-    user_id [note: 'partial unique where is_default_shipping = true (enforced in Django Meta)'] // implement in Django - only one default shipping and billing address per user
-    user_id [note: 'partial unique where is_default_billing = true (enforced in Django Meta)']
+    user_id [unique, name: 'unique_default_shipping_user', note: 'partial: WHERE is_default_shipping']
+    user_id [unique, name: 'unique_default_billing_user', note: 'partial: WHERE is_default_billing']
   }
 }
+
+
+// ---------------------------------------------------------------------
+// 2. CATALOG
+// ---------------------------------------------------------------------
 
 Table categories {
   id uuid [primary key, default: `gen_random_uuid()`]
   parent_id uuid [ref: >? categories.id]
-  name varchar [not null]
-  slug varchar [unique, not null]
-  description text 
+  name varchar(128) [not null]
+  slug varchar(128) [unique, not null]
+  description text [not null, default: '']
   sort_order integer [not null, default: 0]
-  created_at timestamp [default: `now()`]
-  updated_at timestamp [default: `now()`]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (`lower(name)`, parent_id) [unique, name: 'unique_category_name_per_parent', note: 'NULLS NOT DISTINCT: also unique among top-level categories']
+  }
 }
 
 Table products {
   id uuid [primary key, default: `gen_random_uuid()`]
   category_id uuid [ref: >? categories.id]
-  name varchar [not null]
-  slug varchar [unique, not null]
-  description text 
-  status product_status [not null, default: 'draft']
-  attributes jsonb
-  meta_title varchar
-  meta_description text
-  created_at timestamp [default: `now()`]
-  updated_at timestamp [default: `now()`]
-}
+  name varchar(255) [not null]
+  slug varchar(128) [unique, not null]
+  description text [not null, default: '']
+  status varchar(16) [not null, default: 'draft', note: 'draft | active | archived']
+  attributes jsonb [not null, default: '{}']
+  meta_title varchar(128) [not null, default: '']
+  meta_description text [not null, default: '']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
 
-enum product_status {
-  draft
-  active
-  archived
+  indexes {
+    (status, created_at) [name: 'product_status_created_idx', note: 'created_at DESC']
+  }
 }
 
 Table product_variants {
   id uuid [primary key, default: `gen_random_uuid()`]
   product_id uuid [ref: > products.id, not null]
-  sku varchar [unique, not null] // unique warehouse code - word for each product variants 
-  price numeric(10, 2) [not null]
-  compare_at_price numeric(10, 2) [note: 'must be > price when set']
-  attributes jsonb [note: 'distinguishing options, e.g. {"size": "M", "color": "crna"}']
-  weight_grams integer
+  sku varchar(255) [unique, not null]
+  price numeric(10, 2) [not null, note: 'CHECK >= 0']
+  compare_at_price numeric(10, 2) [note: 'CHECK NULL or > price']
+  attributes jsonb [not null, default: '{}', note: 'e.g. {"size": "M", "color": "crna"}']
+  weight_grams integer [note: 'CHECK >= 0']
   is_active boolean [not null, default: true]
-  created_at timestamp [default: `now()`]
-  updated_at timestamp [default: `now()`]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
 }
 
 Table product_images {
   id uuid [primary key, default: `gen_random_uuid()`]
   product_id uuid [ref: > products.id, not null]
   variant_id uuid [ref: >? product_variants.id]
-  public_id varchar [not null, note: 'Cloudinary public_id; URLs built per size']
-  alt_text varchar
-  sort_order integer [not null, default: 0]
-  created_at timestamp [default: `now()`]
-  updated_at timestamp [default: `now()`]
+  image varchar(255) [not null, note: 'Cloudinary public_id (CloudinaryField); URLs built per size']
+  alt_text varchar(255) [not null, default: '']
+  sort_order integer [not null, default: 0, note: 'CHECK >= 0']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
 }
 
 Table inventory {
   id uuid [primary key, default: `gen_random_uuid()`]
-  variant_id uuid [ref: - product_variants.id, unique, not null] // "-" means one to one relation
-  quantity integer [not null, default: 0]
-  reserved_quantity integer [not null, default: 0]
-  low_stock_threshold integer [not null, default: 5] // Još samo X and low-stock alerts.
-  created_at timestamp [default: `now()`]
-  updated_at timestamp [default: `now()`]
+  variant_id uuid [ref: - product_variants.id, unique, not null]
+  quantity integer [not null, default: 0, note: 'CHECK >= 0']
+  reserved_quantity integer [not null, default: 0, note: 'CHECK >= 0 and <= quantity']
+  low_stock_threshold integer [not null, default: 5, note: 'CHECK >= 0']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
 }
 
 Table stock_movements {
   id uuid [primary key, default: `gen_random_uuid()`]
   variant_id uuid [ref: > product_variants.id, not null]
-  quantity_change integer [not null, default: 0] // change to shelf quantity: -2 sold, +20 received
-  reserved_change integer [not null, default: 0] // change to reserved quantity: +2 reserved, -2 released
-  quantity_after integer [not null] // shelf quantity right after this change
-  reserved_after integer [not null] // reserved quantity right after this change
-  reason stock_movement_reason [not null]
-  order_id uuid [ref: >? orders.id] // which order caused this change, if any
-  created_by uuid [ref: >? users.id] // null when the system made the change
-  note text
-  created_at timestamp [default: `now()`]
+  quantity_change integer [not null, default: 0, note: 'change to shelf quantity: -2 sold, +20 received']
+  reserved_change integer [not null, default: 0, note: 'change to reserved: +2 reserved, -2 released']
+  quantity_after integer [not null]
+  reserved_after integer [not null]
+  reason varchar(16) [not null, note: 'received | sale | reservation | release | return | correction']
+  order_id uuid [ref: >? orders.id, note: 'NOT IN DATABASE YET: added together with the orders app']
+  created_by uuid [ref: >? users.id, note: 'column is created_by_id; null = system']
+  note text [not null, default: '']
+  created_at timestamptz [not null, default: `now()`]
 
   indexes {
-    (variant_id, created_at)
+    (variant_id, created_at) [name: 'stockmove_variant_created_idx', note: 'created_at DESC']
   }
 }
 
-enum stock_movement_reason {
-  received     // delivery arrived
-  sale         // order paid, stock leaves the shelf
-  reservation  // checkout started, stock held
-  release      // payment failed or reservation expired
-  return       // returned item put back on the shelf
-  correction   // manual fix after a stock count
+Table collections {
+  id uuid [primary key, default: `gen_random_uuid()`]
+  name varchar(128) [not null]
+  slug varchar(128) [unique, not null]
+  description text [not null, default: '']
+  is_active boolean [not null, default: true]
+  sort_order integer [not null, default: 0]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
 }
 
-Table reviews {
+Table collection_products {
   id uuid [primary key, default: `gen_random_uuid()`]
+  collection_id uuid [ref: > collections.id, not null]
   product_id uuid [ref: > products.id, not null]
-  user_id uuid [ref: > users.id, not null]
-  order_item_id uuid [ref: >? order_items.id]
-  rating integer [not null]
-  title varchar
-  body text
-  is_approved boolean [not null, default: false]
-  created_at timestamp [default: `now()`]
-  updated_at timestamp [default: `now()`]
+  sort_order integer [not null, default: 0, note: 'CHECK >= 0']
+
+  indexes {
+    (collection_id, product_id) [unique, name: 'unique_product_per_collection']
+  }
 }
+
+
+// ---------------------------------------------------------------------
+// 3. CART
+// ---------------------------------------------------------------------
 
 Table carts {
   id uuid [primary key, default: `gen_random_uuid()`]
   user_id uuid [ref: >? users.id]
-  session_token varchar [unique]
-  status cart_status [not null, default: 'active']
-  created_at timestamp [default: `now()`]
-  updated_at timestamp [default: `now()`]
-}
+  token varchar(64) [unique, note: 'Guest carts only; sent as X-Cart-Token header']
+  status varchar(16) [not null, default: 'active', note: 'active | converted | abandoned']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
 
-enum cart_status {
-  active
-  converted
-  abandoned
+  indexes {
+    user_id [unique, name: 'one_active_cart_per_user', note: 'partial: WHERE status = active']
+  }
+  Note: 'CHECK user_id IS NOT NULL OR token IS NOT NULL'
 }
 
 Table cart_items {
   id uuid [primary key, default: `gen_random_uuid()`]
   cart_id uuid [ref: > carts.id, not null]
   variant_id uuid [ref: > product_variants.id, not null]
-  quantity integer [not null, default: 1]
-  price_at_add numeric(10, 2) [not null]
-  created_at timestamp [default: `now()`]
-  updated_at timestamp [default: `now()`]
-}
-
-Table wishlists {
-  id uuid [primary key, default: `gen_random_uuid()`]
-  user_id uuid [ref: > users.id, not null]
-  variant_id uuid [ref: > product_variants.id, not null]
-  created_at timestamp [default: `now()`]
-  updated_at timestamp [default: `now()`]
+  quantity integer [not null, note: 'CHECK > 0']
+  price_at_add numeric(10, 2) [not null, note: 'Only for "price changed" notice; totals use current price']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
 
   indexes {
-    (user_id, variant_id) [unique]
+    (cart_id, variant_id) [unique, name: 'one_row_per_variant_in_cart']
   }
 }
+
+
+// ---------------------------------------------------------------------
+// 4. SHIPPING
+// ---------------------------------------------------------------------
+
+Table shipping_methods {
+  id uuid [primary key, default: `gen_random_uuid()`]
+  name varchar(100) [not null]
+  description varchar(255) [not null, default: '', note: 'Only what days cannot say: pickup hours, "Samo za Beograd"']
+  estimated_days_min smallint [note: 'Working days. NULL = not shown']
+  estimated_days_max smallint [note: 'CHECK min <= max']
+  price numeric(10, 2) [not null, note: 'CHECK >= 0']
+  free_over numeric(10, 2) [note: 'Free when cart subtotal >= this. NULL = never free. CHECK > 0']
+  requires_address boolean [not null, default: true, note: 'false = in-store pickup']
+  courier varchar(30) [not null, default: 'manual', note: 'Provider code from shipping/couriers.py']
+  is_active boolean [not null, default: true, note: 'Deactivate, never delete']
+  sort_order integer [not null, default: 0]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+}
+
+
+// ---------------------------------------------------------------------
+// 5. NOT BUILT YET (original design; revised when each part is built)
+// ---------------------------------------------------------------------
 
 Table orders {
   id uuid [primary key, default: `gen_random_uuid()`]
   user_id uuid [ref: >? users.id]
   order_number varchar [not null, unique]
-  status order_status [not null, default: 'pending']
+  status order_status [not null, default: 'pending', note: 'TO REVISE: split into status + payment_status (COD design)']
   email varchar [not null]
   phone varchar
   subtotal numeric(10,2) [not null]
@@ -206,10 +263,10 @@ Table orders {
   billing_address jsonb [not null]
   shipping_method_id uuid [ref: >? shipping_methods.id]
   shipping_method_name_snapshot varchar
-  reserved_until timestamp
-  placed_at timestamp // when order is actually paid and created
-  created_at timestamp [default: `now()`]
-  updated_at timestamp [default: `now()`]
+  reserved_until timestamptz
+  placed_at timestamptz
+  created_at timestamptz [default: `now()`]
+  updated_at timestamptz [default: `now()`]
 }
 
 enum order_status {
@@ -232,44 +289,28 @@ Table order_items {
   unit_price numeric(10, 2) [not null]
   quantity integer [not null]
   line_total numeric(10, 2) [not null]
-  created_at timestamp [default: `now()`]
+  created_at timestamptz [default: `now()`]
 }
 
 Table order_status_history {
   id uuid [primary key, default: `gen_random_uuid()`]
   order_id uuid [ref: > orders.id, not null]
   status order_status [not null]
-  note text 
+  note text
   changed_by uuid [ref: >? users.id]
-  created_at timestamp [default: `now()`]
-}
-
-Table shipping_methods {
-  id uuid [primary key, default: `gen_random_uuid()`]
-  name varchar(100) [not null]
-  description varchar(255) [not null, default: '', note: 'Only what days cannot say: pickup hours, "Samo za Beograd"']
-  estimated_days_min smallint [note: 'Working days. NULL = not shown']
-  estimated_days_max smallint [note: 'CHECK min <= max']
-  price numeric(10, 2) [not null, note: 'CHECK >= 0']
-  free_over numeric(10, 2) [note: 'Free when cart subtotal >= this. NULL = never free. CHECK > 0']
-  requires_address boolean [not null, default: true, note: 'false = in-store pickup']
-  courier varchar(30) [not null, default: 'manual', note: 'Provider code from shipping/couriers.py']
-  is_active boolean [not null, default: true, note: 'Deactivate, never delete']
-  sort_order integer [not null, default: 0]
-  created_at timestamptz [not null, default: `now()`]
-  updated_at timestamptz [not null, default: `now()`]
+  created_at timestamptz [default: `now()`]
 }
 
 Table shipments {
   id uuid [primary key, default: `gen_random_uuid()`]
   order_id uuid [ref: > orders.id, not null]
   tracking_number varchar
-  carrier varchar
-  shipped_at timestamp
-  delivered_at timestamp
+  carrier varchar [note: 'TO REVISE: becomes courier (provider code) + label_url + raw_response']
+  shipped_at timestamptz
+  delivered_at timestamptz
   status shipment_status [not null, default: 'pending']
-  created_at timestamp [default: `now()`]
-  updated_at timestamp [default: `now()`]
+  created_at timestamptz [default: `now()`]
+  updated_at timestamptz [default: `now()`]
 
   indexes {
     (carrier, tracking_number) [unique]
@@ -286,14 +327,14 @@ enum shipment_status {
 Table payments {
   id uuid [primary key, default: `gen_random_uuid()`]
   order_id uuid [ref: > orders.id, not null]
-  provider varchar [not null]
-  provider_charge_id varchar // transaction ID assigned by the gateway; used to match webhooks and issue refunds
-  idempotency_key varchar [unique, not null] // generated by us per attempt; resent on retries so the gateway never charges twice
+  provider varchar [not null, note: 'cod now, stripe later']
+  provider_charge_id varchar [note: 'transaction ID from the gateway; matches webhooks and refunds']
+  idempotency_key varchar [unique, not null, note: 'ours, per attempt; resent on retries so the gateway never charges twice']
   amount numeric(10, 2) [not null]
-  currency varchar [default:  'RSD', not null]
+  currency varchar [default: 'RSD', not null]
   status payment_status [not null, default: 'pending']
-  created_at timestamp [default: `now()`]
-  updated_at timestamp [default: `now()`]
+  created_at timestamptz [default: `now()`]
+  updated_at timestamptz [default: `now()`]
 
   indexes {
     (provider, provider_charge_id) [unique]
@@ -308,18 +349,16 @@ enum payment_status {
   partially_refunded
 }
 
-// Payment_events is a log of every webhook the payment gateway sends us. 
-// One row per notification like “payment succeeded,” “payment failed” or “refund completed."
-
+// Log of every webhook the payment gateway sends: one row per notification.
 Table payment_events {
   id uuid [primary key, default: `gen_random_uuid()`]
   provider varchar [not null]
   payment_id uuid [ref: >? payments.id]
-  provider_event_id varchar [not null] // gateway’s unique ID for that notification
-  event_type varchar [not null] // what happened: payment_intent.succeeded
-  payload jsonb // full raw JSON body the gateway sent, stored as-is
-  processed_at timestamp // when my code finished handling the event successfully.
-  created_at timestamp [default: `now()`]
+  provider_event_id varchar [not null, note: 'gateway unique ID for that notification']
+  event_type varchar [not null, note: 'e.g. payment_intent.succeeded']
+  payload jsonb [note: 'full raw JSON body, stored as-is']
+  processed_at timestamptz [note: 'when our code finished handling it']
+  created_at timestamptz [default: `now()`]
 
   indexes {
     (provider, provider_event_id) [unique]
@@ -332,13 +371,13 @@ Table discount_codes {
   type code_type [not null]
   value numeric(10, 2) [not null]
   min_order_amount numeric(10, 2)
-  starts_at timestamp
-  ends_at timestamp
+  starts_at timestamptz
+  ends_at timestamptz
   usage_limit integer
   usage_limit_per_user integer
   is_active boolean [not null, default: true]
-  created_at timestamp [default: `now()`]
-  updated_at timestamp [default: `now()`]
+  created_at timestamptz [default: `now()`]
+  updated_at timestamptz [default: `now()`]
 }
 
 enum code_type {
@@ -352,34 +391,35 @@ Table discount_usages {
   discount_code_id uuid [ref: > discount_codes.id, not null]
   user_id uuid [ref: >? users.id]
   order_id uuid [ref: > orders.id, not null]
-  used_at timestamp [default: `now()`]
-  created_at timestamp [default: `now()`]
+  used_at timestamptz [default: `now()`]
+  created_at timestamptz [default: `now()`]
 
   indexes {
     (discount_code_id, order_id) [unique]
   }
 }
 
-// For collections such as 'Summer collection' etc
-
-Table collections {
+Table reviews {
   id uuid [primary key, default: `gen_random_uuid()`]
-  name varchar [not null]
-  slug varchar [unique, not null]
-  description text
-  is_active boolean [not null, default: true]
-  sort_order integer [not null, default: 0]
-  created_at timestamp [default: `now()`]
-  updated_at timestamp [default: `now()`]
+  product_id uuid [ref: > products.id, not null]
+  user_id uuid [ref: > users.id, not null]
+  order_item_id uuid [ref: >? order_items.id]
+  rating integer [not null]
+  title varchar
+  body text
+  is_approved boolean [not null, default: false]
+  created_at timestamptz [default: `now()`]
+  updated_at timestamptz [default: `now()`]
 }
 
-Table collection_products {
+Table wishlists {
   id uuid [primary key, default: `gen_random_uuid()`]
-  collection_id uuid [ref: > collections.id, not null]
-  product_id uuid [ref: > products.id, not null]
-  sort_order integer [not null, default: 0]
+  user_id uuid [ref: > users.id, not null]
+  variant_id uuid [ref: > product_variants.id, not null]
+  created_at timestamptz [default: `now()`]
+  updated_at timestamptz [default: `now()`]
 
   indexes {
-    (collection_id, product_id) [unique]
+    (user_id, variant_id) [unique]
   }
 }
