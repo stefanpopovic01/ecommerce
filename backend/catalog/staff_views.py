@@ -1,3 +1,10 @@
+import logging
+import time
+
+import cloudinary
+import cloudinary.uploader
+import cloudinary.utils
+from django.db import transaction
 from django.db.models import Count, F, Max, Min, Prefetch, Q, Sum
 from django_filters.rest_framework import DjangoFilterBackend
 from drf_spectacular.utils import extend_schema, extend_schema_view
@@ -24,7 +31,13 @@ from .staff_serializers import (
     LowStockSerializer,
     ReceiveStockSerializer,
     StockMovementSerializer,
+    IMAGE_FOLDER,
+    ReorderImagesSerializer,
+    StaffImageSerializer,
+    UploadSignatureSerializer,
 )
+
+logger = logging.getLogger(__name__)
 
 
 # --- Categories -------------------------------------------------------------
@@ -226,3 +239,73 @@ class StaffLowStockView(generics.ListAPIView):
             .filter(available__lte=F("inventory__low_stock_threshold"))
             .order_by("available", "sku")
         )
+
+
+# --- Images -----------------------------------------------------------------
+
+@extend_schema_view(
+    create=extend_schema(request=StaffImageSerializer, responses={201: StaffImageSerializer}),
+)
+class StaffImageViewSet(mixins.CreateModelMixin, mixins.RetrieveModelMixin, mixins.UpdateModelMixin,
+                        mixins.DestroyModelMixin, viewsets.GenericViewSet):
+    """
+    Product images. Uploading happens in two steps, so files never pass through this server:
+
+      1. POST upload-signature/  -> the browser gets a short-lived signature
+      2. the browser uploads the file straight to Cloudinary with it, and gets back a public_id
+      3. POST /                  -> attach that public_id to a product (optionally a variant)
+
+    Then: PATCH to edit alt text, variant or position, POST reorder/ for the whole gallery,
+    DELETE to remove (also deletes the file from Cloudinary).
+    """
+    permission_classes = [IsAdminUser, StrictModelPermissions]
+    http_method_names = ["get", "post", "patch", "delete"]
+    serializer_class = StaffImageSerializer
+    queryset = ProductImage.objects.select_related("product", "variant")
+
+    @extend_schema(request=None, responses=UploadSignatureSerializer)
+    @action(detail=False, methods=["post"], url_path="upload-signature",
+            permission_classes=[IsAdminUser, require_perm("catalog.add_productimage")])
+    def upload_signature(self, request):
+        """Sign one upload. The API secret never leaves the server; the signature is only valid for ~1 hour."""
+        config = cloudinary.config()
+        params = {"timestamp": int(time.time()), "folder": IMAGE_FOLDER}
+        signature = cloudinary.utils.api_sign_request(params, config.api_secret)
+        return Response({
+            "upload_url": f"https://api.cloudinary.com/v1_1/{config.cloud_name}/image/upload",
+            "api_key": config.api_key,
+            **params,
+            "signature": signature,
+        })
+
+    @extend_schema(request=ReorderImagesSerializer, responses=StaffImageSerializer(many=True))
+    @action(detail=False, methods=["post"],
+            permission_classes=[IsAdminUser, require_perm("catalog.change_productimage")])
+    def reorder(self, request):
+        """Set the gallery order: the first id becomes the main image."""
+        serializer = ReorderImagesSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        ids = serializer.validated_data["image_ids"]
+
+        with transaction.atomic():
+            images = {img.pk: img for img in ProductImage.objects.filter(pk__in=ids)}
+            for position, image_id in enumerate(ids):
+                images[image_id].sort_order = position
+            ProductImage.objects.bulk_update(images.values(), ["sort_order"])
+
+        ordered = self.get_queryset().filter(pk__in=ids).order_by("sort_order")
+        return Response(StaffImageSerializer(ordered, many=True).data)
+
+    def perform_destroy(self, image):
+        public_id = image.image.public_id if image.image else None
+        image.delete()
+        if public_id:
+            # Only after the row is really gone; a failed Cloudinary call must not undo the delete.
+            transaction.on_commit(lambda: _delete_from_cloudinary(public_id))
+
+
+def _delete_from_cloudinary(public_id):
+    try:
+        cloudinary.uploader.destroy(public_id)
+    except Exception:
+        logger.exception("Could not delete %s from Cloudinary", public_id)

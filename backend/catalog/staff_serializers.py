@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from .models import Category, Inventory, Product, ProductVariant, StockMovement
+from .models import Category, Inventory, Product, ProductImage, ProductVariant, StockMovement
 from .serializers import ProductDetailImageSerializer
 from .services import add_variant, create_product
 
@@ -286,3 +286,87 @@ class LowStockSerializer(serializers.ModelSerializer):
         model = ProductVariant
         fields = ["id", "sku", "attributes", "product", "quantity", "reserved_quantity",
                   "available", "low_stock_threshold"]
+
+
+# --- Images -----------------------------------------------------------------
+
+IMAGE_FOLDER = "products"  # where signed uploads go in Cloudinary
+
+
+class UploadSignatureSerializer(serializers.Serializer):
+    """What the browser needs to upload one file straight to Cloudinary."""
+    upload_url = serializers.URLField()
+    api_key = serializers.CharField()
+    timestamp = serializers.IntegerField()
+    folder = serializers.CharField()
+    signature = serializers.CharField()
+
+
+class StaffImageSerializer(serializers.ModelSerializer):
+    """
+    Attach an uploaded image (POST with `product` and the `public_id` Cloudinary returned),
+    or edit one (PATCH alt_text, variant, sort_order). To replace a photo, delete and attach a new one.
+    """
+    product = serializers.PrimaryKeyRelatedField(queryset=Product.objects.all())
+    variant = serializers.PrimaryKeyRelatedField(
+        queryset=ProductVariant.objects.all(), allow_null=True, required=False
+    )
+    # Input only: the model field is `image`, so responses add public_id in to_representation.
+    public_id = serializers.CharField(max_length=255, write_only=True)
+    sort_order = serializers.IntegerField(min_value=0, required=False)
+
+    class Meta:
+        model = ProductImage
+        fields = ["id", "product", "variant", "public_id", "alt_text", "sort_order", "created_at"]
+        read_only_fields = ["id", "created_at"]
+
+    def get_fields(self):
+        fields = super().get_fields()
+        if self.instance is not None:  # editing: the file and its product can't change
+            fields["product"].read_only = True
+            fields.pop("public_id")
+        return fields
+
+    def to_representation(self, obj):
+        data = super().to_representation(obj)
+        data["public_id"] = obj.image.public_id if obj.image else None
+        return data
+
+    def validate_public_id(self, value):
+        # Only files uploaded through our signed upload (they land in this folder).
+        if not value.startswith(f"{IMAGE_FOLDER}/"):
+            raise serializers.ValidationError(f"Images must be uploaded to the '{IMAGE_FOLDER}' folder.")
+        return value
+
+    def validate(self, attrs):
+        product = attrs.get("product", getattr(self.instance, "product", None))
+        variant = attrs.get("variant", getattr(self.instance, "variant", None))
+        if variant is not None and variant.product_id != product.pk:
+            raise serializers.ValidationError({"variant": "This variant belongs to a different product."})
+        return attrs
+
+    def create(self, validated_data):
+        validated_data["image"] = validated_data.pop("public_id")
+        if "sort_order" not in validated_data:
+            # New images go to the end of the gallery.
+            last = (ProductImage.objects.filter(product=validated_data["product"])
+                    .order_by("-sort_order").values_list("sort_order", flat=True).first())
+            validated_data["sort_order"] = 0 if last is None else last + 1
+        image = super().create(validated_data)
+        image.refresh_from_db(fields=["image"])  # turn the stored text back into a Cloudinary image
+        return image
+
+
+class ReorderImagesSerializer(serializers.Serializer):
+    product = serializers.PrimaryKeyRelatedField(queryset=Product.objects.all())
+    image_ids = serializers.ListField(child=serializers.UUIDField(), allow_empty=False,
+                                      help_text="All of the product's image ids, in the new order.")
+
+    def validate(self, attrs):
+        current = set(ProductImage.objects.filter(product=attrs["product"]).values_list("id", flat=True))
+        sent = attrs["image_ids"]
+        if len(sent) != len(set(sent)) or set(sent) != current:
+            raise serializers.ValidationError(
+                {"image_ids": "Send every image of this product exactly once, in the new order."}
+            )
+        return attrs
