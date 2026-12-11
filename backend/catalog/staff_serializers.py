@@ -1,6 +1,15 @@
 from rest_framework import serializers
 
-from .models import Category, Inventory, Product, ProductImage, ProductVariant, StockMovement
+from .models import (
+    Category,
+    Collection,
+    CollectionProduct,
+    Inventory,
+    Product,
+    ProductImage,
+    ProductVariant,
+    StockMovement,
+)
 from .serializers import ProductDetailImageSerializer
 from .services import add_variant, create_product
 
@@ -370,3 +379,43 @@ class ReorderImagesSerializer(serializers.Serializer):
                 {"image_ids": "Send every image of this product exactly once, in the new order."}
             )
         return attrs
+
+
+# --- Collections ------------------------------------------------------------
+
+class StaffCollectionSerializer(serializers.ModelSerializer):
+    product_count = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Collection
+        fields = ["id", "name", "slug", "description", "is_active", "sort_order",
+                  "product_count", "created_at", "updated_at"]
+        read_only_fields = ["id", "created_at", "updated_at"]
+
+    def get_product_count(self, obj) -> int:
+        return getattr(obj, "product_count", 0)
+
+
+class StaffCollectionProductSerializer(serializers.ModelSerializer):
+    """One product in a collection, in order."""
+    product = StaffProductRefSerializer(read_only=True)
+
+    class Meta:
+        model = CollectionProduct
+        fields = ["product", "sort_order"]
+
+
+class SetCollectionProductsSerializer(serializers.Serializer):
+    product_ids = serializers.ListField(
+        child=serializers.UUIDField(), allow_empty=True,
+        help_text="Every product that should be in the collection, in display order. Replaces the current list.",
+    )
+
+    def validate_product_ids(self, ids):
+        if len(ids) != len(set(ids)):
+            raise serializers.ValidationError("A product appears more than once.")
+        found = set(Product.objects.filter(pk__in=ids).values_list("pk", flat=True))
+        missing = [str(i) for i in ids if i not in found]
+        if missing:
+            raise serializers.ValidationError(f"Unknown products: {', '.join(missing)}")
+        return ids

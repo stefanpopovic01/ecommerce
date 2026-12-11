@@ -12,7 +12,7 @@ from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
-from catalog.models import Category, Product, ProductImage, StockMovement
+from catalog.models import Category, Collection, CollectionProduct, Product, ProductImage, StockMovement
 from catalog.services import create_product
 
 ACTIVE = Product.Status.ACTIVE
@@ -171,20 +171,31 @@ class Command(BaseCommand):
             categories = self.create_categories()
             for data in products(categories):
                 create_product(**data)
+            self.create_collections()
 
         self.stdout.write(self.style.SUCCESS(
-            f"Seeded {Category.objects.count()} categories and {Product.objects.count()} products."
+            f"Seeded {Category.objects.count()} categories, {Product.objects.count()} products "
+            f"and {Collection.objects.count()} collection."
         ))
 
     def reset(self):
         with transaction.atomic():
             # Order matters: stock movements PROTECT variants, and categories PROTECT their children.
             StockMovement.objects.all().delete()
+            Collection.objects.all().delete()  # cascades to its product links
             ProductImage.objects.all().delete()
             Product.objects.all().delete()  # cascades to variants and inventory
             Category.objects.filter(parent__isnull=False).delete()
             Category.objects.all().delete()
         self.stdout.write("Deleted existing catalog.")
+
+    def create_collections(self):
+        summer = Collection.objects.create(name="Letnja kolekcija", slug="letnja-kolekcija",
+                                           description="Lagani komadi za leto.")
+        for position, slug in enumerate(["letnja-haljina-cvetovi", "oversized-graficka-majica",
+                                         "zenske-platnene-patike", "platnena-torba"]):
+            CollectionProduct.objects.create(collection=summer, product=Product.objects.get(slug=slug),
+                                             sort_order=position)
 
     def create_categories(self):
         by_slug = {}

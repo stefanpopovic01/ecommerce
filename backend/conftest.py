@@ -66,17 +66,17 @@ def _accounts_perms(*codenames):
 
 @pytest.fixture
 def staff_groups(db):
-    osoblje = Group.objects.create(name="Osoblje")
+    osoblje = Group.objects.create(name="Podrška")
     osoblje.permissions.set(_accounts_perms("view_user"))
     administrator = Group.objects.create(name="Administrator")
     administrator.permissions.set(_accounts_perms("view_user", "add_user", "change_user"))
-    return {"Osoblje": osoblje, "Administrator": administrator}
+    return {"Podrška": osoblje, "Administrator": administrator}
 
 
 @pytest.fixture
 def staff_member(make_user, staff_groups):
     user = make_user(email="osoblje@example.com", is_staff=True)
-    user.groups.add(staff_groups["Osoblje"])
+    user.groups.add(staff_groups["Podrška"])
     return user
 
 

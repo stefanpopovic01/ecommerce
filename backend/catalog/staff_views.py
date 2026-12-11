@@ -18,7 +18,7 @@ from core.permissions import StrictModelPermissions, require_perm
 
 from .filters import StaffProductFilter
 from .inventory import InsufficientStock, adjust_stock, receive_stock
-from .models import Category, Product, ProductImage, ProductVariant, StockMovement
+from .models import Category, Collection, CollectionProduct, Product, ProductImage, ProductVariant, StockMovement
 from .staff_serializers import (
     StaffCategorySerializer,
     StaffProductCreateSerializer,
@@ -35,6 +35,9 @@ from .staff_serializers import (
     ReorderImagesSerializer,
     StaffImageSerializer,
     UploadSignatureSerializer,
+    SetCollectionProductsSerializer,
+    StaffCollectionProductSerializer,
+    StaffCollectionSerializer,
 )
 
 logger = logging.getLogger(__name__)
@@ -309,3 +312,43 @@ def _delete_from_cloudinary(public_id):
         cloudinary.uploader.destroy(public_id)
     except Exception:
         logger.exception("Could not delete %s from Cloudinary", public_id)
+
+
+# --- Collections ------------------------------------------------------------
+
+class StaffCollectionViewSet(viewsets.ModelViewSet):
+    """
+    Manage collections. Their products are set as a whole, in order, with
+    POST {id}/products/ and read with GET {id}/products/.
+    """
+    permission_classes = [IsAdminUser, StrictModelPermissions]
+    serializer_class = StaffCollectionSerializer
+    pagination_class = None
+    http_method_names = ["get", "post", "patch", "delete"]
+    queryset = Collection.objects.annotate(product_count=Count("items"))
+
+    @extend_schema(methods=["GET"], request=None, responses=StaffCollectionProductSerializer(many=True))
+    @extend_schema(methods=["POST"], request=SetCollectionProductsSerializer,
+                   responses=StaffCollectionProductSerializer(many=True))
+    @action(detail=True, methods=["get", "post"], url_path="products",
+            permission_classes=[IsAdminUser, require_perm("catalog.view_collection")])
+    def products(self, request, pk=None):
+        collection = self.get_object()
+
+        if request.method == "POST":
+            # Replacing the product list edits the collection, so it needs change (not add) permission.
+            if not request.user.has_perm("catalog.change_collection"):
+                return Response({"detail": "You do not have permission to perform this action."},
+                                status=status.HTTP_403_FORBIDDEN)
+            serializer = SetCollectionProductsSerializer(data=request.data)
+            serializer.is_valid(raise_exception=True)
+            ids = serializer.validated_data["product_ids"]
+            with transaction.atomic():
+                CollectionProduct.objects.filter(collection=collection).delete()
+                CollectionProduct.objects.bulk_create(
+                    CollectionProduct(collection=collection, product_id=pid, sort_order=position)
+                    for position, pid in enumerate(ids)
+                )
+
+        items = CollectionProduct.objects.filter(collection=collection).select_related("product")
+        return Response(StaffCollectionProductSerializer(items, many=True).data)

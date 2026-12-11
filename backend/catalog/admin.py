@@ -1,7 +1,16 @@
 from django.contrib import admin
 from unfold.admin import ModelAdmin, TabularInline
 
-from .models import Category, Inventory, Product, ProductImage, ProductVariant, StockMovement
+from .models import (
+    Category,
+    Collection,
+    CollectionProduct,
+    Inventory,
+    Product,
+    ProductImage,
+    ProductVariant,
+    StockMovement,
+)
 
 # The Django admin is the developer's maintenance tool. Staff work in the dashboard,
 # through the staff API, which enforces the same rules (no deleting products or variants,
@@ -51,6 +60,24 @@ class ProductAdmin(ModelAdmin):
         if formset.model is ProductVariant:
             for variant in formset.new_objects:
                 Inventory.objects.get_or_create(variant=variant)
+
+
+# --- Collections ------------------------------------------------------------
+
+class CollectionProductInline(TabularInline):
+    model = CollectionProduct
+    extra = 1
+    fields = ("product", "sort_order")
+    autocomplete_fields = ("product",)
+
+
+@admin.register(Collection)
+class CollectionAdmin(ModelAdmin):
+    list_display = ("name", "slug", "is_active", "sort_order")
+    list_filter = ("is_active",)
+    search_fields = ("name", "slug")
+    prepopulated_fields = {"slug": ("name",)}
+    inlines = [CollectionProductInline]
 
 
 # --- Stock ------------------------------------------------------------------

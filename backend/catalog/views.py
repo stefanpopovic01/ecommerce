@@ -1,47 +1,22 @@
-from django.db.models import F, Max, Min, Q, Sum
-from django.db.models import Prefetch
+from django.db.models import F, Max, Min, Prefetch, Q, Sum
 from django_filters.rest_framework import DjangoFilterBackend
-
-from rest_framework.views import APIView
+from drf_spectacular.utils import extend_schema
+from rest_framework.filters import OrderingFilter, SearchFilter
+from rest_framework.generics import ListAPIView, RetrieveAPIView
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
-from rest_framework.generics import ListAPIView, RetrieveAPIView
-from rest_framework.filters import OrderingFilter, SearchFilter
-from drf_spectacular.utils import extend_schema
+from rest_framework.views import APIView
 
-from .models import Category, Product, ProductImage, ProductVariant
-from .serializers import CategoryDetailSerializer, ProductDetailSerializer, ProductListSerializer, CategoryTreeNodeSerializer, SitemapSerializer
 from .filters import ProductFilter
-
-
-class CategoryTreeView(APIView):
-    authentication_classes = []
-    permission_classes = [AllowAny]
-
-    @extend_schema(responses=CategoryTreeNodeSerializer(many=True), operation_id="categories_tree")
-    def get(self, request):
-
-        rows = list(Category.objects.values("id", "name", "slug", "parent_id"))
-        nodes = {}
-
-        for r in rows:
-            nodes[r['id']] = {
-                'id': r['id'],
-                'name': r['name'],
-                'slug': r['slug'],
-                'children': [],
-            }
-
-        roots = []
-        for r in rows:
-            node = nodes[r['id']]
-            if r['parent_id'] is None:
-                roots.append(node)
-            else:
-                nodes[r['parent_id']]['children'].append(node)
-
-        return Response(roots)
-
+from .models import Category, Collection, Product, ProductImage, ProductVariant
+from .serializers import (
+    CategoryDetailSerializer,
+    CategoryTreeNodeSerializer,
+    CollectionSerializer,
+    ProductDetailSerializer,
+    ProductListSerializer,
+    SitemapSerializer,
+)
 
 
 class ProductListView(ListAPIView):
@@ -53,10 +28,15 @@ class ProductListView(ListAPIView):
     filterset_class = ProductFilter
     search_fields = ["name", "description"]
     ordering_fields = ["created_at", "min_price", "name"]
-    ordering = ["-created_at"]
+
+    @property
+    def ordering(self):
+        # A collection page keeps the order staff chose; everything else: newest first.
+        if self.request.query_params.get("collection"):
+            return ["collection_position", "-created_at"]
+        return ["-created_at"]
 
     def get_queryset(self):
-
         active_variants = Q(variants__is_active=True)
 
         return (
@@ -82,7 +62,6 @@ class ProductListView(ListAPIView):
         )
 
 
-
 class ProductDetailView(RetrieveAPIView):
     authentication_classes = []
     permission_classes = [AllowAny]
@@ -106,7 +85,6 @@ class ProductDetailView(RetrieveAPIView):
         )
 
 
-
 class CategoryDetailView(RetrieveAPIView):
     """One category's name, description and parent: the header and SEO tags of a category page."""
     authentication_classes = []
@@ -125,4 +103,45 @@ class SitemapView(APIView):
     def get(self, request):
         products = Product.objects.filter(status=Product.Status.ACTIVE).values("slug", "updated_at")
         categories = Category.objects.values("slug", "updated_at")
-        return Response({"products": list(products), "categories": list(categories)})
+        collections = Collection.objects.filter(is_active=True).values("slug", "updated_at")
+        return Response({"products": list(products), "categories": list(categories),
+                         "collections": list(collections)})
+
+
+class CategoryTreeView(APIView):
+    authentication_classes = []
+    permission_classes = [AllowAny]
+
+    @extend_schema(responses=CategoryTreeNodeSerializer(many=True), operation_id="categories_tree")
+    def get(self, request):
+        rows = list(Category.objects.values("id", "name", "slug", "parent_id"))
+        nodes = {}
+        for r in rows:
+            nodes[r["id"]] = {"id": r["id"], "name": r["name"], "slug": r["slug"], "children": []}
+        roots = []
+        for r in rows:
+            node = nodes[r["id"]]
+            if r["parent_id"] is None:
+                roots.append(node)
+            else:
+                nodes[r["parent_id"]]["children"].append(node)
+        return Response(roots)
+
+
+
+class CollectionListView(ListAPIView):
+    """Active collections, for menus and the homepage. Products: /api/products/?collection=<slug>"""
+    authentication_classes = []
+    permission_classes = [AllowAny]
+    serializer_class = CollectionSerializer
+    pagination_class = None
+    queryset = Collection.objects.filter(is_active=True)
+
+
+class CollectionDetailView(RetrieveAPIView):
+    """One collection's name and description: the header and SEO tags of a collection page."""
+    authentication_classes = []
+    permission_classes = [AllowAny]
+    serializer_class = CollectionSerializer
+    lookup_field = "slug"
+    queryset = Collection.objects.filter(is_active=True)

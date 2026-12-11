@@ -36,7 +36,7 @@ def test_staff_me_returns_groups_and_permissions(client_for, staff_member):
     response = client_for(staff_member).get("/api/staff/me/")
 
     assert response.status_code == 200
-    assert response.data["groups"] == ["Osoblje"]
+    assert response.data["groups"] == ["Podrška"]
     assert response.data["permissions"] == ["accounts.view_user"]
 
 
@@ -170,7 +170,7 @@ INVITE_URL = f"{USERS_URL}invite-staff/"
 
 
 def invite_payload(**overrides):
-    data = {"email": "novi@example.com", "first_name": "Novi", "last_name": "Radnik", "groups": ["Osoblje"]}
+    data = {"email": "novi@example.com", "first_name": "Novi", "last_name": "Radnik", "groups": ["Podrška"]}
     data.update(overrides)
     return data
 
@@ -186,7 +186,7 @@ def test_invite_creates_staff_and_emails_set_password_link(
     assert invited.is_staff is True
     assert invited.is_superuser is False
     assert invited.has_usable_password() is False
-    assert list(invited.groups.values_list("name", flat=True)) == ["Osoblje"]
+    assert list(invited.groups.values_list("name", flat=True)) == ["Podrška"]
 
     # The invite link works with the normal password reset confirmation endpoint.
     uid, token = uid_and_token(mailoutbox[0])
@@ -233,14 +233,14 @@ def test_administrator_promotes_staff_and_forces_relogin(client_for, staff_admin
 
 def test_cannot_change_own_groups(client_for, staff_admin):
     response = client_for(staff_admin).post(
-        action_url(staff_admin, "set-groups"), {"groups": ["Osoblje"]}, format="json"
+        action_url(staff_admin, "set-groups"), {"groups": ["Podrška"]}, format="json"
     )
     assert response.status_code == 400
 
 
 def test_set_groups_only_for_staff(client_for, staff_admin, customer):
     response = client_for(staff_admin).post(
-        action_url(customer, "set-groups"), {"groups": ["Osoblje"]}, format="json"
+        action_url(customer, "set-groups"), {"groups": ["Podrška"]}, format="json"
     )
     assert response.status_code == 400
     assert customer.groups.count() == 0
@@ -248,6 +248,6 @@ def test_set_groups_only_for_staff(client_for, staff_admin, customer):
 
 def test_staff_cannot_set_groups(client_for, staff_member, staff_admin):
     response = client_for(staff_member).post(
-        action_url(staff_admin, "set-groups"), {"groups": ["Osoblje"]}, format="json"
+        action_url(staff_admin, "set-groups"), {"groups": ["Podrška"]}, format="json"
     )
     assert response.status_code == 403

@@ -1,7 +1,7 @@
 import django_filters
-from django.db.models import Exists, OuterRef, Q
+from django.db.models import Exists, OuterRef, Q, Subquery
 
-from .models import Category, Product, ProductVariant
+from .models import Category, CollectionProduct, Product, ProductVariant
 
 
 class ProductFilter(django_filters.FilterSet):
@@ -13,6 +13,7 @@ class ProductFilter(django_filters.FilterSet):
         ?max_price=3000          cheapest variant costs at most 3000
         ?in_stock=true           at least one unit can be bought
         ?on_sale=true            at least one variant has a crossed-out price
+        ?collection=letnja       products in that (active) collection, in the collection's order
 
     These filter on the annotations from ProductListView.get_queryset
     (min_price, available_stock, compare_at_price), so this FilterSet only
@@ -24,10 +25,21 @@ class ProductFilter(django_filters.FilterSet):
     max_price = django_filters.NumberFilter(method="filter_max_price")
     in_stock = django_filters.BooleanFilter(method="filter_in_stock")
     on_sale = django_filters.BooleanFilter(method="filter_on_sale")
+    collection = django_filters.CharFilter(method="filter_collection")
 
     class Meta:
         model = Product
         fields = []
+
+    def filter_collection(self, queryset, name, value):
+        # Exists() (not a join) so the price and stock sums aren't multiplied.
+        # collection_position lets the view sort by the collection's own order.
+        items = CollectionProduct.objects.filter(
+            product=OuterRef("pk"), collection__slug=value, collection__is_active=True
+        )
+        return queryset.filter(Exists(items)).annotate(
+            collection_position=Subquery(items.values("sort_order")[:1])
+        )
 
     def filter_category(self, queryset, name, value):
         # One query: the id and parent of every category.

@@ -41,6 +41,7 @@ class Product(models.Model):
     name = models.CharField(max_length=255) 
     slug = models.SlugField(max_length=128, unique=True)
     description = models.TextField(blank=True)
+    collections = models.ManyToManyField("Collection", through="CollectionProduct", related_name="products", blank=True)
 
     class Status(models.TextChoices):
         DRAFT = "draft", "Draft"
@@ -172,3 +173,35 @@ class StockMovement(models.Model):
 
     def __str__(self):
         return f"{self.variant_id} {self.reason} {self.quantity_change:+}"
+
+
+class Collection(models.Model):
+    """A hand-picked group of products: "Letnja kolekcija", "Pokloni za nju"."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    name = models.CharField(max_length=128)
+    slug = models.SlugField(max_length=128, unique=True)
+    description = models.TextField(blank=True)
+    is_active = models.BooleanField(default=True)
+    sort_order = models.IntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["sort_order", "name"]
+
+    def __str__(self):
+        return self.name
+
+
+class CollectionProduct(models.Model):
+    """A product's place in a collection; sort_order is its position on the collection page."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    collection = models.ForeignKey(Collection, on_delete=models.CASCADE, related_name="items")
+    product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name="collection_items")
+    sort_order = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ["sort_order"]
+        constraints = [
+            models.UniqueConstraint(fields=["collection", "product"], name="unique_product_per_collection"),
+        ]

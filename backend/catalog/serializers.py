@@ -1,6 +1,6 @@
-from rest_framework import serializers
-from .models import Category, Product, ProductImage, ProductVariant
 from drf_spectacular.utils import extend_schema_field
+from rest_framework import serializers
+from .models import Category, Collection, Product, ProductImage, ProductVariant
 
 
 class ProductImageSerializer(serializers.ModelSerializer):
@@ -14,7 +14,6 @@ class ProductImageSerializer(serializers.ModelSerializer):
         return obj.image.public_id if obj.image else None
 
 
-
 class CategorySerializer(serializers.ModelSerializer):
     class Meta:
         model = Category
@@ -22,7 +21,6 @@ class CategorySerializer(serializers.ModelSerializer):
 
 
 class ProductListSerializer(serializers.ModelSerializer):
-
     category = CategorySerializer(read_only=True)
     min_price = serializers.DecimalField(max_digits=10, decimal_places=2, read_only=True)
     max_price = serializers.DecimalField(max_digits=10, decimal_places=2, read_only=True)
@@ -131,3 +129,13 @@ class SitemapEntrySerializer(serializers.Serializer):
 class SitemapSerializer(serializers.Serializer):
     products = SitemapEntrySerializer(many=True)
     categories = SitemapEntrySerializer(many=True)
+    collections = SitemapEntrySerializer(many=True)
+
+
+
+# --- Collections ------------------------------------------------------------
+
+class CollectionSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Collection
+        fields = ["id", "name", "slug", "description"]
