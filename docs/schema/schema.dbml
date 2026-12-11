@@ -8,8 +8,8 @@
 // - Timestamps are timestamptz (Django USE_TZ = True).
 // - Defaults shown are applied by Django when it creates a row, not by the database.
 //
-// Sections 1-4 match the database. Section 5 is not built yet and will be
-// revised as each part is built (orders: COD redesign, shipments: courier providers).
+// Sections 1-4 match the database. Section 5 is approved but not built yet.
+// Section 6 is the original design, revised when each part is built.
 // =====================================================================
 
 
@@ -155,7 +155,7 @@ Table stock_movements {
   quantity_after integer [not null]
   reserved_after integer [not null]
   reason varchar(16) [not null, note: 'received | sale | reservation | release | return | correction']
-  order_id uuid [ref: >? orders.id, note: 'NOT IN DATABASE YET: added together with the orders app']
+  order_id uuid [ref: >? orders.id, note: 'NOT IN DATABASE YET: added together with the orders app; set for sale/reservation/release/return']
   created_by uuid [ref: >? users.id, note: 'column is created_by_id; null = system']
   note text [not null, default: '']
   created_at timestamptz [not null, default: `now()`]
@@ -243,128 +243,114 @@ Table shipping_methods {
 
 
 // ---------------------------------------------------------------------
-// 5. NOT BUILT YET (original design; revised when each part is built)
+// 5. ORDERS (approved, not built yet). Cash on delivery first, Stripe later.
 // ---------------------------------------------------------------------
 
 Table orders {
   id uuid [primary key, default: `gen_random_uuid()`]
-  user_id uuid [ref: >? users.id]
-  order_number varchar [not null, unique]
-  status order_status [not null, default: 'pending', note: 'TO REVISE: split into status + payment_status (COD design)']
-  email varchar [not null]
-  phone varchar
-  subtotal numeric(10,2) [not null]
-  discount_total numeric(10,2) [not null, default: 0]
-  tax_total numeric(10,2) [not null, default: 0]
-  shipping_total numeric(10,2) [not null, default: 0]
-  grand_total numeric(10,2) [not null]
-  currency varchar [default: 'RSD', not null]
-  shipping_address jsonb [not null]
-  billing_address jsonb [not null]
-  shipping_method_id uuid [ref: >? shipping_methods.id]
-  shipping_method_name_snapshot varchar
-  reserved_until timestamptz
-  placed_at timestamptz
-  created_at timestamptz [default: `now()`]
-  updated_at timestamptz [default: `now()`]
-}
+  order_number varchar(12) [unique, not null, note: 'SR-7K4M9Q: prefix from settings + 6 random chars, no 0/O/1/I/L']
+  user_id uuid [ref: >? users.id, note: 'NULL = guest checkout']
+  email varchar(254) [not null]
+  phone varchar(128) [not null, note: 'required: courier calls before COD delivery']
+  status varchar(16) [not null, default: 'pending', note: 'pending | confirmed | packed | shipped | delivered | cancelled | returned']
+  payment_method varchar(16) [not null, default: 'cod', note: 'cod | card (Stripe, later)']
+  payment_status varchar(16) [not null, default: 'unpaid', note: 'unpaid | paid | refunded. Summary for filters; details in payments']
+  subtotal numeric(10, 2) [not null, note: 'sum of line totals']
+  discount_total numeric(10, 2) [not null, default: 0]
+  shipping_total numeric(10, 2) [not null, default: 0]
+  grand_total numeric(10, 2) [not null, note: 'CHECK = subtotal - discount_total + shipping_total, and >= 0']
+  tax_rate numeric(5, 2) [not null, note: 'PDV % at order time, e.g. 20.00']
+  tax_total numeric(10, 2) [not null, note: 'PDV included in grand_total: grand_total x rate / (100 + rate). Shown, never added']
+  currency varchar(3) [not null, default: 'RSD']
+  shipping_address jsonb [not null, default: '{}', note: 'snapshot; {} for in-store pickup']
+  billing_address jsonb [not null, note: 'snapshot; copy of shipping when "same as shipping"']
+  shipping_method_id uuid [ref: > shipping_methods.id, not null, note: 'PROTECT']
+  shipping_method_name varchar(100) [not null, note: 'snapshot']
+  discount_code_id uuid [ref: >? discount_codes.id]
+  discount_code varchar(50) [not null, default: '', note: 'snapshot of the code text']
+  customer_note text [not null, default: '', note: 'e.g. "zvoniti dva puta"']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
 
-enum order_status {
-  pending
-  paid
-  packed
-  shipped
-  delivered
-  cancelled
-  refunded
+  indexes {
+    (user_id, created_at) [note: 'my orders, created_at DESC']
+    (status, created_at) [note: 'staff list, created_at DESC']
+    email [note: 'guest lookup, per-email discount limits']
+  }
+  Note: 'All money CHECKs >= 0. Customers never cancel; staff do. reserved_until comes back with Stripe (card reservations only).'
 }
 
 Table order_items {
   id uuid [primary key, default: `gen_random_uuid()`]
   order_id uuid [ref: > orders.id, not null]
-  variant_id uuid [ref: > product_variants.id, not null]
-  product_name_snapshot varchar [not null]
-  sku_snapshot varchar [not null]
-  variant_attributes_snapshot jsonb [note: 'e.g. {"size": "M", "color": "crna"}']
-  unit_price numeric(10, 2) [not null]
-  quantity integer [not null]
-  line_total numeric(10, 2) [not null]
-  created_at timestamptz [default: `now()`]
+  variant_id uuid [ref: > product_variants.id, not null, note: 'PROTECT; variants are never deleted']
+  product_name varchar(255) [not null, note: 'snapshot']
+  sku varchar(255) [not null, note: 'snapshot']
+  variant_attributes jsonb [not null, default: '{}', note: 'snapshot, e.g. {"size": "M", "color": "crna"}']
+  image varchar(255) [not null, default: '', note: 'snapshot of primary image public_id, for order history']
+  unit_price numeric(10, 2) [not null, note: 'CHECK >= 0']
+  quantity integer [not null, note: 'CHECK > 0']
+  line_total numeric(10, 2) [not null, note: 'CHECK = unit_price x quantity']
+  created_at timestamptz [not null, default: `now()`]
 }
 
-Table order_status_history {
+Table order_events {
   id uuid [primary key, default: `gen_random_uuid()`]
   order_id uuid [ref: > orders.id, not null]
-  status order_status [not null]
-  note text
-  changed_by uuid [ref: >? users.id]
-  created_at timestamptz [default: `now()`]
+  type varchar(20) [not null, note: 'status_changed | payment_changed | shipment_created | note']
+  from_value varchar(16) [not null, default: '']
+  to_value varchar(16) [not null, default: '']
+  note text [not null, default: '', note: 'reason for cancel, internal staff note...']
+  created_by uuid [ref: >? users.id, note: 'NULL = customer or system']
+  created_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (order_id, created_at)
+  }
 }
 
 Table shipments {
   id uuid [primary key, default: `gen_random_uuid()`]
   order_id uuid [ref: > orders.id, not null]
-  tracking_number varchar
-  carrier varchar [note: 'TO REVISE: becomes courier (provider code) + label_url + raw_response']
+  courier varchar(30) [not null, note: 'provider code from shipping/couriers.py']
+  tracking_number varchar(64) [not null, default: '']
+  status varchar(16) [not null, default: 'created', note: 'created | in_transit | delivered | returned | cancelled']
+  cod_amount numeric(10, 2) [not null, default: 0, note: 'otkupnina the courier collects; 0 if already paid']
+  label_url varchar(500) [not null, default: '']
+  raw_response jsonb [not null, default: '{}', note: 'what the courier API returned, for debugging']
   shipped_at timestamptz
   delivered_at timestamptz
-  status shipment_status [not null, default: 'pending']
-  created_at timestamptz [default: `now()`]
-  updated_at timestamptz [default: `now()`]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
 
   indexes {
-    (carrier, tracking_number) [unique]
+    (courier, tracking_number) [unique, note: "partial: WHERE tracking_number <> ''"]
   }
-}
-
-enum shipment_status {
-  pending
-  in_transit
-  delivered
-  returned
 }
 
 Table payments {
   id uuid [primary key, default: `gen_random_uuid()`]
   order_id uuid [ref: > orders.id, not null]
-  provider varchar [not null, note: 'cod now, stripe later']
-  provider_charge_id varchar [note: 'transaction ID from the gateway; matches webhooks and refunds']
-  idempotency_key varchar [unique, not null, note: 'ours, per attempt; resent on retries so the gateway never charges twice']
-  amount numeric(10, 2) [not null]
-  currency varchar [default: 'RSD', not null]
-  status payment_status [not null, default: 'pending']
-  created_at timestamptz [default: `now()`]
-  updated_at timestamptz [default: `now()`]
+  provider varchar(20) [not null, note: 'cod now, stripe later']
+  provider_charge_id varchar(255) [not null, default: '', note: 'gateway transaction ID; empty for COD']
+  idempotency_key varchar(64) [unique, not null, note: 'generated by us per attempt; resent on retries so the gateway never charges twice']
+  amount numeric(10, 2) [not null, note: 'CHECK >= 0']
+  currency varchar(3) [not null, default: 'RSD']
+  status varchar(20) [not null, default: 'pending', note: 'pending | succeeded | failed | refunded | partially_refunded']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
 
   indexes {
-    (provider, provider_charge_id) [unique]
+    (provider, provider_charge_id) [unique, note: "partial: WHERE provider_charge_id <> ''"]
   }
 }
 
-enum payment_status {
-  pending
-  succeeded
-  failed
-  refunded
-  partially_refunded
-}
 
-// Log of every webhook the payment gateway sends: one row per notification.
-Table payment_events {
-  id uuid [primary key, default: `gen_random_uuid()`]
-  provider varchar [not null]
-  payment_id uuid [ref: >? payments.id]
-  provider_event_id varchar [not null, note: 'gateway unique ID for that notification']
-  event_type varchar [not null, note: 'e.g. payment_intent.succeeded']
-  payload jsonb [note: 'full raw JSON body, stored as-is']
-  processed_at timestamptz [note: 'when our code finished handling it']
-  created_at timestamptz [default: `now()`]
+// ---------------------------------------------------------------------
+// 6. NOT BUILT YET (original design; revised when each part is built)
+// ---------------------------------------------------------------------
 
-  indexes {
-    (provider, provider_event_id) [unique]
-  }
-}
-
+// Discount codes: planned for launch, reviewed after checkout is built.
 Table discount_codes {
   id uuid [primary key, default: `gen_random_uuid()`]
   code varchar [unique, not null]
@@ -374,7 +360,7 @@ Table discount_codes {
   starts_at timestamptz
   ends_at timestamptz
   usage_limit integer
-  usage_limit_per_user integer
+  usage_limit_per_user integer [note: 'per email, because of guest checkout']
   is_active boolean [not null, default: true]
   created_at timestamptz [default: `now()`]
   updated_at timestamptz [default: `now()`]
@@ -396,6 +382,22 @@ Table discount_usages {
 
   indexes {
     (discount_code_id, order_id) [unique]
+  }
+}
+
+// Log of every webhook the payment gateway sends: one row per notification. With Stripe.
+Table payment_events {
+  id uuid [primary key, default: `gen_random_uuid()`]
+  provider varchar [not null]
+  payment_id uuid [ref: >? payments.id]
+  provider_event_id varchar [not null, note: 'gateway unique ID for that notification']
+  event_type varchar [not null, note: 'e.g. payment_intent.succeeded']
+  payload jsonb [note: 'full raw JSON body, stored as-is']
+  processed_at timestamptz [note: 'when our code finished handling it']
+  created_at timestamptz [default: `now()`]
+
+  indexes {
+    (provider, provider_event_id) [unique]
   }
 }
 
