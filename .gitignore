@@ -1,0 +1,7 @@
+# Claude Code (local settings, session files)
+.claude/
+
+# Editor / OS
+.vscode/
+.idea/
+.DS_Store

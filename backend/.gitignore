@@ -2,7 +2,7 @@
 __pycache__/
 *.pyc
 
-# Virtual enviroment
+# Virtual environment
 env/
 .env/
 
@@ -15,9 +15,3 @@ env/
 db.sqlite3
 media/
 staticfiles/
-
-# Editor / OS
-.vscode/
-.idea/
-.DS_STORE
-
