@@ -249,6 +249,7 @@ Table shipping_methods {
 Table orders {
   id uuid [primary key, default: `gen_random_uuid()`]
   order_number varchar(12) [unique, not null, note: 'SR-7K4M9Q: prefix from settings + 6 random chars, no 0/O/1/I/L']
+  cart_id uuid [ref: - carts.id, unique, note: 'cart it was placed from; one order per cart, retried checkout returns this order. SET NULL']
   user_id uuid [ref: >? users.id, note: 'NULL = guest checkout']
   email varchar(254) [not null]
   phone varchar(128) [not null, note: 'required: courier calls before COD delivery']

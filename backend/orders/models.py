@@ -5,6 +5,7 @@ from django.conf import settings
 from django.db import models
 from django.db.models import F, Q
 
+from cart.models import Cart
 from catalog.models import ProductVariant
 from shipping.models import ShippingMethod, validate_courier
 
@@ -38,6 +39,9 @@ class Order(models.Model):
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     order_number = models.CharField(max_length=12, unique=True)
+    # The cart this order was placed from. Unique: one cart can never become two orders,
+    # and a retried checkout finds the order it already created (see place_order).
+    cart = models.OneToOneField(Cart, on_delete=models.SET_NULL, null=True, blank=True, related_name="order")
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
                              null=True, blank=True, related_name="orders")   # NULL = guest
     email = models.EmailField()

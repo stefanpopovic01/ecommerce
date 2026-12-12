@@ -68,6 +68,7 @@ class CartItemSerializer(serializers.Serializer):
 
 class CartSerializer(serializers.Serializer):
     """The cart as the customer sees it: always current prices, plus any problems to fix before checkout."""
+    id = serializers.UUIDField(allow_null=True)     # checkout sends this back
     token = serializers.CharField(allow_null=True, help_text="Guests only: send it back as X-Cart-Token.")
     items = CartItemSerializer(many=True)
     item_count = serializers.IntegerField()
@@ -78,10 +79,11 @@ class CartSerializer(serializers.Serializer):
     def build(cart):
         """Turn a cart (or None) into the response data."""
         if cart is None:
-            return {"token": None, "items": [], "item_count": 0, "subtotal": "0.00", "has_issues": False}
+            return {"id": None, "token": None, "items": [], "item_count": 0, "subtotal": "0.00", "has_issues": False}
         items = list(cart.items.all())
         sellable = [i for i in items if item_issue(i) != "unavailable"]
         data = {
+            "id": cart.id,
             "token": cart.token if cart.user_id is None else None,
             "items": items,
             "item_count": sum(i.quantity for i in items),

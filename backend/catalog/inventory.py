@@ -71,7 +71,7 @@ def adjust_stock(variant, new_quantity, user=None, note=""):
 
 
 @transaction.atomic
-def reserve_stock(items, user=None, note=""):
+def reserve_stock(items, user=None, note="", order=None):
 
     """Reserve stock for a whole cart. items = {variant_id: quantity}"""
 
@@ -112,12 +112,13 @@ def reserve_stock(items, user=None, note=""):
             reason=StockMovement.Reason.RESERVATION,
             created_by=user,
             note=note,
+            order=order,
         )
 
 
 
 @transaction.atomic
-def release_stock(items, user=None, note=""):
+def release_stock(items, user=None, note="", order=None):
 
     """Release stock for a whole cart. items = {variant_id: quantity}"""
 
@@ -157,12 +158,13 @@ def release_stock(items, user=None, note=""):
             reason=StockMovement.Reason.RELEASE,
             created_by=user,
             note=note,
+            order=order,
         )
 
 
 
 @transaction.atomic
-def commit_sale(items, user=None, note=""):
+def commit_sale(items, user=None, note="", order=None):
 
     """Payment succeeded: reserved units leave the shelf. items = {variant_id: quantity}"""
 
@@ -203,4 +205,5 @@ def commit_sale(items, user=None, note=""):
             reason=StockMovement.Reason.SALE,
             created_by=user,
             note=note,
+            order=order,
         )

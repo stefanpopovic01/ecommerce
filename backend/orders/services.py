@@ -4,8 +4,15 @@ from decimal import ROUND_HALF_UP, Decimal
 
 from django.conf import settings
 from django.db import IntegrityError, transaction
+from django.db.models import Prefetch
 
-from .models import Order
+from cart.models import Cart
+from cart.services import is_purchasable
+from catalog.inventory import InsufficientStock, commit_sale, reserve_stock
+from catalog.models import ProductImage
+from shipping.models import ShippingMethod
+
+from .models import Order, OrderEvent, OrderItem, Payment
 
 # 31 characters: no 0/O, 1/I/L, so the number can be read over the phone without "was that a zero?"
 ORDER_NUMBER_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"
@@ -100,3 +107,127 @@ def calculate_totals(lines, shipping_method, discount_total=Decimal("0")):
     tax_total = money(grand_total * tax_rate / (100 + tax_rate))
 
     return Totals(subtotal, discount_total, shipping_total, grand_total, tax_rate, tax_total)
+
+
+# --- Checkout ---------------------------------------------------------------------
+
+class CheckoutError(Exception):
+    """Checkout refused. code is for the frontend, message for the customer, details for either."""
+
+    def __init__(self, message, code, **details):
+        super().__init__(message)
+        self.code = code
+        self.details = details
+
+
+def _owns(cart, user, cart_token):
+    if user is not None and user.is_authenticated:
+        return cart.user_id == user.id
+    return cart.user_id is None and bool(cart_token) and secrets.compare_digest(cart.token or "", cart_token)
+
+
+def place_order(*, cart_id, user, cart_token, email, phone, shipping_method_id,
+                shipping_address, billing_address, expected_total, customer_note=""):
+    """
+    Turn a cart into an order, all or nothing. Returns (order, created).
+
+    created=False means this cart was already ordered (double click, retried request):
+    we return that order instead of making a second one.
+
+    Locks, always in this order: the cart row first, then inventory rows sorted by
+    variant (inside reserve_stock). Everything that decides anything is read after
+    the cart lock, never trusted from what the customer saw earlier.
+    """
+    with transaction.atomic():
+        # 1. Lock the cart. A second checkout of the same cart waits here until we commit.
+        cart = Cart.objects.select_for_update().filter(pk=cart_id).first()
+        if cart is None or not _owns(cart, user, cart_token):
+            raise CheckoutError("Cart not found.", "cart_not_found")    # same answer for "not yours"
+
+        if cart.status == Cart.Status.CONVERTED:
+            order = Order.objects.filter(cart=cart).first()
+            if order is not None:
+                return order, False                                   # the retry gets the first order back
+        if cart.status != Cart.Status.ACTIVE:
+            raise CheckoutError("This cart can no longer be ordered.", "cart_not_active")
+
+        # 2. Fresh read of everything the order depends on.
+        items = list(cart.items.select_related("variant__product").prefetch_related(Prefetch(
+            "variant__product__images",
+            queryset=ProductImage.objects.order_by("sort_order", "created_at")[:1],
+            to_attr="primary_images",
+        )))
+        if not items:
+            raise CheckoutError("Your cart is empty.", "cart_empty")
+        unavailable = [i.variant.sku for i in items if not is_purchasable(i.variant)]
+        if unavailable:
+            raise CheckoutError("Some items are no longer available.", "unavailable", skus=unavailable)
+
+        method = ShippingMethod.objects.active().filter(pk=shipping_method_id).first()
+        if method is None:
+            raise CheckoutError("This shipping method is not available.", "shipping_method_unavailable")
+        if not method.requires_address:
+            shipping_address = {}                                     # pickup: nothing to ship to
+        elif not shipping_address:
+            raise CheckoutError("A delivery address is required.", "address_required")
+        if not billing_address:
+            raise CheckoutError("A billing address is required.", "address_required")
+
+        # 3. Totals from today's prices, compared with what the customer was shown.
+        totals = calculate_totals([(i.variant.price, i.quantity) for i in items], method)
+        if totals.grand_total != expected_total:
+            raise CheckoutError("Prices changed since you opened checkout. Please review your order.",
+                                "price_changed", subtotal=totals.subtotal,
+                                shipping_total=totals.shipping_total, grand_total=totals.grand_total)
+
+        # 4. The order itself (number retried in its own savepoint, see step 2).
+        order = create_order_with_number(
+            cart=cart,
+            user=user if user is not None and user.is_authenticated else None,
+            email=email, phone=phone,
+            subtotal=totals.subtotal, discount_total=totals.discount_total,
+            shipping_total=totals.shipping_total, grand_total=totals.grand_total,
+            tax_rate=totals.tax_rate, tax_total=totals.tax_total,
+            shipping_address=shipping_address, billing_address=billing_address,
+            shipping_method=method, shipping_method_name=method.name,
+            customer_note=customer_note,
+        )
+
+        # 5. Stock. COD: it leaves the shelf now, as two logged steps (reserved, then sold).
+        #    reserve_stock locks the inventory rows sorted by variant and re-checks under the lock;
+        #    if it raises, everything above rolls back with it: no order, no stock change.
+        quantities = {i.variant_id: i.quantity for i in items}
+        note = f"Order {order.order_number}"
+        try:
+            reserve_stock(quantities, note=note, order=order)
+        except InsufficientStock:
+            raise CheckoutError("Some items are no longer in stock in that quantity. Please check your cart.",
+                                "out_of_stock") from None
+        commit_sale(quantities, note=note, order=order)
+
+        # 6. Snapshots, payment, timeline.
+        OrderItem.objects.bulk_create([
+            OrderItem(
+                order=order, variant=i.variant,
+                product_name=i.variant.product.name, sku=i.variant.sku,
+                variant_attributes=i.variant.attributes,
+                image=_primary_image(i.variant),
+                unit_price=i.variant.price, quantity=i.quantity,
+                line_total=i.variant.price * i.quantity,
+            )
+            for i in items
+        ])
+        Payment.objects.create(order=order, provider=Order.PaymentMethod.COD, amount=order.grand_total)
+        OrderEvent.objects.create(order=order, type=OrderEvent.Type.STATUS_CHANGED,
+                                  to_value=Order.Status.PENDING, note="Order placed.")
+
+        # 7. The cart is done. A retry now finds it converted and gets this order (step 1).
+        cart.status = Cart.Status.CONVERTED
+        cart.save(update_fields=["status", "updated_at"])
+
+    return order, True
+
+
+def _primary_image(variant):
+    images = getattr(variant.product, "primary_images", [])
+    return images[0].image.public_id if images and images[0].image else ""
