@@ -15,6 +15,7 @@ from catalog.models import ProductImage
 from shipping.couriers import CourierError, get_provider
 from shipping.models import ShippingMethod
 
+from . import emails
 from .models import Order, OrderEvent, OrderItem, Payment, Shipment
 
 # 31 characters: no 0/O, 1/I/L, so the number can be read over the phone without "was that a zero?"
@@ -228,6 +229,11 @@ def place_order(*, cart_id, user, cart_token, email, phone, shipping_method_id,
         cart.status = Cart.Status.CONVERTED
         cart.save(update_fields=["status", "updated_at"])
 
+        # Only after the commit: a rolled-back checkout sends nothing. robust=True: if the
+        # mail server fails, it's logged and the customer still gets their order (a retried
+        # request returns early above, so the email is never sent twice).
+        transaction.on_commit(lambda: emails.send_order_confirmation(order), robust=True)
+
     return order, True
 
 
@@ -398,6 +404,7 @@ def ship_order(order, *, by, tracking_number="", note=""):
         raise OrderActionError("This tracking number is already used by another shipment.",
                                "duplicate_tracking") from None
     _event(order, OrderEvent.Type.SHIPMENT_CREATED, by, note=f"{shipment.courier}: {shipment.tracking_number}")
+    transaction.on_commit(lambda: emails.send_order_shipped(order, shipment), robust=True)
     return order
 
 
@@ -427,6 +434,7 @@ def cancel_order(order, *, by, reason):
     return_stock(_quantities(order), user=by, note=f"Order {order.order_number} cancelled", order=order)
     order.payments.filter(status=Payment.Status.PENDING).update(status=Payment.Status.FAILED,
                                                                 updated_at=timezone.now())
+    transaction.on_commit(lambda: emails.send_order_cancelled(order), robust=True)
     return order
 
 

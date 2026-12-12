@@ -30,24 +30,33 @@ STOCK_WORK = [
     "catalog.view_stockmovement",
 ]
 
+ORDERS_VIEW = ["orders.view_order"]
+
 GROUPS = {
     # The client's owner or manager: everything staff can do, plus managing other staff.
     "Administrator": [
         *CATALOG_EDITING,
         *STOCK_WORK,
         "accounts.view_user", "accounts.add_user", "accounts.change_user",
+        "shipping.view_shippingmethod", "shipping.add_shippingmethod", "shipping.change_shippingmethod",
+        *ORDERS_VIEW, "orders.manage_orders", "orders.fulfill_orders", "orders.manage_payments",
     ],
     # Adds and edits products, prices, photos, categories and collections. Sees stock, can't change it.
     "Katalog": [
         *CATALOG_EDITING,
         "catalog.view_inventory",
     ],
-    # Receives deliveries and corrects stock after counts.
-    "Magacin": STOCK_WORK,
-    # Customer support: looks up customers and products to answer questions.
+    # Receives deliveries, corrects stock, packs and ships orders, handles returned packages.
+    "Magacin": [
+        *STOCK_WORK,
+        *ORDERS_VIEW, "orders.fulfill_orders",
+    ],
+    # Customer support: answers questions, confirms orders by phone, cancels, edits addresses.
     "Podrška": [
         "accounts.view_user",
         "catalog.view_product", "catalog.view_productvariant", "catalog.view_inventory",
+        "shipping.view_shippingmethod",
+        *ORDERS_VIEW, "orders.manage_orders",
     ],
 }
 
