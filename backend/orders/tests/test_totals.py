@@ -6,6 +6,7 @@ from decimal import Decimal
 import pytest
 from django.test import override_settings
 
+from discounts.models import DiscountCode
 from orders.services import calculate_totals, money
 from shipping.models import ShippingMethod
 
@@ -70,23 +71,55 @@ def test_floats_are_refused():
         calculate_totals([(1990.0, 1)], PICKUP)
 
 
-# --- Discounts (the codes come later; the math is ready) -------------------------------
+# --- Discounts --------------------------------------------------------------------------
+# Unsaved codes again: calculate_totals only reads type and value.
 
-def test_discount_lowers_total_and_pdv():
-    t = calculate_totals([(D("1990.00"), 2)], ADDRESS_DELIVERY, discount_total=D("398.00"))
+def percent(value):
+    return DiscountCode(code="P", type="percentage", value=D(value))
+
+
+def fixed(value):
+    return DiscountCode(code="F", type="fixed_amount", value=D(value))
+
+
+FREE_SHIPPING = DiscountCode(code="FS", type="free_shipping", value=D("0"))
+
+
+def test_percentage_off_the_items_not_shipping():
+    t = calculate_totals([(D("1990.00"), 2)], ADDRESS_DELIVERY, discount=percent("10"))
+    assert t.discount_total == D("398.00")                         # 10% of 3980, shipping untouched
     assert t.grand_total == D("3980.00") - D("398.00") + D("450.00")
     assert t.tax_total == money(t.grand_total * 20 / 120)
 
 
+def test_percentage_rounds_half_up():
+    t = calculate_totals([(D("1234.55"), 1)], PICKUP, discount=percent("15"))
+    assert t.discount_total == D("185.18")                         # 185.1825 → 185.18
+
+
+def test_fixed_amount():
+    t = calculate_totals([(D("1990.00"), 1)], ADDRESS_DELIVERY, discount=fixed("500"))
+    assert (t.discount_total, t.grand_total) == (D("500.00"), D("1940.00"))
+
+
+def test_fixed_amount_bigger_than_subtotal_is_capped():
+    t = calculate_totals([(D("1000.00"), 1)], ADDRESS_DELIVERY, discount=fixed("5000"))
+    assert t.discount_total == D("1000.00")
+    assert t.grand_total == D("450.00")                            # only shipping left
+
+
+def test_free_shipping_code():
+    t = calculate_totals([(D("1990.00"), 1)], ADDRESS_DELIVERY, discount=FREE_SHIPPING)
+    assert (t.discount_total, t.shipping_total, t.grand_total) == (D("0.00"), D("0.00"), D("1990.00"))
+
+
 def test_discount_can_lose_free_shipping():
-    t = calculate_totals([(D("5200.00"), 1)], ADDRESS_DELIVERY, discount_total=D("520.00"))
+    t = calculate_totals([(D("5200.00"), 1)], ADDRESS_DELIVERY, discount=percent("10"))
     assert t.shipping_total == D("450.00")                         # 4680 after discount is under 5000
 
 
-def test_discount_bigger_than_subtotal_is_capped():
-    t = calculate_totals([(D("1000.00"), 1)], ADDRESS_DELIVERY, discount_total=D("5000.00"))
-    assert t.discount_total == D("1000.00")
-    assert t.grand_total == D("450.00")                            # only shipping left
+def test_no_discount_is_zero():
+    assert calculate_totals([(D("1990.00"), 1)], PICKUP).discount_total == D("0.00")
 
 
 # --- Settings and bad input ---------------------------------------------------------------
@@ -111,7 +144,7 @@ def test_bad_input_is_refused(lines):
 
 def test_totals_satisfy_the_database_checks():
     """The same rules as the CHECK constraints in step 1, so checkout can never trip them."""
-    t = calculate_totals([(D("1234.56"), 3), (D("99.99"), 7)], ADDRESS_DELIVERY, discount_total=D("123.45"))
+    t = calculate_totals([(D("1234.56"), 3), (D("99.99"), 7)], ADDRESS_DELIVERY, discount=percent("12.5"))
     assert t.grand_total == t.subtotal - t.discount_total + t.shipping_total
     assert D("0") <= t.discount_total <= t.subtotal
     assert D("0") <= t.tax_total <= t.grand_total

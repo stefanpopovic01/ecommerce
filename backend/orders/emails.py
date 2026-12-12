@@ -42,6 +42,14 @@ def _address(address):
     return "\n".join(f"  {p}" for p in parts if p)
 
 
+def _discount_line(order):
+    if order.discount_total:
+        return f"  Popust ({order.discount_code}): -{rsd(order.discount_total)}\n"
+    if order.discount_code:                                  # free shipping code: shown on the shipping line
+        return f"  Kod {order.discount_code}: besplatna dostava\n"
+    return ""
+
+
 def send_order_confirmation(order):
     if order.shipping_address:
         delivery = f"Dostava ({order.shipping_method_name}) na adresu:\n{_address(order.shipping_address)}"
@@ -55,6 +63,7 @@ def send_order_confirmation(order):
             f"Hvala na porudžbini! Broj porudžbine: {order.order_number}\n\n"
             f"{_items(order)}\n\n"
             f"  Međuzbir: {rsd(order.subtotal)}\n"
+            f"{_discount_line(order)}"
             f"  Dostava: {rsd(order.shipping_total)}\n"
             f"  Ukupno: {rsd(order.grand_total)} (PDV uključen: {rsd(order.tax_total)})\n\n"
             f"Plaćanje: pouzećem, pri preuzimanju.\n"

@@ -8,8 +8,6 @@
 // - Timestamps are timestamptz (Django USE_TZ = True).
 // - Defaults shown are applied by Django when it creates a row, not by the database.
 //
-// Sections 1-4 match the database. Section 5 is approved but not built yet.
-// Section 6 is the original design, revised when each part is built.
 // =====================================================================
 
 
@@ -243,7 +241,7 @@ Table shipping_methods {
 
 
 // ---------------------------------------------------------------------
-// 5. ORDERS (approved, not built yet). Cash on delivery first, Stripe later.
+// 5. ORDERS. Cash on delivery first, Stripe later.
 // ---------------------------------------------------------------------
 
 Table orders {
@@ -267,7 +265,6 @@ Table orders {
   billing_address jsonb [not null, note: 'snapshot; copy of shipping when "same as shipping"']
   shipping_method_id uuid [ref: > shipping_methods.id, not null, note: 'PROTECT']
   shipping_method_name varchar(100) [not null, note: 'snapshot']
-  discount_code_id uuid [ref: >? discount_codes.id]
   discount_code varchar(50) [not null, default: '', note: 'snapshot of the code text']
   customer_note text [not null, default: '', note: 'e.g. "zvoniti dva puta"']
   created_at timestamptz [not null, default: `now()`]
@@ -348,45 +345,46 @@ Table payments {
 
 
 // ---------------------------------------------------------------------
-// 6. NOT BUILT YET (original design; revised when each part is built)
+// 6. DISCOUNTS
 // ---------------------------------------------------------------------
 
-// Discount codes: planned for launch, reviewed after checkout is built.
 Table discount_codes {
   id uuid [primary key, default: `gen_random_uuid()`]
-  code varchar [unique, not null]
-  type code_type [not null]
-  value numeric(10, 2) [not null]
-  min_order_amount numeric(10, 2)
-  starts_at timestamptz
+  code varchar(50) [unique, not null, note: 'stored uppercase (CHECK); matched case-insensitively']
+  description varchar(255) [not null, default: '', note: 'for staff: campaign, where it was shared']
+  type varchar(16) [not null, note: 'percentage | fixed_amount | free_shipping']
+  value numeric(10, 2) [not null, default: 0, note: 'CHECK percentage 0<v<=100; fixed v>0; free_shipping v=0']
+  min_order_amount numeric(10, 2) [note: 'subtotal must be at least this. CHECK > 0']
+  starts_at timestamptz [note: 'CHECK starts_at < ends_at']
   ends_at timestamptz
-  usage_limit integer
-  usage_limit_per_user integer [note: 'per email, because of guest checkout']
+  usage_limit integer [note: 'total uses, cancelled orders not counted. NULL = unlimited. CHECK > 0']
+  usage_limit_per_email integer [note: 'NULL = unlimited. CHECK > 0']
   is_active boolean [not null, default: true]
-  created_at timestamptz [default: `now()`]
-  updated_at timestamptz [default: `now()`]
-}
-
-enum code_type {
-  percentage
-  fixed_amount
-  free_shipping
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  Note: 'Applies to all items, including items already on sale. One code per order. Administrator only.'
 }
 
 Table discount_usages {
   id uuid [primary key, default: `gen_random_uuid()`]
-  discount_code_id uuid [ref: > discount_codes.id, not null]
-  user_id uuid [ref: >? users.id]
-  order_id uuid [ref: > orders.id, not null]
-  used_at timestamptz [default: `now()`]
-  created_at timestamptz [default: `now()`]
+  discount_code_id uuid [ref: > discount_codes.id, not null, note: 'PROTECT: used codes are never deleted']
+  order_id uuid [ref: - orders.id, unique, not null, note: 'one code per order']
+  email varchar(254) [not null, note: 'lowercase; per-email limits work for guests too']
+  created_at timestamptz [not null, default: `now()`]
 
   indexes {
-    (discount_code_id, order_id) [unique]
+    (discount_code_id, email)
   }
 }
 
+// ---------------------------------------------------------------------
+// 7. NOT BUILT YET (original design; revised when each part is built)
+// ---------------------------------------------------------------------
+
 // Log of every webhook the payment gateway sends: one row per notification. With Stripe.
+
+/*
+
 Table payment_events {
   id uuid [primary key, default: `gen_random_uuid()`]
   provider varchar [not null]
@@ -426,3 +424,5 @@ Table wishlists {
     (user_id, variant_id) [unique]
   }
 }
+
+*/

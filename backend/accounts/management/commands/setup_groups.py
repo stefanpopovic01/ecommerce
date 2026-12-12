@@ -40,6 +40,8 @@ GROUPS = {
         "accounts.view_user", "accounts.add_user", "accounts.change_user",
         "shipping.view_shippingmethod", "shipping.add_shippingmethod", "shipping.change_shippingmethod",
         *ORDERS_VIEW, "orders.manage_orders", "orders.fulfill_orders", "orders.manage_payments",
+        "discounts.view_discountcode", "discounts.add_discountcode", "discounts.change_discountcode",
+        "discounts.delete_discountcode",
     ],
     # Adds and edits products, prices, photos, categories and collections. Sees stock, can't change it.
     "Katalog": [

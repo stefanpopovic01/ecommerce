@@ -1,3 +1,4 @@
+from dataclasses import asdict
 from decimal import Decimal
 
 from drf_spectacular.utils import OpenApiResponse, extend_schema
@@ -14,12 +15,14 @@ from cart.views import TOKEN_PARAM
 from .models import Order
 from .serializers import (
     CheckoutOrderSerializer,
+    CheckoutPreviewSerializer,
     CheckoutSerializer,
     GuestOrderSerializer,
     OrderListSerializer,
     OrderSerializer,
+    TotalsSerializer,
 )
-from .services import CheckoutError, order_from_guest_token, place_order
+from .services import CheckoutError, order_from_guest_token, place_order, preview_totals
 
 # Which HTTP status each checkout refusal gets. 409 = "the world changed since you looked":
 # the customer can fix it by reviewing the cart, which is different from bad input (400).
@@ -29,6 +32,13 @@ CHECKOUT_ERROR_STATUS = {
     "out_of_stock": status.HTTP_409_CONFLICT,
     "unavailable": status.HTTP_409_CONFLICT,
 }
+
+
+def checkout_error_response(error):
+    # Money as "4580.00" strings like everywhere else (a raw Decimal would become a float in JSON)
+    details = {k: f"{v:.2f}" if isinstance(v, Decimal) else v for k, v in error.details.items()}
+    body = {"code": error.code, "detail": str(error), **details}
+    return Response(body, status=CHECKOUT_ERROR_STATUS.get(error.code, status.HTTP_400_BAD_REQUEST))
 
 
 def load_order(order):
@@ -53,7 +63,7 @@ class CheckoutView(APIView):
         responses={
             201: CheckoutOrderSerializer,
             200: OpenApiResponse(CheckoutOrderSerializer, description="Already ordered: the existing order."),
-            400: OpenApiResponse(description="Invalid input, or address_required / shipping_method_unavailable / cart_empty / cart_not_active."),
+            400: OpenApiResponse(description="Invalid input, or address_required / shipping_method_unavailable / cart_empty / cart_not_active / discount_* (code not usable)."),
             404: OpenApiResponse(description="cart_not_found"),
             409: OpenApiResponse(description="price_changed (with new totals), out_of_stock, unavailable"),
         },
@@ -75,15 +85,49 @@ class CheckoutView(APIView):
                 billing_address=data["billing_address"],
                 expected_total=data["expected_total"],
                 customer_note=data["customer_note"],
+                discount_code=data["discount_code"],
             )
         except CheckoutError as error:
-            # Money as "4580.00" strings like everywhere else (a raw Decimal would become a float in JSON)
-            details = {k: f"{v:.2f}" if isinstance(v, Decimal) else v for k, v in error.details.items()}
-            body = {"code": error.code, "detail": str(error), **details}
-            return Response(body, status=CHECKOUT_ERROR_STATUS.get(error.code, status.HTTP_400_BAD_REQUEST))
+            return checkout_error_response(error)
 
         return Response(CheckoutOrderSerializer(load_order(order)).data,
                         status=status.HTTP_201_CREATED if created else status.HTTP_200_OK)
+
+
+class CheckoutPreviewView(APIView):
+    """
+    What checkout would charge right now, with an optional discount code. Call it when the
+    checkout page opens and whenever shipping method or code changes; send grand_total
+    back as expected_total. Nothing is saved.
+    Throttled harder than the cart: it answers "does this code exist?", so it must not
+    become a way to try thousands of codes.
+    """
+    permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "checkout_preview"
+
+    @extend_schema(
+        parameters=[TOKEN_PARAM], request=CheckoutPreviewSerializer,
+        responses={200: TotalsSerializer,
+                   400: OpenApiResponse(description="{code, detail}: discount_not_found, discount_expired, "
+                                                    "discount_min_order (+ min_order_amount), discount_used_up, ..."),
+                   404: OpenApiResponse(description="cart_not_found"),
+                   409: OpenApiResponse(description="unavailable")},
+    )
+    def post(self, request):
+        serializer = CheckoutPreviewSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        try:
+            totals, discount = preview_totals(
+                cart_id=data["cart_id"], user=request.user,
+                cart_token=request.headers.get(CART_TOKEN_HEADER),
+                shipping_method_id=data["shipping_method"],
+                discount_code=data["discount_code"], email=data["email"],
+            )
+        except CheckoutError as error:
+            return checkout_error_response(error)
+        return Response(TotalsSerializer({**asdict(totals), "discount_code": discount.code if discount else None}).data)
 
 
 class MyOrderListView(ListAPIView):

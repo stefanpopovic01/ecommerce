@@ -12,6 +12,8 @@ from cart.models import Cart
 from cart.services import is_purchasable
 from catalog.inventory import InsufficientStock, commit_sale, reserve_stock, return_stock
 from catalog.models import ProductImage
+from discounts.models import DiscountUsage
+from discounts.services import DiscountError, check_code, find_code
 from shipping.couriers import CourierError, get_provider
 from shipping.models import ShippingMethod
 
@@ -84,9 +86,10 @@ class Totals:
     tax_total: Decimal
 
 
-def calculate_totals(lines, shipping_method, discount_total=Decimal("0")):
+def calculate_totals(lines, shipping_method, discount=None):
     """
     lines: (unit_price, quantity) pairs, e.g. [(Decimal("1990.00"), 2)].
+    discount: a DiscountCode (already checked as usable) or None.
     No database, no request: same input, same output. Checkout uses it to fill the order,
     and the numbers satisfy the CHECK constraints from step 1 by construction.
 
@@ -102,9 +105,19 @@ def calculate_totals(lines, shipping_method, discount_total=Decimal("0")):
             raise ValueError(f"Bad line: {unit_price} x {quantity}.")
 
     subtotal = money(sum((unit_price * quantity for unit_price, quantity in lines), Decimal("0")))
-    discount_total = min(money(discount_total), subtotal)          # a discount never makes it negative
+
+    # Discounts apply to the items only. Free shipping zeroes the shipping instead.
+    discount_total, free_shipping = Decimal("0.00"), False
+    if discount is not None:
+        if discount.type == "percentage":
+            discount_total = money(subtotal * discount.value / 100)
+        elif discount.type == "fixed_amount":
+            discount_total = min(money(discount.value), subtotal)   # never below zero
+        elif discount.type == "free_shipping":
+            free_shipping = True
+
     # Free-shipping threshold is checked after the discount: a code can't push a 4800 cart to "free".
-    shipping_total = money(shipping_method.price_for(subtotal - discount_total))
+    shipping_total = Decimal("0.00") if free_shipping else money(shipping_method.price_for(subtotal - discount_total))
     grand_total = subtotal - discount_total + shipping_total
 
     tax_rate = Decimal(str(getattr(settings, "PDV_RATE", "20.00")))
@@ -130,24 +143,84 @@ def _owns(cart, user, cart_token):
     return cart.user_id is None and bool(cart_token) and secrets.compare_digest(cart.token or "", cart_token)
 
 
+def _owned_cart(cart_id, user, cart_token, lock):
+    """The caller's cart (locked if asked). Someone else's cart looks exactly like a missing one."""
+    queryset = Cart.objects.select_for_update() if lock else Cart.objects
+    cart = queryset.filter(pk=cart_id).first()
+    if cart is None or not _owns(cart, user, cart_token):
+        raise CheckoutError("Cart not found.", "cart_not_found")
+    return cart
+
+
+def _purchasable_items(cart):
+    """The cart's items, freshly read. Refuses an empty cart or anything no longer for sale."""
+    items = list(cart.items.select_related("variant__product").prefetch_related(Prefetch(
+        "variant__product__images",
+        queryset=ProductImage.objects.order_by("sort_order", "created_at")[:1],
+        to_attr="primary_images",
+    )))
+    if not items:
+        raise CheckoutError("Your cart is empty.", "cart_empty")
+    unavailable = [i.variant.sku for i in items if not is_purchasable(i.variant)]
+    if unavailable:
+        raise CheckoutError("Some items are no longer available.", "unavailable", skus=unavailable)
+    return items
+
+
+def _active_method(shipping_method_id):
+    method = ShippingMethod.objects.active().filter(pk=shipping_method_id).first()
+    if method is None:
+        raise CheckoutError("This shipping method is not available.", "shipping_method_unavailable")
+    return method
+
+
+def _totals_with_code(items, method, discount_code, email, lock):
+    """
+    Totals for these items, with the discount code if one was given. lock=True in checkout:
+    the code row stays locked until the order is saved, so its last use can't be taken twice.
+    Returns (totals, discount or None).
+    """
+    lines = [(i.variant.price, i.quantity) for i in items]
+    if not discount_code:
+        return calculate_totals(lines, method), None
+    try:
+        discount = find_code(discount_code, lock=lock)
+        check_code(discount, subtotal=calculate_totals(lines, method).subtotal, email=email)
+    except DiscountError as error:
+        raise CheckoutError(str(error), error.code, **error.details) from None
+    return calculate_totals(lines, method, discount=discount), discount
+
+
+def preview_totals(*, cart_id, user, cart_token, shipping_method_id, discount_code="", email=""):
+    """
+    What checkout would charge right now: same checks and same math as place_order,
+    but nothing is locked or saved. The checkout page shows these numbers and sends
+    grand_total back as expected_total.
+    Without an email (guest hasn't typed it yet) the per-email limit is checked at checkout.
+    """
+    cart = _owned_cart(cart_id, user, cart_token, lock=False)
+    if cart.status != Cart.Status.ACTIVE:
+        raise CheckoutError("This cart can no longer be ordered.", "cart_not_active")
+    items = _purchasable_items(cart)
+    method = _active_method(shipping_method_id)
+    return _totals_with_code(items, method, discount_code, email, lock=False)
+
+
 def place_order(*, cart_id, user, cart_token, email, phone, shipping_method_id,
-                shipping_address, billing_address, expected_total, customer_note=""):
+                shipping_address, billing_address, expected_total, customer_note="", discount_code=""):
     """
     Turn a cart into an order, all or nothing. Returns (order, created).
 
     created=False means this cart was already ordered (double click, retried request):
     we return that order instead of making a second one.
 
-    Locks, always in this order: the cart row first, then inventory rows sorted by
-    variant (inside reserve_stock). Everything that decides anything is read after
-    the cart lock, never trusted from what the customer saw earlier.
+    Locks, always in this order: the cart row, then the discount code row, then inventory
+    rows sorted by variant (inside reserve_stock). Everything that decides anything is
+    read after the cart lock, never trusted from what the customer saw earlier.
     """
     with transaction.atomic():
         # 1. Lock the cart. A second checkout of the same cart waits here until we commit.
-        cart = Cart.objects.select_for_update().filter(pk=cart_id).first()
-        if cart is None or not _owns(cart, user, cart_token):
-            raise CheckoutError("Cart not found.", "cart_not_found")    # same answer for "not yours"
-
+        cart = _owned_cart(cart_id, user, cart_token, lock=True)
         if cart.status == Cart.Status.CONVERTED:
             order = Order.objects.filter(cart=cart).first()
             if order is not None:
@@ -156,20 +229,8 @@ def place_order(*, cart_id, user, cart_token, email, phone, shipping_method_id,
             raise CheckoutError("This cart can no longer be ordered.", "cart_not_active")
 
         # 2. Fresh read of everything the order depends on.
-        items = list(cart.items.select_related("variant__product").prefetch_related(Prefetch(
-            "variant__product__images",
-            queryset=ProductImage.objects.order_by("sort_order", "created_at")[:1],
-            to_attr="primary_images",
-        )))
-        if not items:
-            raise CheckoutError("Your cart is empty.", "cart_empty")
-        unavailable = [i.variant.sku for i in items if not is_purchasable(i.variant)]
-        if unavailable:
-            raise CheckoutError("Some items are no longer available.", "unavailable", skus=unavailable)
-
-        method = ShippingMethod.objects.active().filter(pk=shipping_method_id).first()
-        if method is None:
-            raise CheckoutError("This shipping method is not available.", "shipping_method_unavailable")
+        items = _purchasable_items(cart)
+        method = _active_method(shipping_method_id)
         if not method.requires_address:
             shipping_address = {}                                     # pickup: nothing to ship to
         elif not shipping_address:
@@ -177,11 +238,11 @@ def place_order(*, cart_id, user, cart_token, email, phone, shipping_method_id,
         if not billing_address:
             raise CheckoutError("A billing address is required.", "address_required")
 
-        # 3. Totals from today's prices, compared with what the customer was shown.
-        totals = calculate_totals([(i.variant.price, i.quantity) for i in items], method)
+        # 3. Totals from today's prices (and the code, locked), compared with what the customer was shown.
+        totals, discount = _totals_with_code(items, method, discount_code, email, lock=True)
         if totals.grand_total != expected_total:
             raise CheckoutError("Prices changed since you opened checkout. Please review your order.",
-                                "price_changed", subtotal=totals.subtotal,
+                                "price_changed", subtotal=totals.subtotal, discount_total=totals.discount_total,
                                 shipping_total=totals.shipping_total, grand_total=totals.grand_total)
 
         # 4. The order itself (number retried in its own savepoint, see step 2).
@@ -194,6 +255,7 @@ def place_order(*, cart_id, user, cart_token, email, phone, shipping_method_id,
             tax_rate=totals.tax_rate, tax_total=totals.tax_total,
             shipping_address=shipping_address, billing_address=billing_address,
             shipping_method=method, shipping_method_name=method.name,
+            discount_code=discount.code if discount else "",
             customer_note=customer_note,
         )
 
@@ -222,6 +284,8 @@ def place_order(*, cart_id, user, cart_token, email, phone, shipping_method_id,
             for i in items
         ])
         Payment.objects.create(order=order, provider=Order.PaymentMethod.COD, amount=order.grand_total)
+        if discount is not None:
+            DiscountUsage.objects.create(discount_code=discount, order=order, email=email.strip().lower())
         OrderEvent.objects.create(order=order, type=OrderEvent.Type.STATUS_CHANGED,
                                   to_value=Order.Status.PENDING, note="Order placed.")
 

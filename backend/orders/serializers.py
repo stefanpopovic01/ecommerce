@@ -26,8 +26,9 @@ class CheckoutSerializer(serializers.Serializer):
     billing_same_as_shipping = serializers.BooleanField(default=True)
     billing_address = AddressSerializer(required=False, help_text="Required when billing_same_as_shipping is false, or for pickup.")
     customer_note = serializers.CharField(max_length=500, required=False, allow_blank=True, default="")
+    discount_code = serializers.CharField(max_length=50, required=False, allow_blank=True, default="")
     expected_total = serializers.DecimalField(max_digits=10, decimal_places=2,
-                                              help_text="The grand total the customer was shown.")
+                                              help_text="The grand total the customer was shown (from preview).")
 
     def validate(self, attrs):
         user = self.context["request"].user
@@ -63,6 +64,25 @@ class CheckoutSerializer(serializers.Serializer):
         return attrs
 
 
+class CheckoutPreviewSerializer(serializers.Serializer):
+    cart_id = serializers.UUIDField()
+    shipping_method = serializers.UUIDField()
+    discount_code = serializers.CharField(max_length=50, required=False, allow_blank=True, default="")
+    email = serializers.EmailField(required=False, allow_blank=True, default="",
+                                   help_text="If known, the per-customer limit of the code is checked too.")
+
+
+class TotalsSerializer(serializers.Serializer):
+    """The preview response: what checkout would charge right now."""
+    subtotal = serializers.DecimalField(max_digits=10, decimal_places=2)
+    discount_total = serializers.DecimalField(max_digits=10, decimal_places=2)
+    shipping_total = serializers.DecimalField(max_digits=10, decimal_places=2)
+    grand_total = serializers.DecimalField(max_digits=10, decimal_places=2, help_text="Send back as expected_total.")
+    tax_rate = serializers.DecimalField(max_digits=5, decimal_places=2)
+    tax_total = serializers.DecimalField(max_digits=10, decimal_places=2)
+    discount_code = serializers.CharField(allow_null=True, help_text="The applied code, normalised, or null.")
+
+
 # --- What the customer sees -------------------------------------------------------
 
 class OrderItemSerializer(serializers.ModelSerializer):
@@ -80,7 +100,7 @@ class OrderSerializer(serializers.ModelSerializer):
         model = Order
         fields = ["id", "order_number", "status", "payment_method", "payment_status",
                   "email", "phone", "shipping_address", "billing_address", "shipping_method_name",
-                  "customer_note", "subtotal", "discount_total", "shipping_total", "grand_total",
+                  "customer_note", "discount_code", "subtotal", "discount_total", "shipping_total", "grand_total",
                   "tax_rate", "tax_total", "currency", "items", "created_at"]
 
 

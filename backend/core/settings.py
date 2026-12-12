@@ -40,7 +40,8 @@ INSTALLED_APPS = [
     "catalog",
     "cart",
     "shipping",
-    "orders"
+    "orders",
+    "discounts"
 ]
 
 MIDDLEWARE = [
@@ -148,7 +149,8 @@ REST_FRAMEWORK = {
         "register": "5/hour",
         "account_deletion": "3/hour",
         "cart": "120/min",
-        "checkout": "10/min"
+        "checkout": "10/min",
+        "checkout_preview": "30/min"
     },
     "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
     'PAGE_SIZE': 25,
