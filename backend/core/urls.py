@@ -15,7 +15,8 @@ urlpatterns = [
     path("api/", include("catalog.urls")),
     path("api/staff/", include("shipping.staff_urls")),
     path("api/", include("shipping.urls")),
-    path("api/", include("cart.urls"))
+    path("api/", include("cart.urls")),
+    path("api/", include("orders.urls")),
 ]
 
 if settings.DEBUG:

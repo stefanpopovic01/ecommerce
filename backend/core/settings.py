@@ -147,7 +147,8 @@ REST_FRAMEWORK = {
         "login": "10/min",
         "register": "5/hour",
         "account_deletion": "3/hour",
-        "cart": "120/min"
+        "cart": "120/min",
+        "checkout": "10/min"
     },
     "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
     'PAGE_SIZE': 25,
@@ -158,6 +159,10 @@ SPECTACULAR_SETTINGS = {
     "TITLE": "Shop API",
     "VERSION": "1.0.0",
     "SERVE_INCLUDE_SCHEMA": False,
+    "ENUM_NAME_OVERRIDES": {
+        "ProductStatusEnum": "catalog.models.Product.Status",
+        "OrderStatusEnum": "orders.models.Order.Status",
+    },
 }
 
 AUTH_USER_MODEL = "accounts.User"
