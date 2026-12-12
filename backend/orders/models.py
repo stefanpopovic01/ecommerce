@@ -72,6 +72,12 @@ class Order(models.Model):
 
     class Meta:
         ordering = ["-created_at"]
+        # Custom permissions matching real jobs; setup_groups hands them to groups.
+        permissions = [
+            ("manage_orders", "Can confirm, cancel, edit and add notes to orders"),
+            ("fulfill_orders", "Can pack, ship, deliver and return orders"),
+            ("manage_payments", "Can mark orders paid or refunded"),
+        ]
         indexes = [
             models.Index(fields=["user", "-created_at"], name="order_user_created_idx"),
             models.Index(fields=["status", "-created_at"], name="order_status_created_idx"),

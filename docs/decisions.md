@@ -70,3 +70,5 @@ Free-shipping threshold is checked against the subtotal after the discount. Mone
 Guests see their order through a signed link (django.core.signing, salt orders.guest-access, no expiry). The guest view hides the phone and masks the email.
 Guest orders are not attached to an account if the guest registers later."
 Customer order URLs use the order number.
+
+The staff order detail includes allowed_actions, computed from the same status machine, so the dashboard never duplicates the rules." "Staff action errors: 409 when the order's state doesn't allow it, 400 for bad input.

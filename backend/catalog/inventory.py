@@ -207,3 +207,41 @@ def commit_sale(items, user=None, note="", order=None):
             note=note,
             order=order,
         )
+
+
+
+@transaction.atomic
+def return_stock(items, user=None, note="", order=None):
+
+    """Units come back to the shelf: a cancelled order, or a returned package. items = {variant_id: quantity}"""
+
+    for quantity in items.values():
+        if quantity <= 0:
+            raise ValueError("Returned quantity must be positive.")
+
+    inventories = list(
+        Inventory.objects.select_for_update()
+        .filter(variant_id__in=items.keys())
+        .order_by("variant_id")
+    )
+    if len(inventories) != len(items):
+        raise InventoryError("Inventory row missing for one or more variants.")
+
+    by_variant = {inv.variant_id: inv for inv in inventories}
+
+    for variant_id, quantity in items.items():
+        inv = by_variant[variant_id]
+        inv.quantity += quantity
+        inv.save(update_fields=["quantity", "updated_at"])
+
+        StockMovement.objects.create(
+            variant_id=variant_id,
+            quantity_change=quantity,
+            reserved_change=0,
+            quantity_after=inv.quantity,
+            reserved_after=inv.reserved_quantity,
+            reason=StockMovement.Reason.RETURN,
+            created_by=user,
+            note=note,
+            order=order,
+        )

@@ -6,14 +6,16 @@ from django.conf import settings
 from django.core import signing
 from django.db import IntegrityError, transaction
 from django.db.models import Prefetch
+from django.utils import timezone
 
 from cart.models import Cart
 from cart.services import is_purchasable
-from catalog.inventory import InsufficientStock, commit_sale, reserve_stock
+from catalog.inventory import InsufficientStock, commit_sale, reserve_stock, return_stock
 from catalog.models import ProductImage
+from shipping.couriers import CourierError, get_provider
 from shipping.models import ShippingMethod
 
-from .models import Order, OrderEvent, OrderItem, Payment
+from .models import Order, OrderEvent, OrderItem, Payment, Shipment
 
 # 31 characters: no 0/O, 1/I/L, so the number can be read over the phone without "was that a zero?"
 ORDER_NUMBER_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"
@@ -256,3 +258,252 @@ def order_from_guest_token(token):
     except signing.BadSignature:
         return None
     return Order.objects.filter(pk=order_id, user__isnull=True).prefetch_related("items").first()
+
+
+# --- Staff actions -----------------------------------------------------------------
+#
+# Every action: lock the order row, check the move is allowed *under the lock*, do it,
+# write an event. Two staff clicking at once: the second waits, then sees the new
+# status and is refused if its move no longer makes sense.
+# Lock order: order row first, then inventory sorted by variant (inside return_stock).
+
+S = Order.Status
+
+ALLOWED = {
+    S.PENDING: {S.CONFIRMED, S.CANCELLED},
+    S.CONFIRMED: {S.PACKED, S.CANCELLED},
+    S.PACKED: {S.SHIPPED, S.CANCELLED},           # pickup orders: PACKED → DELIVERED instead
+    S.SHIPPED: {S.DELIVERED, S.RETURNED},         # returned = came back undelivered
+    S.DELIVERED: {S.RETURNED},                    # returned = 14-day withdrawal
+    S.CANCELLED: set(),
+    S.RETURNED: set(),
+}
+EDITABLE = {S.PENDING, S.CONFIRMED}
+
+
+class OrderActionError(Exception):
+    """A staff action that can't be done, with a message for the dashboard."""
+
+    def __init__(self, message, code):
+        super().__init__(message)
+        self.code = code
+
+
+def _is_pickup(order):
+    return not order.shipping_method.requires_address
+
+
+def _lock(order):
+    return Order.objects.select_for_update().select_related("shipping_method").get(pk=order.pk)
+
+
+def _event(order, type, by, from_value="", to_value="", note=""):
+    OrderEvent.objects.create(order=order, type=type, from_value=from_value, to_value=to_value,
+                              note=note, created_by=by)
+
+
+def allowed_moves(order):
+    """The statuses this order can move to now. The one place that knows the rules."""
+    if order.status == S.PACKED and _is_pickup(order):
+        return {S.DELIVERED, S.CANCELLED}         # handed over in the shop, never shipped
+    return set(ALLOWED[order.status])
+
+
+ACTION_FOR_STATUS = {S.CONFIRMED: "confirm", S.PACKED: "pack", S.SHIPPED: "ship",
+                     S.DELIVERED: "deliver", S.CANCELLED: "cancel", S.RETURNED: "return"}
+
+
+def available_actions(order):
+    """
+    Which staff actions make sense for this order right now, so the dashboard shows
+    only buttons that will work. Same rules as the actions themselves, nothing duplicated.
+    """
+    actions = [ACTION_FOR_STATUS[status] for status in allowed_moves(order)]
+    if order.status in {S.SHIPPED, S.DELIVERED} and order.payment_status == Order.PaymentStatus.UNPAID:
+        actions.append("mark_paid")
+    if order.status in {S.RETURNED, S.CANCELLED} and order.payment_status == Order.PaymentStatus.PAID:
+        actions.append("mark_refunded")
+    if order.status in EDITABLE:
+        actions.append("edit")
+    actions.append("note")
+    order_of_buttons = ["confirm", "pack", "ship", "deliver", "return", "cancel",
+                        "mark_paid", "mark_refunded", "edit", "note"]
+    return sorted(actions, key=order_of_buttons.index)
+
+
+def _move(order, to, by, note=""):
+    """Change the status of an already locked order, or refuse."""
+    if to not in allowed_moves(order):
+        raise OrderActionError(f"An order that is {order.status} can't become {to}.", "invalid_transition")
+    old = order.status
+    order.status = to
+    order.save(update_fields=["status", "updated_at"])
+    _event(order, OrderEvent.Type.STATUS_CHANGED, by, old, to, note)
+
+
+def _quantities(order):
+    return {item.variant_id: item.quantity for item in order.items.all()}
+
+
+def _active_shipment(order):
+    return order.shipments.exclude(status__in=[Shipment.Status.CANCELLED, Shipment.Status.RETURNED]) \
+        .order_by("-created_at").first()
+
+
+@transaction.atomic
+def confirm_order(order, *, by, note=""):
+    order = _lock(order)
+    _move(order, S.CONFIRMED, by, note)
+    return order
+
+
+@transaction.atomic
+def pack_order(order, *, by, note=""):
+    order = _lock(order)
+    _move(order, S.PACKED, by, note)
+    return order
+
+
+@transaction.atomic
+def ship_order(order, *, by, tracking_number="", note=""):
+    """
+    Hand the package to the courier. The courier comes from the shipping method; with
+    "manual" staff type the tracking number from the courier's website.
+    (A real courier API would be called here, inside the lock. When the first adapter
+    is written, revisit: slow HTTP while holding the lock is what we avoid in checkout.)
+    """
+    order = _lock(order)
+    if _is_pickup(order):
+        raise OrderActionError("Pickup orders are handed over in the shop, not shipped.", "pickup_order")
+    _move(order, S.SHIPPED, by, note)
+
+    shipment = Shipment(
+        order=order, courier=order.shipping_method.courier,
+        cod_amount=order.grand_total if order.payment_status == Order.PaymentStatus.UNPAID else 0,
+    )
+    try:
+        result = get_provider(shipment.courier).create_shipment(shipment, tracking_number=tracking_number)
+    except CourierError as error:
+        raise OrderActionError(str(error), "courier_error") from None   # rolls back the status too
+
+    shipment.tracking_number = result.tracking_number
+    shipment.label_url = result.label_url
+    shipment.raw_response = result.raw or {}
+    shipment.status = Shipment.Status.IN_TRANSIT
+    shipment.shipped_at = timezone.now()
+    try:
+        with transaction.atomic():                # savepoint: a duplicate number mustn't break the outer transaction
+            shipment.save()
+    except IntegrityError:
+        raise OrderActionError("This tracking number is already used by another shipment.",
+                               "duplicate_tracking") from None
+    _event(order, OrderEvent.Type.SHIPMENT_CREATED, by, note=f"{shipment.courier}: {shipment.tracking_number}")
+    return order
+
+
+@transaction.atomic
+def deliver_order(order, *, by, delivered_at=None, note=""):
+    """
+    Delivered (or, for pickup, collected in the shop). Staff call this today; a courier
+    sync will call it later with the courier's own delivery time and by=None.
+    """
+    order = _lock(order)
+    _move(order, S.DELIVERED, by, note)
+    shipment = _active_shipment(order)
+    if shipment is not None:
+        shipment.status = Shipment.Status.DELIVERED
+        shipment.delivered_at = delivered_at or timezone.now()
+        shipment.save(update_fields=["status", "delivered_at", "updated_at"])
+    return order
+
+
+@transaction.atomic
+def cancel_order(order, *, by, reason):
+    """Cancel before it ships: stock back on the shelf, the pending COD payment fails."""
+    if not reason.strip():
+        raise OrderActionError("Give a reason for cancelling.", "reason_required")
+    order = _lock(order)
+    _move(order, S.CANCELLED, by, reason)
+    return_stock(_quantities(order), user=by, note=f"Order {order.order_number} cancelled", order=order)
+    order.payments.filter(status=Payment.Status.PENDING).update(status=Payment.Status.FAILED,
+                                                                updated_at=timezone.now())
+    return order
+
+
+@transaction.atomic
+def return_order(order, *, by, restock=True, note=""):
+    """
+    The goods came back: undelivered (from shipped) or withdrawn (from delivered).
+    restock=False when they're damaged; staff can correct stock later.
+    """
+    order = _lock(order)
+    was_shipped = order.status == S.SHIPPED
+    _move(order, S.RETURNED, by, note)
+    if was_shipped:
+        shipment = _active_shipment(order)
+        if shipment is not None:
+            shipment.status = Shipment.Status.RETURNED
+            shipment.save(update_fields=["status", "updated_at"])
+    if restock:
+        return_stock(_quantities(order), user=by, note=f"Order {order.order_number} returned", order=order)
+    return order
+
+
+@transaction.atomic
+def mark_paid(order, *, by, note=""):
+    """COD money arrived (courier payout, or cash in the shop for pickup)."""
+    order = _lock(order)
+    if order.status not in {S.SHIPPED, S.DELIVERED}:
+        raise OrderActionError("Only shipped or delivered orders can be marked paid.", "not_shipped")
+    if order.payment_status != Order.PaymentStatus.UNPAID:
+        raise OrderActionError(f"This order is already {order.payment_status}.", "invalid_payment_change")
+    order.payment_status = Order.PaymentStatus.PAID
+    order.save(update_fields=["payment_status", "updated_at"])
+    order.payments.filter(status=Payment.Status.PENDING).update(status=Payment.Status.SUCCEEDED,
+                                                                updated_at=timezone.now())
+    _event(order, OrderEvent.Type.PAYMENT_CHANGED, by, "unpaid", "paid", note)
+    return order
+
+
+@transaction.atomic
+def mark_refunded(order, *, by, note=""):
+    """We sent the money back (by bank transfer, outside the system)."""
+    order = _lock(order)
+    if order.status not in {S.RETURNED, S.CANCELLED}:
+        raise OrderActionError("Only returned or cancelled orders can be refunded.", "not_returned")
+    if order.payment_status != Order.PaymentStatus.PAID:
+        raise OrderActionError("Only paid orders can be refunded.", "invalid_payment_change")
+    order.payment_status = Order.PaymentStatus.REFUNDED
+    order.save(update_fields=["payment_status", "updated_at"])
+    order.payments.filter(status=Payment.Status.SUCCEEDED).update(status=Payment.Status.REFUNDED,
+                                                                  updated_at=timezone.now())
+    _event(order, OrderEvent.Type.PAYMENT_CHANGED, by, "paid", "refunded", note)
+    return order
+
+
+@transaction.atomic
+def add_note(order, *, by, note):
+    if not note.strip():
+        raise OrderActionError("The note is empty.", "empty_note")
+    _event(order, OrderEvent.Type.NOTE, by, note=note)
+
+
+@transaction.atomic
+def update_order_details(order, *, by, **changes):
+    """
+    The customer called: different phone, address or note. Only before packing.
+    changes: any of phone, shipping_address, billing_address, customer_note.
+    """
+    order = _lock(order)
+    if order.status not in EDITABLE:
+        raise OrderActionError("Orders can only be changed before they are packed.", "not_editable")
+    if "shipping_address" in changes and _is_pickup(order):
+        raise OrderActionError("Pickup orders have no delivery address.", "pickup_order")
+    changed = [field for field, value in changes.items() if getattr(order, field) != value]
+    if not changed:
+        return order
+    for field in changed:
+        setattr(order, field, changes[field])
+    order.save(update_fields=[*changed, "updated_at"])
+    _event(order, OrderEvent.Type.NOTE, by, note="Changed: " + ", ".join(f.replace("_", " ") for f in changed))
+    return order

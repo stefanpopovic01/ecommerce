@@ -1,0 +1,284 @@
+"""
+Step 7b: the staff order API.
+"""
+from datetime import timedelta
+from decimal import Decimal
+
+import pytest
+from django.contrib.auth.models import Permission
+from django.utils import timezone
+
+from cart.models import Cart, CartItem, new_cart_token
+from catalog.models import Inventory, Product
+from catalog.services import create_product
+from orders import services
+from orders.models import Order
+from orders.services import place_order
+from shipping.models import ShippingMethod
+
+pytestmark = pytest.mark.django_db
+
+URL = "/api/staff/orders/"
+D = Decimal
+ADDRESS = {"full_name": "Marko Petrović", "line1": "Knez Mihailova 1", "city": "Beograd",
+           "postal_code": "11000", "country": "RS"}
+
+
+@pytest.fixture
+def shop():
+    majica = create_product(name="Majica", slug="majica", status=Product.Status.ACTIVE, variants=[
+        {"sku": "MAJ-M", "price": D("1990.00"), "stock": 50},
+    ]).variants.get()
+    duks = create_product(name="Duks", slug="duks", status=Product.Status.ACTIVE, variants=[
+        {"sku": "DUKS-L", "price": D("4490.00"), "stock": 50},
+    ]).variants.get()
+    delivery = ShippingMethod.objects.create(name="Dostava na adresu", price=D("450.00"))
+    pickup = ShippingMethod.objects.create(name="Lično preuzimanje", price=D("0.00"), requires_address=False)
+    return {"majica": majica, "duks": duks, "delivery": delivery, "pickup": pickup}
+
+
+@pytest.fixture
+def place(shop):
+    def _place(variant="majica", method="delivery", name="Marko Petrović", email="kupac@example.com", user=None):
+        cart = Cart.objects.create(user=user) if user else Cart.objects.create(token=new_cart_token())
+        v = shop[variant]
+        CartItem.objects.create(cart=cart, variant=v, quantity=1, price_at_add=v.price)
+        m = shop[method]
+        address = {**ADDRESS, "full_name": name}
+        order, _ = place_order(cart_id=cart.pk, user=user, cart_token=cart.token, email=email,
+                               phone="+381601234567", shipping_method_id=m.pk,
+                               shipping_address=address if m.requires_address else {}, billing_address=address,
+                               expected_total=v.price + m.price)
+        return order
+    return _place
+
+
+@pytest.fixture
+def staff_with(make_user, client_for):
+    """staff_with("view_order", "manage_orders") -> (client, user) with those orders permissions."""
+    counter = iter(range(1000))
+
+    def _make(*codenames):
+        user = make_user(email=f"staff{next(counter)}@example.com", is_staff=True)
+        user.user_permissions.set(Permission.objects.filter(content_type__app_label="orders",
+                                                            codename__in=codenames))
+        return client_for(user), user
+    return _make
+
+
+@pytest.fixture
+def admin(staff_with):
+    client, _ = staff_with("view_order", "manage_orders", "fulfill_orders", "manage_payments")
+    return client
+
+
+def detail(order):
+    return f"{URL}{order.order_number}/"
+
+
+# --- Who can read --------------------------------------------------------------------------
+
+def test_reading_needs_staff_and_view_permission(place, client_for, customer, staff_with):
+    order = place()
+    assert client_for(customer).get(URL).status_code == 403
+    client, _ = staff_with()
+    assert client.get(URL).status_code == 403
+    client, _ = staff_with("view_order")
+    assert client.get(URL).status_code == 200
+    assert client.get(detail(order)).status_code == 200
+
+
+# --- List and filters ------------------------------------------------------------------------
+
+def test_list_shows_every_order_newest_first(place, admin):
+    first, second = place(name="Ana Jović"), place(name="Petar Ilić")
+    rows = admin.get(URL).data["results"]
+    assert [r["order_number"] for r in rows] == [second.order_number, first.order_number]
+    assert rows[0]["customer_name"] == "Petar Ilić"
+    assert (rows[0]["item_count"], rows[0]["is_guest"], rows[0]["grand_total"]) == (1, True, "2440.00")
+
+
+@pytest.mark.parametrize("query, expected", [
+    ("search=ana", ["ana"]),                        # customer name, any case
+    ("search=petar@example.com", ["petar"]),        # email
+    ("search=DUKS", ["petar"]),                     # SKU of an item in the order
+    ("status=confirmed", ["ana"]),
+    ("is_guest=false", ["petar"]),
+])
+def test_filters(place, admin, make_user, query, expected):
+    ana = place(name="Ana Jović", email="ana@example.com")
+    petar = place(variant="duks", name="Petar Ilić", email="petar@example.com",
+                  user=make_user(email="petar@example.com"))
+    services.confirm_order(ana, by=None)
+    by_name = {"ana": ana.order_number, "petar": petar.order_number}
+
+    rows = admin.get(f"{URL}?{query}").data["results"]
+
+    assert sorted(r["order_number"] for r in rows) == sorted(by_name[n] for n in expected)
+
+
+def test_search_by_part_of_order_number(place, admin):
+    order = place()
+    place()
+    rows = admin.get(f"{URL}?search={order.order_number[3:7].lower()}").data["results"]
+    assert order.order_number in [r["order_number"] for r in rows]
+
+
+def test_date_filter(place, admin):
+    old, new = place(), place()
+    Order.objects.filter(pk=old.pk).update(created_at=timezone.now() - timedelta(days=10))
+    since = (timezone.localdate() - timedelta(days=1)).isoformat()
+    rows = admin.get(f"{URL}?created_from={since}").data["results"]
+    assert [r["order_number"] for r in rows] == [new.order_number]
+
+
+def test_list_query_count(place, admin, django_assert_num_queries):
+    for _ in range(5):
+        place()
+    # 3 staff permission queries + count + orders + their items
+    with django_assert_num_queries(6):
+        admin.get(URL)
+
+
+# --- Detail --------------------------------------------------------------------------------
+
+def test_detail_has_timeline_and_allowed_actions(place, admin, staff_with):
+    order = place()
+    _, staff_user = staff_with("manage_orders")
+    services.confirm_order(order, by=staff_user, note="Pozvan kupac")
+
+    data = admin.get(detail(order)).data
+
+    assert [e["to_value"] for e in data["events"]] == ["pending", "confirmed"]
+    assert data["events"][1]["created_by"] == staff_user.email
+    assert data["events"][0]["created_by"] is None                   # placed by the customer
+    assert data["allowed_actions"] == ["pack", "cancel", "edit", "note"]
+    assert data["phone"] == "+381601234567"                           # staff see everything
+    assert data["payments"][0]["status"] == "pending"
+
+
+def test_allowed_actions_for_pickup_and_paid_orders(place, admin):
+    pickup = place(method="pickup")
+    services.confirm_order(pickup, by=None)
+    services.pack_order(pickup, by=None)
+    assert admin.get(detail(pickup)).data["allowed_actions"] == ["deliver", "cancel", "note"]   # no "ship"
+
+    shipped = place()
+    services.confirm_order(shipped, by=None)
+    services.pack_order(shipped, by=None)
+    services.ship_order(shipped, by=None, tracking_number="DE1")
+    assert admin.get(detail(shipped)).data["allowed_actions"] == ["deliver", "return", "mark_paid", "note"]
+
+
+def test_detail_query_count(place, admin, django_assert_num_queries):
+    order = place()
+    services.confirm_order(order, by=None)
+    # 3 staff permission queries + order (with user, method) + items + shipments + payments + events
+    with django_assert_num_queries(8):
+        admin.get(detail(order))
+
+
+def test_unknown_order_is_404(admin):
+    assert admin.get(f"{URL}SR-XXXXXX/").status_code == 404
+
+
+# --- Actions through the API ----------------------------------------------------------------
+
+def test_full_flow_through_the_api(place, admin):
+    order = place()
+    assert admin.post(detail(order) + "confirm/", {"note": "Potvrđeno telefonom"}, format="json").status_code == 200
+    assert admin.post(detail(order) + "pack/").status_code == 200
+    response = admin.post(detail(order) + "ship/", {"tracking_number": "DE123456789RS"}, format="json")
+    assert response.status_code == 200
+    assert response.data["shipments"][0]["tracking_number"] == "DE123456789RS"
+    assert response.data["shipments"][0]["cod_amount"] == "2440.00"
+    assert admin.post(detail(order) + "deliver/").status_code == 200
+    response = admin.post(detail(order) + "mark-paid/")
+
+    assert (response.data["status"], response.data["payment_status"]) == ("delivered", "paid")
+    assert response.data["allowed_actions"] == ["return", "note"]
+
+
+@pytest.mark.parametrize("path, permission", [
+    ("confirm/", "manage_orders"),
+    ("cancel/", "manage_orders"),
+    ("notes/", "manage_orders"),
+    ("pack/", "fulfill_orders"),
+    ("mark-paid/", "manage_payments"),
+])
+def test_each_action_needs_its_own_permission(place, staff_with, path, permission):
+    order = place()
+    others = {"manage_orders", "fulfill_orders", "manage_payments"} - {permission}
+    client, _ = staff_with("view_order", *others)               # everything except the one needed
+    assert client.post(detail(order) + path, {"reason": "x", "note": "x"}, format="json").status_code == 403
+
+
+def test_impossible_move_is_409_with_code(place, admin):
+    order = place()
+    response = admin.post(detail(order) + "pack/")              # pending can't be packed
+    assert (response.status_code, response.data["code"]) == (409, "invalid_transition")
+
+
+def test_cancel_needs_a_reason_and_returns_stock(place, admin, shop):
+    order = place()
+    assert admin.post(detail(order) + "cancel/", {}, format="json").status_code == 400
+    response = admin.post(detail(order) + "cancel/", {"reason": "Kupac odustao"}, format="json")
+    assert response.data["status"] == "cancelled"
+    assert Inventory.objects.get(variant=shop["majica"]).quantity == 50
+
+
+def test_ship_without_tracking_is_400(place, admin):
+    order = place()
+    services.confirm_order(order, by=None)
+    services.pack_order(order, by=None)
+    response = admin.post(detail(order) + "ship/", {}, format="json")
+    assert (response.status_code, response.data["code"]) == (400, "courier_error")
+
+
+def test_return_without_restock(place, admin, shop):
+    order = place()
+    services.confirm_order(order, by=None)
+    services.pack_order(order, by=None)
+    services.ship_order(order, by=None, tracking_number="DE9")
+    response = admin.post(detail(order) + "return/", {"restock": False, "note": "Oštećeno"}, format="json")
+    assert response.data["status"] == "returned"
+    assert Inventory.objects.get(variant=shop["majica"]).quantity == 49
+
+
+def test_note_must_not_be_empty(place, admin):
+    order = place()
+    assert admin.post(detail(order) + "notes/", {"note": ""}, format="json").status_code == 400
+    response = admin.post(detail(order) + "notes/", {"note": "Isporuka posle 17h"}, format="json")
+    assert response.data["events"][-1]["note"] == "Isporuka posle 17h"
+
+
+# --- Editing details -------------------------------------------------------------------------
+
+def test_edit_phone_and_address(place, admin):
+    order = place()
+    response = admin.patch(detail(order) + "details/", {
+        "phone": "064 111 2233",
+        "shipping_address": {**ADDRESS, "line1": "Bulevar oslobođenja 10"},
+    }, format="json")
+
+    assert response.status_code == 200, response.data
+    assert response.data["phone"] == "+381641112233"
+    assert response.data["shipping_address"]["line1"] == "Bulevar oslobođenja 10"
+
+
+@pytest.mark.parametrize("payload", [
+    {},                                                          # nothing to change
+    {"phone": "123"},
+    {"shipping_address": {**ADDRESS, "country": "DE"}},
+    {"shipping_address": {**ADDRESS, "city": ""}},
+])
+def test_edit_validation(place, admin, payload):
+    assert admin.patch(detail(place()) + "details/", payload, format="json").status_code == 400
+
+
+def test_edit_after_packing_is_409(place, admin):
+    order = place()
+    services.confirm_order(order, by=None)
+    services.pack_order(order, by=None)
+    response = admin.patch(detail(order) + "details/", {"phone": "064 111 2233"}, format="json")
+    assert (response.status_code, response.data["code"]) == (409, "not_editable")
