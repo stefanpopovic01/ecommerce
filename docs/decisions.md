@@ -65,3 +65,8 @@ Checkout will skip the address for it.
 **Free shipping**
 
 Free-shipping threshold is checked against the subtotal after the discount. Money is rounded half up (ROUND_HALF_UP). PDV is computed on the grand total from settings.PDV_RATE and copied onto each order.
+
+
+Guests see their order through a signed link (django.core.signing, salt orders.guest-access, no expiry). The guest view hides the phone and masks the email.
+Guest orders are not attached to an account if the guest registers later."
+Customer order URLs use the order number.

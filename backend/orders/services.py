@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal
 
 from django.conf import settings
+from django.core import signing
 from django.db import IntegrityError, transaction
 from django.db.models import Prefetch
 
@@ -231,3 +232,27 @@ def place_order(*, cart_id, user, cart_token, email, phone, shipping_method_id,
 def _primary_image(variant):
     images = getattr(variant.product, "primary_images", [])
     return images[0].image.public_id if images and images[0].image else ""
+
+
+# --- Guest access -------------------------------------------------------------------
+
+GUEST_TOKEN_SALT = "orders.guest-access"
+
+
+def make_guest_token(order):
+    """
+    The token in a guest's "view your order" link: the order id, signed with SECRET_KEY.
+    Anyone can read the id inside, nobody can make one for another order without the key.
+    The salt keeps these tokens useless anywhere else Django signs things (password reset...).
+    No expiry: the link in the confirmation email keeps working.
+    """
+    return signing.dumps(str(order.pk), salt=GUEST_TOKEN_SALT)
+
+
+def order_from_guest_token(token):
+    """The guest order the token points to, or None if it's forged, broken or not a guest order."""
+    try:
+        order_id = signing.loads(token, salt=GUEST_TOKEN_SALT)
+    except signing.BadSignature:
+        return None
+    return Order.objects.filter(pk=order_id, user__isnull=True).prefetch_related("items").first()
