@@ -161,13 +161,14 @@ def test_allowed_actions_for_pickup_and_paid_orders(place, admin):
     pickup = place(method="pickup")
     services.confirm_order(pickup, by=None)
     services.pack_order(pickup, by=None)
-    assert admin.get(detail(pickup)).data["allowed_actions"] == ["deliver", "cancel", "note"]   # no "ship"
+    assert admin.get(detail(pickup)).data["allowed_actions"] == ["deliver", "cancel", "fiscal_receipt", "note"]  # no "ship"
 
     shipped = place()
     services.confirm_order(shipped, by=None)
     services.pack_order(shipped, by=None)
     services.ship_order(shipped, by=None, tracking_number="DE1")
-    assert admin.get(detail(shipped)).data["allowed_actions"] == ["deliver", "return", "mark_paid", "note"]
+    assert admin.get(detail(shipped)).data["allowed_actions"] == ["deliver", "return", "mark_paid", "fiscal_receipt",
+                                                                  "note"]
 
 
 def test_detail_query_count(place, admin, django_assert_num_queries):
@@ -196,7 +197,7 @@ def test_full_flow_through_the_api(place, admin):
     response = admin.post(detail(order) + "mark-paid/")
 
     assert (response.data["status"], response.data["payment_status"]) == ("delivered", "paid")
-    assert response.data["allowed_actions"] == ["return", "note"]
+    assert response.data["allowed_actions"] == ["return", "fiscal_receipt", "note"]
 
 
 @pytest.mark.parametrize("path, permission", [
@@ -282,3 +283,53 @@ def test_edit_after_packing_is_409(place, admin):
     services.pack_order(order, by=None)
     response = admin.patch(detail(order) + "details/", {"phone": "064 111 2233"}, format="json")
     assert (response.status_code, response.data["code"]) == (409, "not_editable")
+
+
+# --- Fiscal receipt number ------------------------------------------------------------------
+
+def test_receipt_number_given_when_packing(place, admin):
+    order = place()
+    services.confirm_order(order, by=None)
+    response = admin.post(detail(order) + "pack/", {"fiscal_receipt_number": "ABCD1234-ABCD1234-100"}, format="json")
+    assert response.status_code == 200
+    assert response.data["fiscal_receipt_number"] == "ABCD1234-ABCD1234-100"
+    assert response.data["events"][-1]["note"] == "Fiscal receipt: ABCD1234-ABCD1234-100"
+
+
+def test_receipt_number_added_later_and_corrected(place, admin):
+    order = place()
+    services.confirm_order(order, by=None)
+    services.pack_order(order, by=None)
+
+    admin.post(detail(order) + "fiscal-receipt/", {"fiscal_receipt_number": "ABC-100"}, format="json")
+    response = admin.post(detail(order) + "fiscal-receipt/", {"fiscal_receipt_number": "ABC-101"}, format="json")
+
+    assert response.data["fiscal_receipt_number"] == "ABC-101"
+    assert response.data["events"][-1]["note"] == "Fiscal receipt: ABC-101 (was ABC-100)"
+
+
+def test_receipt_number_not_before_packing(place, admin):
+    order = place()
+    response = admin.post(detail(order) + "fiscal-receipt/", {"fiscal_receipt_number": "ABC-100"}, format="json")
+    assert (response.status_code, response.data["code"]) == (409, "not_packed")
+
+
+def test_receipt_number_needs_fulfill_permission(place, staff_with):
+    order = place()
+    services.confirm_order(order, by=None)
+    services.pack_order(order, by=None)
+    client, _ = staff_with("view_order", "manage_orders", "manage_payments")
+    response = client.post(detail(order) + "fiscal-receipt/", {"fiscal_receipt_number": "X"}, format="json")
+    assert response.status_code == 403
+
+
+def test_filter_orders_missing_a_receipt(place, admin):
+    pending, packed, done = place(), place(), place()
+    for order in (packed, done):
+        services.confirm_order(order, by=None)
+        services.pack_order(order, by=None)
+    services.set_fiscal_receipt(done, by=None, fiscal_receipt_number="ABC-100")
+
+    rows = admin.get(f"{URL}?missing_receipt=true").data["results"]
+
+    assert [r["order_number"] for r in rows] == [packed.order_number]     # not pending, not the one with a number

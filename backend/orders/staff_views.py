@@ -15,7 +15,9 @@ from .models import Order, OrderEvent, OrderItem
 from .services import OrderActionError
 from .staff_serializers import (
     CancelSerializer,
+    FiscalReceiptSerializer,
     NoteSerializer,
+    PackSerializer,
     RequiredNoteSerializer,
     ReturnSerializer,
     ShipSerializer,
@@ -30,7 +32,8 @@ PAYMENTS = [IsAdminUser, require_perm("orders.manage_payments")]
 
 # 409: the order's state doesn't allow it (someone else may have just changed it).
 # 400: what was sent is wrong (no reason, empty note, bad tracking number).
-CONFLICT_CODES = {"invalid_transition", "not_editable", "not_shipped", "not_returned", "invalid_payment_change"}
+CONFLICT_CODES = {"invalid_transition", "not_editable", "not_shipped", "not_returned", "invalid_payment_change",
+                  "not_packed"}
 
 
 class StaffOrderFilter(django_filters.FilterSet):
@@ -41,6 +44,7 @@ class StaffOrderFilter(django_filters.FilterSet):
         ?created_from=2026-12-01         dates inclusive, shop's time zone
         ?created_to=2026-12-31
         ?is_guest=true
+        ?missing_receipt=true            packed/shipped/delivered but no fiscal receipt number yet
     """
     status = django_filters.ChoiceFilter(choices=Order.Status.choices)
     payment_status = django_filters.ChoiceFilter(choices=Order.PaymentStatus.choices)
@@ -48,10 +52,16 @@ class StaffOrderFilter(django_filters.FilterSet):
     created_from = django_filters.DateFilter(field_name="created_at", lookup_expr="date__gte")
     created_to = django_filters.DateFilter(field_name="created_at", lookup_expr="date__lte")
     is_guest = django_filters.BooleanFilter(field_name="user", lookup_expr="isnull")
+    missing_receipt = django_filters.BooleanFilter(method="filter_missing_receipt")
 
     class Meta:
         model = Order
         fields = []
+
+    def filter_missing_receipt(self, queryset, name, value):
+        missing = Q(status__in=[Order.Status.PACKED, Order.Status.SHIPPED, Order.Status.DELIVERED],
+                    fiscal_receipt_number="")
+        return queryset.filter(missing) if value else queryset.exclude(missing)
 
     def filter_search(self, queryset, name, value):
         value = value.strip()
@@ -120,10 +130,15 @@ class StaffOrderViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewse
     def confirm(self, request, order_number=None):
         return self._run(request, services.confirm_order, NoteSerializer)
 
-    @action_schema(NoteSerializer, "confirmed → packed.")
+    @action_schema(PackSerializer, "confirmed → packed. Optionally with the fiscal receipt number.")
     @action(detail=True, methods=["post"], permission_classes=FULFILL)
     def pack(self, request, order_number=None):
-        return self._run(request, services.pack_order, NoteSerializer)
+        return self._run(request, services.pack_order, PackSerializer)
+
+    @action_schema(FiscalReceiptSerializer, "Record or correct the fiscal receipt number (packed and later).")
+    @action(detail=True, methods=["post"], permission_classes=FULFILL, url_path="fiscal-receipt")
+    def fiscal_receipt(self, request, order_number=None):
+        return self._run(request, services.set_fiscal_receipt, FiscalReceiptSerializer)
 
     @action_schema(ShipSerializer, "packed → shipped. Creates the shipment; manual courier needs tracking_number.")
     @action(detail=True, methods=["post"], permission_classes=FULFILL)

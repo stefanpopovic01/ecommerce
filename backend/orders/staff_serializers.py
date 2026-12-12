@@ -18,7 +18,8 @@ class StaffOrderListSerializer(serializers.ModelSerializer):
     class Meta:
         model = Order
         fields = ["id", "order_number", "status", "payment_method", "payment_status", "customer_name",
-                  "email", "phone", "grand_total", "item_count", "shipping_method_name", "is_guest", "created_at"]
+                  "email", "phone", "grand_total", "item_count", "shipping_method_name", "is_guest",
+                  "fiscal_receipt_number", "created_at"]
 
     def get_customer_name(self, order) -> str:
         return (order.shipping_address or order.billing_address).get("full_name", "")
@@ -68,7 +69,8 @@ class StaffOrderDetailSerializer(serializers.ModelSerializer):
         model = Order
         fields = ["id", "order_number", "status", "payment_method", "payment_status",
                   "email", "phone", "customer_account", "shipping_address", "billing_address",
-                  "shipping_method_name", "requires_address", "customer_note",
+                  "shipping_method_name", "requires_address", "customer_note", "discount_code",
+                  "fiscal_receipt_number",
                   "subtotal", "discount_total", "shipping_total", "grand_total", "tax_rate", "tax_total",
                   "currency", "items", "events", "shipments", "payments", "allowed_actions",
                   "created_at", "updated_at"]
@@ -93,6 +95,15 @@ class RequiredNoteSerializer(serializers.Serializer):
 
 class CancelSerializer(serializers.Serializer):
     reason = serializers.CharField(max_length=1000)
+
+
+class PackSerializer(NoteSerializer):
+    fiscal_receipt_number = serializers.CharField(max_length=64, required=False, allow_blank=True, default="",
+                                                  help_text="The receipt issued in the fiscal system, if done now.")
+
+
+class FiscalReceiptSerializer(serializers.Serializer):
+    fiscal_receipt_number = serializers.CharField(max_length=64)
 
 
 class ShipSerializer(NoteSerializer):

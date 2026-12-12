@@ -66,6 +66,8 @@ class Order(models.Model):
     # discount_code FK comes with the discounts app; the text snapshot is enough until then
     discount_code = models.CharField(max_length=50, blank=True)
     customer_note = models.TextField(blank=True)
+    # Number of the fiscal receipt staff issued in the shop's own fiscal system (printed into the box).
+    fiscal_receipt_number = models.CharField(max_length=64, blank=True)
 
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

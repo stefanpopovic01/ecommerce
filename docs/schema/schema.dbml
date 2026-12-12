@@ -261,6 +261,7 @@ Table orders {
   tax_rate numeric(5, 2) [not null, note: 'PDV % at order time, e.g. 20.00']
   tax_total numeric(10, 2) [not null, note: 'PDV included in grand_total: grand_total x rate / (100 + rate). Shown, never added']
   currency varchar(3) [not null, default: 'RSD']
+  fiscal_receipt_number varchar(64) [not null, default: '', note: 'receipt issued in the shops own fiscal system']
   shipping_address jsonb [not null, default: '{}', note: 'snapshot; {} for in-store pickup']
   billing_address jsonb [not null, note: 'snapshot; copy of shipping when "same as shipping"']
   shipping_method_id uuid [ref: > shipping_methods.id, not null, note: 'PROTECT']

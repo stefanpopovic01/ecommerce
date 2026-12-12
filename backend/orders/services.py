@@ -349,6 +349,7 @@ ALLOWED = {
     S.RETURNED: set(),
 }
 EDITABLE = {S.PENDING, S.CONFIRMED}
+NEEDS_RECEIPT = {S.PACKED, S.SHIPPED, S.DELIVERED}       # the goods left (or are leaving) the shop
 
 
 class OrderActionError(Exception):
@@ -395,9 +396,11 @@ def available_actions(order):
         actions.append("mark_refunded")
     if order.status in EDITABLE:
         actions.append("edit")
+    if order.status in NEEDS_RECEIPT | {S.RETURNED}:
+        actions.append("fiscal_receipt")
     actions.append("note")
     order_of_buttons = ["confirm", "pack", "ship", "deliver", "return", "cancel",
-                        "mark_paid", "mark_refunded", "edit", "note"]
+                        "mark_paid", "mark_refunded", "fiscal_receipt", "edit", "note"]
     return sorted(actions, key=order_of_buttons.index)
 
 
@@ -428,9 +431,32 @@ def confirm_order(order, *, by, note=""):
 
 
 @transaction.atomic
-def pack_order(order, *, by, note=""):
+def pack_order(order, *, by, note="", fiscal_receipt_number=""):
+    """Packed. Staff usually issue the fiscal receipt now (it goes into the box) and can type its number."""
     order = _lock(order)
     _move(order, S.PACKED, by, note)
+    if fiscal_receipt_number.strip():
+        _set_receipt(order, fiscal_receipt_number, by)
+    return order
+
+
+def _set_receipt(order, number, by):
+    old, order.fiscal_receipt_number = order.fiscal_receipt_number, number.strip()
+    order.save(update_fields=["fiscal_receipt_number", "updated_at"])
+    text = f"Fiscal receipt: {order.fiscal_receipt_number}"
+    _event(order, OrderEvent.Type.NOTE, by, note=f"{text} (was {old})" if old else text)
+
+
+@transaction.atomic
+def set_fiscal_receipt(order, *, by, fiscal_receipt_number):
+    """Record (or correct) the receipt number after packing, e.g. when it was forgotten."""
+    if not fiscal_receipt_number.strip():
+        raise OrderActionError("Enter the fiscal receipt number.", "receipt_required")
+    order = _lock(order)
+    if order.status not in NEEDS_RECEIPT | {S.RETURNED}:
+        raise OrderActionError("A receipt number can be added once the order is packed.", "not_packed")
+    if fiscal_receipt_number.strip() != order.fiscal_receipt_number:
+        _set_receipt(order, fiscal_receipt_number, by)
     return order
 
 
