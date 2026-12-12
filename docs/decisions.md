@@ -1,74 +1,223 @@
-## Products are archived, never deleted
+# Decisions
 
-The staff API has no `DELETE` for products, even for staff with the delete permission. Stock history and orders reference their variants, so removal means `status = archived`, which hides the product from the shop while keeping its history intact.
+Why the backend is built the way it is. One entry per decision: what we chose, and why.
+Add to it whenever a choice isn't obvious from the code.
 
-## Staff product search uses `Exists()` for SKUs
+---
 
-Searching variant SKUs through a join multiplies rows and inflates the annotated stock totals. A subquery leaves the totals untouched.
+## Project-wide
 
-## Variants are deactivated, never deleted
+**Cash on delivery first, Stripe later.** The shop launches with COD only. Card payments (Stripe) come after launch, so the order model already separates `status` from `payment_status`, and `payments` has a `provider` column (`cod` now, `stripe` later).
 
-Same reason as products: stock history and orders point at them. An active product's last active variant can't be deactivated; the product must be set to draft or archived first, so the shop never shows a product with nothing to buy.
+**Business logic lives in services, not views.** Views only translate HTTP to Python and back. Anything that changes stock, orders or money is a function in `services.py` / `inventory.py`, so the staff API, management commands and future integrations all go through the same rules.
 
-## Stock and prices have separate permissions
+**The database enforces what must never be wrong.** Totals that add up, stock that can't go negative, one active cart per customer, valid discount values: these are CHECK and UNIQUE constraints, not just Python checks. Serializers repeat the rules only to give readable 400 errors.
 
-Editing a variant (`change_productvariant`) doesn't allow changing its stock (`change_inventory`), so catalog staff and warehouse staff can be given different access. Stock only changes through the receive and adjust endpoints, never directly, including in the Django admin, so every change is in the stock history.
+**Locks are always taken in the same order.** Checkout: cart → discount code → inventory (sorted by variant). Staff actions: order → inventory (sorted). One direction everywhere means no deadlocks.
 
-## Images upload straight from the browser to Cloudinary
+**Schema conventions.** Text columns are `NOT NULL DEFAULT ''` (never NULL), JSON columns default to `{}`, "enums" are `varchar` + Django choices (no Postgres enum types, so a new value needs no migration), timestamps are `timestamptz`.
 
-The backend only signs each upload and then stores the returned `public_id`; files never pass through our server. The API secret never leaves the server, and the signature covers the folder and expires after about an hour. Only images in the `products/` folder can be attached.
+**Money.** `Decimal` everywhere, never float. Rounded half up (`ROUND_HALF_UP`). In API responses money is always a string (`"4430.00"`); anything returned outside a `DecimalField` is formatted by hand, because DRF would turn a raw Decimal into a float.
 
-## Staff groups are defined in code
+**Staff use the dashboard; the Django admin is for the developer.** Admin pages for orders are read-only, because every change must go through the services (status machine, stock, events).
 
-Groups are created with `python manage.py setup_groups`, not clicked together in the admin, so every client's copy gets the same groups: Administrator, Katalog, Magacin, Podrška. The command sets each group's exact permission list on every run, so the code is the single source of truth.
+---
 
-## Collection pages keep the order staff chose
+## Catalog
 
-Products in a collection carry a position, and `?collection=` sorts by it by default. The filter uses `Exists()`/`Subquery()` rather than a join, so price and stock totals stay correct.
+**Products are archived, never deleted.** The staff API has no `DELETE` for products, even for staff with the delete permission. Stock history and orders reference their variants, so removal means `status = archived`, which hides the product from the shop while keeping its history intact.
+
+**Variants are deactivated, never deleted.** Same reason: stock history and orders point at them. An active product's last active variant can't be deactivated; the product must be set to draft or archived first, so the shop never shows a product with nothing to buy.
+
+**Staff product search uses `Exists()` for SKUs.** Searching variant SKUs through a join multiplies rows and inflates the annotated stock totals. A subquery leaves the totals untouched.
+
+**Stock and prices have separate permissions.** Editing a variant (`change_productvariant`) doesn't allow changing its stock (`change_inventory`), so catalog staff and warehouse staff can be given different access. Stock only changes through the receive and adjust endpoints, never directly, including in the Django admin, so every change is in the stock history.
+
+**Images upload straight from the browser to Cloudinary.** The backend only signs each upload and then stores the returned `public_id`; files never pass through our server. The API secret never leaves the server, and the signature covers the folder and expires after about an hour. Only images in the `products/` folder can be attached.
+
+**Collection pages keep the order staff chose.** Products in a collection carry a position, and `?collection=` sorts by it by default. The filter uses `Exists()`/`Subquery()` rather than a join, so price and stock totals stay correct.
+
+---
+
+## Staff groups
+
+**Groups are defined in code.** Groups are created with `python manage.py setup_groups`, not clicked together in the admin, so every client's copy gets the same groups: Administrator, Katalog, Magacin, Podrška. The command sets each group's exact permission list on every run, so the code is the single source of truth.
+
+**What each group does.**
+- Administrator: everything, including payments and discount codes.
+- Katalog: products, prices, photos, categories, collections. No orders.
+- Magacin: stock, plus packing, shipping, delivering and returns (`fulfill_orders`).
+- Podrška: reads customers and products, confirms, cancels and edits orders, internal notes (`manage_orders`), sees shipping methods.
+
+---
 
 ## Cart
 
-**The cart checks stock but doesn't reserve it.** Adding to cart only confirms the quantity is available right now (on_hand − reserved). Stock gets reserved at checkout, when the order is created. Reserving on add-to-cart would let abandoned carts lock up stock for days, and anyone could empty the shop by filling carts. The trade-off: two people can have the last item in their carts and only the first to check out gets it. The cart response flags this (`issue: "out_of_stock"` / `"not_enough_stock"`) so the frontend can warn before checkout.
+**The cart checks stock but doesn't reserve it.** Adding to cart only confirms the quantity is available right now (on hand − reserved). Stock gets reserved at checkout. Reserving on add-to-cart would let abandoned carts lock up stock for days, and anyone could empty the shop by filling carts. The trade-off: two people can have the last item in their carts and only the first to check out gets it. The cart response flags this (`issue: "out_of_stock"` / `"not_enough_stock"`) so the frontend can warn before checkout.
 
 **Carts always show the current price.** `price_at_add` is stored only to tell the customer "the price changed since you added this" (`price_changed`). Totals use today's price. The price that's legally binding gets frozen on the order, not the cart.
 
-**Guest carts use a random token, not a session.** The API is stateless (JWT), so a guest cart is found by the `X-Cart-Token` header (32 random bytes, unguessable). The frontend stores it and sends it back. Logged-in customers don't need a token; their cart is found through their account, so it follows them across devices. CORS must allow the `X-Cart-Token` header once the frontend is on another domain.
+**Guest carts use a random token, not a session.** A guest cart is found by the `X-Cart-Token` header (32 random bytes, unguessable). The frontend stores it and sends it back. Logged-in customers don't need a token; their cart is found through their account, so it follows them across devices. CORS must allow the `X-Cart-Token` header.
 
-**Merging after login is an explicit call.** After login the frontend calls `POST /api/cart/merge/` with the guest token. Guest quantities are added to the customer's cart, capped at available stock (but the customer's own quantities are never reduced), items no longer for sale are dropped, and the guest cart is marked `converted` so its token stops working. Calling it twice changes nothing. Kept out of the login view so login stays about authentication only.
+**Merging after login is an explicit call.** After login the frontend calls `POST /api/cart/merge/` with the guest token. Guest quantities are added to the customer's cart, capped at available stock (the customer's own quantities are never reduced), items no longer for sale are dropped, and the guest cart is marked `converted` so its token stops working. Calling it twice changes nothing. Kept out of the login view so login stays about authentication only.
 
-**One active cart per customer, enforced by the database.** A partial unique constraint (`user` where `status = 'active'`) plus a check that every cart has a user or a token. Old carts stay as `converted`/`abandoned` rows for later analytics instead of being deleted.
+**One active cart per customer, enforced by the database.** A partial unique constraint (`user` where `status = 'active'`) plus a check that every cart has a user or a token. Old carts stay as `converted`/`abandoned` rows instead of being deleted.
 
 **Cart changes lock the cart row.** `add_item`, `set_quantity` and `merge_guest_cart` take `select_for_update()` on the cart. Without it, two fast clicks on "add to cart" both try to insert the same line and one fails on the unique constraint (tested: `test_cart_concurrency.py`).
 
+**Old carts are cleaned up daily.** `python manage.py cleanup_carts`: guest carts are abandoned after 30 days untouched, customer carts after 90, empty guest carts are deleted after 7 days, abandoned carts after 180. Converted carts are never touched. The age check is inside the UPDATE/DELETE itself, so a cart touched a moment ago is never caught.
+
+---
+
 ## Shipping
 
-**Couriers sit behind one interface, so the app isn't tied to any courier.** 
+**Couriers sit behind one interface, so the app isn't tied to any courier.** Orders and the dashboard only call `get_provider(code)` and the `CourierProvider` methods (`create_shipment`, `get_label`, `track`, `cancel`) in `shipping/couriers.py`. Each courier is one class registered in `PROVIDERS`. The `manual` provider (staff type in the tracking number from the courier's own website) works with any courier, so every shop can launch without an integration. A real courier means writing one adapter, with its API keys in that client's environment variables. The interface will probably change a bit when the first real adapter is written. That's expected.
 
-Orders and the dashboard only call `get_provider(code)` and the `CourierProvider` methods (`create_shipment`, `get_label`, `track`, `cancel`) in `shipping/couriers.py`. Each courier is one class registered in `PROVIDERS`. The `manual` provider (staff type in the tracking number from the courier's own website) works with any courier, so every shop can launch without an integration. A real courier means writing one adapter, with its API keys in that client's environment variables. The interface will probably change a bit when the first real adapter is written. That's expected.
+**The list of couriers lives in code, not in the database or in model choices.** A method's `courier` is checked with a validator against `PROVIDERS`, not with `choices=`, so adding a courier needs no migration. Staff can't pick a courier that has no adapter.
 
-**The list of couriers lives in code, not in the database or in model choices.** 
+**Shipping price is flat, with an optional free-shipping threshold.** `price_for(subtotal)` is the single place that rule lives. "Free over" means *at least*: 5000 exactly ships free. The threshold is checked against the subtotal after the discount, so a code can't push a cart below the threshold and still ship free. Weight or zone pricing gets added only when a client needs it.
 
-A method's `courier` is checked with a validator against `PROVIDERS`, not with `choices=`, so adding a courier needs no migration. Staff can't pick a courier that has no adapter.
+**Delivery time is stored as numbers.** `estimated_days_min` / `estimated_days_max` (working days), not text, so the frontend formats it consistently and can later show actual dates. `description` is only for what days can't say ("Samo za Beograd", pickup hours).
 
-**Shipping price is flat, with an optional free-shipping threshold.** 
+**Shipping methods are deactivated, never deleted.** Old orders point to them. Orders also keep their own copy of the name and price, so editing a method never changes past orders.
 
-`price_for(subtotal)` is the single place that rule lives, and checkout will call it. "Free over" means *at least*: 5000 exactly ships free. Weight or zone pricing gets added only when a client needs it.
+**In-store pickup is just a method with `requires_address = False`.** Checkout skips the delivery address for it. Pickup orders go packed → delivered (collected in the shop) and are never shipped.
 
-**Shipping methods are deactivated, never deleted.** 
+**Delivery only within `SHIPPING_COUNTRIES`.** Serbia by default. Billing addresses can be in any country.
 
-Old orders point to them. Orders also keep their own copy of the name and price, so editing a method never changes past orders.
+---
 
-**In-store pickup is just a method with `requires_address = False`.** 
+## Orders
 
-Checkout will skip the address for it.
+**Guest checkout is allowed.** Orders keep their own email, phone and addresses, so they don't need an account.
 
-**Free shipping**
+**Orders are snapshots.** Product names, SKUs, attributes, prices, image, addresses and the shipping method's name are copied onto the order. Editing products or the customer's saved addresses never changes a past order. `variant` stays as a real foreign key only for stock and reports.
 
-Free-shipping threshold is checked against the subtotal after the discount. Money is rounded half up (ROUND_HALF_UP). PDV is computed on the grand total from settings.PDV_RATE and copied onto each order.
+**Order numbers are random.** `SR-7K4M9Q`: a prefix from settings plus 6 characters without look-alikes (no 0/O/1/I/L), from `secrets`. They reveal nothing about how many orders the shop has, and can be read over the phone. The number is inserted and retried on collision inside a savepoint; never "check first, then insert".
 
+**Status and payment are separate.** `status` (pending → confirmed → packed → shipped → delivered, plus cancelled and returned) tracks the package; `payment_status` (unpaid → paid → refunded) tracks the money. A COD order can be delivered and still unpaid until the courier pays out.
 
-Guests see their order through a signed link (django.core.signing, salt orders.guest-access, no expiry). The guest view hides the phone and masks the email.
-Guest orders are not attached to an account if the guest registers later."
-Customer order URLs use the order number.
+**Phone is required.** Couriers call before a COD delivery. Phones are stored in E.164 (`+381601234567`).
 
-The staff order detail includes allowed_actions, computed from the same status machine, so the dashboard never duplicates the rules." "Staff action errors: 409 when the order's state doesn't allow it, 400 for bad input.
+**Billing address is "same as shipping" by default.** Checkout copies the shipping address unless the customer gives a separate one. No company fields (PIB) yet.
+
+**Totals must add up, checked by the database.** `grand_total = subtotal − discount_total + shipping_total`, `line_total = unit_price × quantity`, discount never above subtotal, PDV never above the total. A math bug fails loudly instead of saving a wrong order.
+
+**PDV is included in prices, never added.** `tax_total` is the PDV inside the grand total (`grand_total × rate / (100 + rate)`), shown on the order and in emails. The rate comes from `settings.PDV_RATE` and is copied onto each order (`tax_rate`), so a future rate change never rewrites old orders. The fiscal receipt is the legal number; ours is for display.
+
+**`order_events` is the one timeline.** Status changes, payment changes, shipments, receipt numbers and internal staff notes are all rows in `order_events`, with who did it.
+
+**`reserved_until` comes back with Stripe.** It only makes sense for card payments, where an order exists before it's paid.
+
+---
+
+## Checkout
+
+**Checkout is one transaction, all or nothing.** It locks the cart, re-reads everything (stock, prices, products still for sale, shipping method, discount code), creates the order, takes the stock, writes items, payment, usage and the first event, and marks the cart converted. Any failure rolls all of it back.
+
+**Lock order: cart → discount code → inventory (sorted by variant).** Same order in every checkout, so no deadlocks (tested with opposite-order carts in parallel).
+
+**A transaction alone doesn't stop races; the locks do.** Postgres runs at Read Committed, so two transactions can read the same stock at once. `select_for_update()` makes the second one wait and re-read. The CHECK `quantity >= 0` on inventory is the safety net.
+
+**COD stock leaves the shelf at checkout.** As two logged steps, reservation then sale, both linked to the order. Stripe will later use the same split: reserve at checkout, sell on payment.
+
+**Double submit returns the first order.** `orders.cart_id` is unique. A checkout of an already-converted cart returns the existing order with 200 instead of creating a second one or an error, so a lost response or a double click never confuses the customer.
+
+**`expected_total` is required.** The frontend sends the total it showed. If today's prices give a different total, checkout refuses with `price_changed` and the new numbers, so a customer is never charged a price they didn't see.
+
+**Totals come only from the backend.** `POST /api/checkout/preview/` returns what checkout would charge (with shipping and the discount code). Preview and checkout share the same helpers, so they can't disagree. The frontend never calculates money.
+
+**Checkout error responses.** Every refusal has a `code` for the frontend. 409 when the world changed since the customer looked (`price_changed`, `out_of_stock`, `unavailable`), 404 for an unknown cart (`cart_not_found`, also for someone else's cart), 400 for bad input and unusable discount codes. Checkout is throttled at 10/min.
+
+---
+
+## Customers seeing their orders
+
+**Customer order URLs use the order number.** `/api/orders/SR-7K4M9Q/`. The queryset is scoped to the user, so someone else's number is simply a 404.
+
+**Guests see their order through a signed link.** `django.core.signing`, salt `orders.guest-access`, no expiry. The token is the order id signed with `SECRET_KEY`: readable, but unforgeable without the key. It opens only guest orders. The guest view hides the phone and masks the email, because the link can be forwarded.
+
+**Guest orders are not attached to an account** if the guest registers later.
+
+**Customers never cancel.** They call or email the shop; staff cancel.
+
+---
+
+## Staff order management
+
+**The status machine lives in one place.** `ALLOWED` and `allowed_moves()` in `orders/services.py`. Every change goes through `_move()` under a row lock and writes an `OrderEvent`. The staff order detail includes `allowed_actions`, computed from the same rules, so the dashboard never duplicates them.
+
+**Cancel** (pending, confirmed or packed): a reason is required, stock goes back on the shelf, the pending COD payment becomes failed. The reason stays internal and is never emailed.
+
+**Return** (from shipped = came back undelivered, or delivered = 14-day withdrawal): restocks unless staff say the goods are damaged (`restock = false`).
+
+**Payments.** Mark paid only when shipped or delivered (the courier payout arrived, or cash at pickup). Refund only for paid orders that were returned or cancelled.
+
+**Staff can edit phone, addresses and note until the order is packed.** Each edit writes an event listing what changed. Items and quantities can't be changed after checkout.
+
+**Three order permissions, matching real jobs.** `manage_orders` (confirm, cancel, edit, notes), `fulfill_orders` (pack, ship, deliver, return, receipt number), `manage_payments` (mark paid, refunded).
+
+**Staff action errors.** 409 when the order's state doesn't allow it (often a colleague just changed it: reload), 400 for bad input.
+
+---
+
+## Fiscal receipts
+
+**Receipts are issued by hand, for now.** Staff issue the fiscal receipt in the shop's own fiscal system and print it into the box, as they do today. We never generate fiscal receipts ourselves; only an approved provider may.
+
+**The order stores the receipt number.** Optional when packing, or added and corrected later (`POST .../fiscal-receipt/`), with the old number kept in the timeline. `?missing_receipt=true` lists packed, shipped or delivered orders without one. A refund receipt for a return references this number.
+
+**Automatic receipts are a later improvement.** Through the provider's API, plugged in at the pack step, behind a provider interface like couriers.
+
+---
+
+## Order emails
+
+**Three emails: confirmation, shipped, cancelled.** Plain text, same style as the account emails, sent with `send_mail`.
+
+**Sent with `transaction.on_commit(..., robust=True)`.** A rolled-back checkout or action sends nothing; a mail server failure is logged and never breaks an order. A retried checkout returns before the email, so it's never sent twice.
+
+---
+
+## Discount codes
+
+**Codes are typed at checkout, nothing is stored on the cart.** The preview endpoint shows the discounted totals; checkout takes the same `discount_code` and checks it again under the lock.
+
+**What a code does.** Percentage or fixed amount off the items only (fixed capped at the subtotal); free shipping sets shipping to 0. Codes apply to all items, including items already on sale. One code per order.
+
+**Codes are case-insensitive.** Stored uppercase (enforced by a CHECK), 3–50 characters, A–Z 0–9 - _ only.
+
+**Limits.** Minimum order (subtotal at least X), start and end dates, total uses and uses per email (per email so it works for guests). Cancelled orders don't count toward the limits; returned orders do.
+
+**The last use can't be taken twice.** The code row is locked inside checkout before counting (tested with six parallel checkouts on a one-use code).
+
+**Used codes are history.** They can't be deleted (409: deactivate instead), and their code, type and value can't change. Dates, limits and the active flag can.
+
+**`discount_usages` is the only link between an order and its code.** No `orders.discount_code_id`; the order keeps the code text as a snapshot.
+
+**Administrator only.** Codes affect revenue directly.
+
+**The preview is throttled at 30/min** so it can't be used to guess codes.
+
+---
+
+## Security
+
+**Login tokens move to httpOnly cookies.** JavaScript can't read them, so an injected script can't steal a login. Access token cookie on `/api/`, refresh token cookie only on the refresh endpoint. `Secure`, `SameSite=Lax`. The `Authorization` header keeps working (tests, a future mobile app); it doesn't weaken anything, because no JavaScript holds a token anymore.
+
+**Cookie login comes with CSRF protection.** `SameSite=Lax`, Django's CSRF token (`csrftoken` cookie copied into an `X-CSRFToken` header on POST/PATCH/DELETE), and the `Origin` check against `CSRF_TRUSTED_ORIGINS`. GET requests never change data.
+
+**Frontend and API are on the same site.** For example `www.shop.rs` and `api.shop.rs`, which `SameSite=Lax` cookies need.
+
+**Token lifetimes.** Access 10 minutes (the frontend refreshes silently), refresh 14 days, with rotation and the blacklist.
+
+**Guest cart tokens and guest order links stay as they are.** They open a cart or one order, not an account.
+
+---
+
+## Deployment notes
+
+- Rotating `SECRET_KEY` breaks guest order links and password reset links: use `SECRET_KEY_FALLBACKS`.
+- Order emails are still sent within the request (after commit). Move sending to a background task (Django's `django.tasks` with a worker).
+- Use a transactional email provider on the client's domain (Brevo, Postmark, Amazon SES…), not a personal Gmail: only `MAILERS` and `DEFAULT_FROM_EMAIL` change.
+- Schedule `cleanup_carts` to run daily.
