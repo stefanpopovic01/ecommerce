@@ -61,3 +61,7 @@ Old orders point to them. Orders also keep their own copy of the name and price,
 **In-store pickup is just a method with `requires_address = False`.** 
 
 Checkout will skip the address for it.
+
+**Free shipping**
+
+Free-shipping threshold is checked against the subtotal after the discount. Money is rounded half up (ROUND_HALF_UP). PDV is computed on the grand total from settings.PDV_RATE and copied onto each order.

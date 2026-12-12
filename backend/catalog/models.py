@@ -159,7 +159,8 @@ class StockMovement(models.Model):
         CORRECTION = 'correction', 'Correction'
 
     reason = models.CharField(max_length=16, choices=Reason.choices)
-    # order FK TO ORDER LATER 
+    order = models.ForeignKey("orders.Order", on_delete=models.PROTECT, null=True, blank=True,
+                          related_name="stock_movements")   # which order caused it, if any
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
     null=True, blank=True, related_name="stock_movements")
     note = models.TextField(blank=True)
