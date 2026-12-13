@@ -1,9 +1,9 @@
 from django.urls import path
-from rest_framework.routers import DefaultRouter
+from rest_framework.routers import SimpleRouter
 
 from .staff_views import StaffMeView, StaffUserViewSet
 
-router = DefaultRouter()
+router = SimpleRouter()
 router.register("users", StaffUserViewSet, basename="staff-user")
 
 urlpatterns = [

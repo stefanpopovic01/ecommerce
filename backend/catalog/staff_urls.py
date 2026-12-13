@@ -1,5 +1,5 @@
 from django.urls import path
-from rest_framework.routers import DefaultRouter
+from rest_framework.routers import SimpleRouter
 
 from .staff_views import (
     StaffCategoryViewSet,
@@ -10,7 +10,7 @@ from .staff_views import (
     StaffVariantViewSet,
 )
 
-router = DefaultRouter()
+router = SimpleRouter()
 router.register("categories", StaffCategoryViewSet, basename="staff-category")
 router.register("products", StaffProductViewSet, basename="staff-product")
 router.register("variants", StaffVariantViewSet, basename="staff-variant")

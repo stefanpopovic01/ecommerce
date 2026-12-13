@@ -334,6 +334,11 @@ class AccountDeletionRequestView(APIView):
 
     @extend_schema(request=None, responses=DetailResponseSerializer)
     def post(self, request):
+        if request.user.is_staff:  # same rule as DELETE /me/: an administrator removes staff accounts
+            return Response(
+                {"detail": "Staff accounts are managed by an administrator."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
         if request.user.has_usable_password():
             return Response(
                 {"detail": "Confirm deletion with your password instead."},

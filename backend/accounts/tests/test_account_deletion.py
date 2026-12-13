@@ -72,3 +72,25 @@ def test_password_user_cannot_request_deletion_email(client_for, customer, mailo
 
     assert response.status_code == 400
     assert len(mailoutbox) == 0
+
+
+# --- Staff: never through the email link either -------------------------------------
+
+def test_google_only_staff_cannot_request_deletion_link(client_for, make_user, mailoutbox):
+    staff = make_user(email="osoblje@gmail.com", password=None, is_staff=True)
+
+    response = client_for(staff).post("/api/auth/me/delete/request/")
+
+    assert response.status_code == 403
+    assert len(mailoutbox) == 0
+
+
+def test_link_sent_before_becoming_staff_no_longer_deletes(api_client, client_for, google_only_user, mailoutbox):
+    client_for(google_only_user).post("/api/auth/me/delete/request/")
+    uid, token = uid_and_token(mailoutbox[0])
+    User.objects.filter(pk=google_only_user.pk).update(is_staff=True)   # invited to the staff since
+
+    response = api_client.post("/api/auth/me/delete/confirm/", {"uid": uid, "token": token}, format="json")
+
+    assert response.status_code == 400
+    assert User.objects.filter(pk=google_only_user.pk).exists()

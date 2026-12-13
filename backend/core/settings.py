@@ -228,6 +228,9 @@ REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': (
         "accounts.authentication.CookieJWTAuthentication",
     ),
+    # Safety net: every view sets its own permission_classes (core/tests/test_view_permissions.py
+    # checks that). A view that ever forgets them is for logged-in users, not for everyone.
+    "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
     # Per IP for visitors, per user once logged in. Not stricter than this on
     # purpose: Serbian mobile networks put many customers behind one public IP
     # (carrier-grade NAT), and a tight per-IP limit would lock out real buyers.

@@ -214,6 +214,10 @@ class AccountDeletionConfirmSerializer(serializers.Serializer):
         if user.has_usable_password():
             raise serializers.ValidationError("Invalid or expired link.")
 
+        # The request view refuses staff; this covers a link sent before they became staff.
+        if user.is_staff:
+            raise serializers.ValidationError("Invalid or expired link.")
+
         if not account_deletion_token.check_token(user, attrs["token"]):
             raise serializers.ValidationError("Invalid or expired link.")
 

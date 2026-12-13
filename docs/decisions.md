@@ -248,6 +248,12 @@ Both numbers come from the environment, so a shop that sells in bulk can raise t
 
 **The API accepts JSON only.** An HTML form on another site can send form-encoded, multipart or plain-text bodies without a CORS preflight, but not JSON. With `JSONParser` as the only parser, such a request is refused with 415 before it reaches any view. Defense in depth: the anonymous endpoints without CSRF (register, password reset, guest cart and checkout) are already throttled or need the `X-Cart-Token` header, which a form can't set. Nothing accepts files; images go straight to Cloudinary.
 
+**Every view states who may use it; the default is "logged in".** `DEFAULT_PERMISSION_CLASSES` is `IsAuthenticated`, so a view that forgets `permission_classes` is closed rather than open to everyone (DRF's own default). On top of that, `core/tests/test_view_permissions.py` walks every URL and fails if a view relies on the default at all, if a staff endpoint lacks `IsAdminUser`, or if the set of public endpoints differs from the list in that test. Making something public is a deliberate edit to that list, visible in review.
+
+**Routers without the API root page.** `SimpleRouter`, not `DefaultRouter`: the latter adds a browsable page at each router's root, which listed the staff endpoints to anyone at `/api/staff/`. Nothing used it; the routes themselves are the same.
+
+**Staff accounts can't be deleted by their owner, by any route.** `DELETE /me/` refused staff, but a staff member who signs in only with Google could request the deletion link and confirm it. Both the request and the confirmation now refuse staff (a link sent before they became staff stops working too). An administrator deactivates staff instead, which keeps their name on the orders and stock changes they made.
+
 **Public auth endpoints ignore login cookies.** Register, login, Google login, refresh, logout, email verification, password reset and the deletion link have `authentication_classes = []`, so an expired access cookie can't turn them into a 401.
 
 ---

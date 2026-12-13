@@ -1,8 +1,8 @@
-from rest_framework.routers import DefaultRouter
+from rest_framework.routers import SimpleRouter
 
 from .staff_views import StaffOrderViewSet
 
-router = DefaultRouter()
+router = SimpleRouter()
 router.register("orders", StaffOrderViewSet, basename="staff-order")
 
 urlpatterns = router.urls

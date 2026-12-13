@@ -1,11 +1,11 @@
 from django.urls import path, include
 
-from rest_framework.routers import DefaultRouter
+from rest_framework.routers import SimpleRouter
 
 from .views import RegisterView, MyTokenObtainPairView, MeView, GoogleLoginView, VerifyEmailView, ResendVerificationEmailView, PasswordResetRequestView, PasswordResetConfirmView, ChangePasswordView
 from .views import AccountDeletionConfirmView, AccountDeletionRequestView, AddressViewSet, CsrfTokenView, CookieTokenRefreshView, LogoutView
 
-router = DefaultRouter()
+router = SimpleRouter()
 router.register("addresses", AddressViewSet, basename="address")
 
 urlpatterns = [
