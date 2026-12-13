@@ -179,15 +179,15 @@ def test_patch_both_defaults_at_once(client, customer):
     assert defaults_of(customer) == ({second}, {second})
 
 
-def test_patch_default_works_with_form_data(client, customer):
-    """Form data sends "true" as a string; validated_data turns it into a real boolean."""
+def test_form_data_is_refused(client, customer):
+    """The API accepts JSON only (DEFAULT_PARSER_CLASSES), so a form on another site can't post to it."""
     create(client)
     second = create(client, label="Posao")
 
-    response = client.patch(detail_url(second), {"is_default_shipping": "true"})  # multipart, not JSON
+    response = client.patch(detail_url(second), {"is_default_shipping": "true"}, format="multipart")
 
-    assert response.status_code == 200
-    assert defaults_of(customer)[0] == {second}
+    assert response.status_code == 415
+    assert defaults_of(customer)[0] != {second}
 
 
 def test_setting_already_default_address_as_default_keeps_it(client, customer):

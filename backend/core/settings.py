@@ -2,6 +2,7 @@ from pathlib import Path
 from datetime import timedelta
 
 import environ
+from corsheaders.defaults import default_headers
 import cloudinary
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -31,6 +32,7 @@ INSTALLED_APPS = [
     'django.contrib.messages',
     'django.contrib.staticfiles',
     'rest_framework',
+    "corsheaders",
     "phonenumber_field",
     "rest_framework_simplejwt.token_blacklist",
     "django_filters",
@@ -46,6 +48,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    "corsheaders.middleware.CorsMiddleware",  # before CommonMiddleware, so a preflight is answered before any redirect
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -138,6 +141,10 @@ MAILERS = {
 DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL")
 
 REST_FRAMEWORK = {
+    # JSON only: an HTML form on another site can send form data without a CORS
+    # preflight, but not JSON. Nothing here accepts files (images go straight to Cloudinary).
+    "DEFAULT_PARSER_CLASSES": ["rest_framework.parsers.JSONParser"],
+    "TEST_REQUEST_DEFAULT_FORMAT": "json",
     'DEFAULT_AUTHENTICATION_CLASSES': (
         "accounts.authentication.CookieJWTAuthentication",
     ),
@@ -199,7 +206,22 @@ AUTH_COOKIE_SAMESITE = "Lax"
 CSRF_COOKIE_SECURE = COOKIE_SECURE
 CSRF_COOKIE_DOMAIN = COOKIE_DOMAIN
 CSRF_COOKIE_SAMESITE = "Lax"
-CSRF_TRUSTED_ORIGINS = env.list("CSRF_TRUSTED_ORIGINS", default=[])  # e.g. https://www.shop.rs
+
+# Our own frontends (storefront and staff dashboard), e.g.
+# FRONTEND_ORIGINS=https://www.shop.rs,https://admin.shop.rs
+# One list feeds both CSRF and CORS: different questions ("who may send us
+# writes", "who may read our responses"), same answer here, and two variables
+# would drift apart on some server.
+FRONTEND_ORIGINS = env.list("FRONTEND_ORIGINS", default=[])
+CSRF_TRUSTED_ORIGINS = FRONTEND_ORIGINS
+
+# CORS (django-cors-headers): which other origins' JavaScript may read our
+# responses. Exact origins only, never a wildcard. Credentials: the browser may
+# send our cookies with cross-origin requests and let the frontend read the answer.
+CORS_ALLOWED_ORIGINS = FRONTEND_ORIGINS
+CORS_ALLOW_CREDENTIALS = True
+CORS_ALLOW_HEADERS = (*default_headers, "x-cart-token")  # defaults include x-csrftoken, content-type, authorization
+CORS_URLS_REGEX = r"^/api/.*$"  # the API only, never the admin
 
 GOOGLE_CLIENT_ID = env("GOOGLE_CLIENT_ID")
 FRONTEND_URL = env("FRONTEND_URL", default="http://localhost:3000")

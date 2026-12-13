@@ -231,6 +231,12 @@ Add to it whenever a choice isn't obvious from the code.
 
 **Tokens in the body only for clients that sent one in the body.** Refresh and logout also accept `{"refresh": "..."}` (tests, a future mobile app); such a client already holds tokens in its own code, so refresh returns the new pair in the body. Browser responses never contain tokens. Login always uses cookies; a mobile app will need its own login variant.
 
+**CORS: only our own frontends may read API responses.** The browser lets any page send requests to the API but only lets JavaScript read the answers if the API allows that origin. `CORS_ALLOWED_ORIGINS` is an exact list (never `*`), with credentials so cookies go along, the `X-Cart-Token` and `X-CSRFToken` headers allowed, and only for `/api/` (never the admin). CSRF stops other sites from forging writes; CORS stops them from reading, for example a customer's profile or the CSRF token from `/api/auth/csrf/`. CORS is enforced by the browser, not the server: curl and servers can still call the API, which is why authentication and permissions stay the real protection.
+
+**One `FRONTEND_ORIGINS` variable feeds both `CSRF_TRUSTED_ORIGINS` and `CORS_ALLOWED_ORIGINS`.** They answer different questions (who may send us writes, who may read our responses), but here the answer is the same: our storefront and dashboard. Two variables would drift apart on some server, and "CORS works but every POST is 403" is confusing to debug.
+
+**The API accepts JSON only.** An HTML form on another site can send form-encoded, multipart or plain-text bodies without a CORS preflight, but not JSON. With `JSONParser` as the only parser, such a request is refused with 415 before it reaches any view. Defense in depth: the anonymous endpoints without CSRF (register, password reset, guest cart and checkout) are already throttled or need the `X-Cart-Token` header, which a form can't set. Nothing accepts files; images go straight to Cloudinary.
+
 **Public auth endpoints ignore login cookies.** Register, login, Google login, refresh, logout, email verification, password reset and the deletion link have `authentication_classes = []`, so an expired access cookie can't turn them into a 401.
 
 ---
