@@ -1,6 +1,8 @@
 from django.core.exceptions import ValidationError
 from unfold.forms import AuthenticationForm, UserChangeForm, UserCreationForm
 
+from .throttles import AdminLoginThrottle
+
 from .models import User
 
 
@@ -28,6 +30,12 @@ class SuperuserAdminLoginForm(AuthenticationForm):
     then be bounced by has_permission. The error is the same as for a wrong
     password, so the admin login doesn't confirm that a staff password is correct.
     """
+
+    def clean(self):
+        # Before checking the password, so a throttled attempt can't test a guess.
+        if self.request is not None and not AdminLoginThrottle().allow_request(self.request, None):
+            raise ValidationError("Too many login attempts. Try again later.", code="throttled")
+        return super().clean()
 
     def confirm_login_allowed(self, user):
         super().confirm_login_allowed(user)

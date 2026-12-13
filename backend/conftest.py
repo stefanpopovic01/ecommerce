@@ -16,8 +16,16 @@ PASSWORD = "Sigurna-Lozinka-2026!"
 
 
 @pytest.fixture(autouse=True)
-def clear_cache():
-    """Throttle counters live in the cache. Clear it so tests don't hit 429s from earlier tests."""
+def clear_cache(settings):
+    """
+    Throttle counters live in the cache. Clear it so tests don't hit 429s from earlier tests.
+
+    Tests use the in-memory cache, not production's database cache: clearing it then
+    needs no database access (many tests have none), and the tests that count queries
+    keep counting our queries, not the throttle's. core/tests/test_throttling.py
+    proves throttling works with the database cache.
+    """
+    settings.CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
     cache.clear()
     yield
     cache.clear()

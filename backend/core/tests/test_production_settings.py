@@ -38,6 +38,8 @@ print(json.dumps({
     "SESSION_COOKIE_SECURE": settings.SESSION_COOKIE_SECURE,
     "CSRF_COOKIE_SECURE": settings.CSRF_COOKIE_SECURE,
     "RENDERERS": settings.REST_FRAMEWORK.get("DEFAULT_RENDERER_CLASSES"),
+    "NUM_PROXIES": settings.REST_FRAMEWORK["NUM_PROXIES"],
+    "CACHE_BACKEND": settings.CACHES["default"]["BACKEND"],
 }))
 """
 
@@ -87,6 +89,8 @@ def test_production_values_are_strict():
     assert s["SESSION_COOKIE_SECURE"] is True
     assert s["CSRF_COOKIE_SECURE"] is True
     assert s["RENDERERS"] == ["rest_framework.renderers.JSONRenderer"]
+    assert s["NUM_PROXIES"] == 0                      # X-Forwarded-For ignored unless configured
+    assert s["CACHE_BACKEND"] == "django.core.cache.backends.db.DatabaseCache"   # shared by all workers
 
 
 def test_development_values_are_relaxed():

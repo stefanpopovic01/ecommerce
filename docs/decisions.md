@@ -245,6 +245,26 @@ Add to it whenever a choice isn't obvious from the code.
 
 ---
 
+## Throttling
+
+**All rates live in settings, with a reason next to each.** Visitors are counted per IP, logged-in users per account. Rates are not stricter on purpose: Serbian mobile networks put many customers behind one public IP (carrier-grade NAT), and tight per-IP limits would lock out real buyers during a sale.
+
+**`X-Forwarded-For` is ignored unless `NUM_PROXIES` says otherwise.** A client can write anything into that header; trusted blindly, a new fake IP per request escapes every visitor limit (DRF's default when `NUM_PROXIES` is unset). Default 0: the connection's own address. Behind exactly one proxy you control, `NUM_PROXIES=1`: DRF takes the address that proxy appended, which a client can't forge.
+
+**Counts live in a cache shared by all workers: the database cache.** Django's default in-memory cache belongs to one process, so with several workers each counts on its own (4 workers = 4x the limit) and a restart resets everything. The database cache needs no extra service (`createcachetable` once per database); `CACHE_URL` can point to Redis later. Tests use the in-memory cache, so clearing it needs no database and query-count tests count only our queries; one test runs on the database cache.
+
+**Password and Google login share one `login` counter, 10/min per IP.** Token refresh has its own, 30/min.
+
+**Password reset is limited per IP and per target email (3/hour).** Per IP alone, someone with many IPs could flood one person's inbox and hurt the shop's sender reputation. Unknown addresses count the same as registered ones, so a 429 reveals nothing; the cache key is a hash of the address.
+
+**`DELETE /me/` (password check) shares the `account_deletion` limit.** Otherwise a stolen session could use it to test password guesses. GET and PATCH on `/me/` are not limited.
+
+**The Django admin login is limited too (10/hour per IP).** DRF throttles don't run in the admin, so `SuperuserAdminLoginForm` uses a DRF throttle class directly: same cache, same IP logic. Checked before the password, so a throttled attempt can't test a guess.
+
+**No per-account login lockout, no global limit for visitors.** Locking an account after failed logins would let anyone who knows a customer's email lock them out; with password validators and per-IP limits, slow distributed guessing is an accepted risk. Floods against public pages are the proxy's job (nginx `limit_req` or the host); in Django, CGNAT would hit real customers.
+
+---
+
 ## Production settings
 
 **One settings file, driven by the environment, with production-safe defaults.** `DEBUG` is off, cookies are `Secure`, http redirects to https and HSTS is on unless the environment says otherwise; local development turns the comfortable things back on in `.env`. A forgotten variable means "safe but maybe inconvenient", never "debug mode in production". No dev/prod split: the classic mistake there is running production with the dev settings module, and two files drift apart.
@@ -268,6 +288,7 @@ Add to it whenever a choice isn't obvious from the code.
 - Generate a new `SECRET_KEY` on the server (`python -c 'import secrets; print(secrets.token_urlsafe(50))'`); rotate with `SECRET_KEY_FALLBACKS` (see Production settings).
 - Run `python manage.py check --deploy` with the server's environment before going live.
 - Raise `SECURE_HSTS_SECONDS` to a year once HTTPS works.
+- Run `python manage.py createcachetable` (throttle counters). Set `NUM_PROXIES=1` behind one proxy.
 - Set `BEHIND_HTTPS_PROXY=True` only if the proxy sets `X-Forwarded-Proto` itself.
 - Serve static files (`collectstatic` into `STATIC_ROOT`) through the proxy or whitenoise.
 - Order emails are still sent within the request (after commit). Move sending to a background task (Django's `django.tasks` with a worker).

@@ -19,6 +19,7 @@ from drf_spectacular.utils import extend_schema
 from .authentication import enforce_csrf
 from .cookies import clear_auth_cookies, set_auth_cookies
 from .models import User, Address
+from .throttles import PasswordResetEmailThrottle
 from .services import get_or_create_google_user, send_verification_email, send_password_reset_email, reset_password, change_password, delete_account, send_account_deletion_email
 from .serializers import UserSerializer, RegisterSerializer, MyTokenObtainPairSerializer, DeleteAccountSerializer, GoogleLoginSerializer, VerifyEmailSerializer, PasswordResetRequestSerializer, PasswordResetConfirmSerializer, ChangePasswordSerializer
 from .serializers import AccountDeletionConfirmSerializer, AddressSerializer, RevokeCheckingTokenRefreshSerializer
@@ -103,6 +104,8 @@ class CookieTokenRefreshView(TokenRefreshView):
     failure cleared the cookies, it would delete the new ones and log the user out.
     """
     serializer_class = RevokeCheckingTokenRefreshSerializer
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "token_refresh"
 
     @extend_schema(
         request=RefreshTokenBodySerializer,
@@ -165,6 +168,15 @@ class MeView(generics.RetrieveUpdateDestroyAPIView):
     serializer_class = UserSerializer
     permission_classes = [IsAuthenticated]
     http_method_names = ["get", "patch", "delete"]
+    throttle_scope = "account_deletion"
+
+    def get_throttles(self):
+        # Only DELETE checks the password, so only DELETE is limited: otherwise a
+        # stolen session could use it to test password guesses. Same counter as
+        # the email-link deletion request.
+        if self.request.method == "DELETE":
+            return [ScopedRateThrottle()]
+        return []
 
     def get_object(self):
         return self.request.user
@@ -199,6 +211,8 @@ class MeView(generics.RetrieveUpdateDestroyAPIView):
 class GoogleLoginView(APIView):
     authentication_classes = []
     permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "login"  # shares the counter with password login: login attempts per IP
 
     @extend_schema(request=GoogleLoginSerializer, responses=UserResponseSerializer)
     def post(self, request):
@@ -251,7 +265,7 @@ class ResendVerificationEmailView(APIView):
 class PasswordResetRequestView(APIView):
     authentication_classes = []
     permission_classes = [AllowAny]
-    throttle_classes = [ScopedRateThrottle]
+    throttle_classes = [ScopedRateThrottle, PasswordResetEmailThrottle]  # per IP and per target email
     throttle_scope = "password_reset"
 
     @extend_schema(request=PasswordResetRequestSerializer, responses=DetailResponseSerializer)

@@ -70,7 +70,7 @@ def test_register_rejects_weak_passwords(api_client, weak_password):
 
 
 def test_register_is_throttled(api_client):
-    for i in range(5):
+    for i in range(10):     # "register": "10/hour"
         api_client.post(REGISTER_URL, register_payload(email=f"user{i}@example.com"), format="json")
     response = api_client.post(REGISTER_URL, register_payload(email="sixth@example.com"), format="json")
     assert response.status_code == 429

@@ -137,6 +137,14 @@ STATIC_URL = 'static/'
 STATIC_ROOT = BASE_DIR / "staticfiles"  # collectstatic puts the admin's CSS/JS here (gitignored)
 
 
+# Cache: throttle counters live here. It must be shared by all worker
+# processes, or each process counts on its own (4 workers = 4x the limit) and
+# a restart resets the counts. The database cache needs no extra service; create
+# its table once per database: python manage.py createcachetable.
+# Redis later: CACHE_URL=redis://...
+CACHES = {"default": env.cache("CACHE_URL", default="dbcache://django_cache")}
+
+
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
 
@@ -164,17 +172,29 @@ REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': (
         "accounts.authentication.CookieJWTAuthentication",
     ),
+    # Per IP for visitors, per user once logged in. Not stricter than this on
+    # purpose: Serbian mobile networks put many customers behind one public IP
+    # (carrier-grade NAT), and a tight per-IP limit would lock out real buyers.
     "DEFAULT_THROTTLE_RATES": {
-        "email_verification": "3/hour",
-        "password_reset": "5/hour",
-        "password_change": "5/hour",
-        "login": "10/min",
-        "register": "5/hour",
-        "account_deletion": "3/hour",
+        "login": "10/min",                 # password and Google login share it
+        "token_refresh": "30/min",         # normal use: one refresh per 10 minutes per tab
+        "register": "10/hour",
+        "password_reset": "5/hour",        # per IP...
+        "password_reset_email": "3/hour",  # ...and per target email, so nobody floods one inbox
+        "email_verification": "3/hour",    # per user
+        "password_change": "5/hour",       # per user: limits guessing the old password with a stolen session
+        "account_deletion": "3/hour",      # per user: the deletion link and DELETE /me/ (password check)
+        "admin_login": "10/hour",          # Django admin login form (accounts/forms.py), per IP
         "cart": "120/min",
         "checkout": "10/min",
-        "checkout_preview": "30/min"
+        "checkout_preview": "30/min",      # protects discount codes from guessing
     },
+    # How many proxies in front of the app add themselves to X-Forwarded-For.
+    # 0 = ignore that header and use the connection's address: a client can
+    # write anything into X-Forwarded-For, and if it were trusted, a new fake IP
+    # per request would escape every visitor limit. Behind exactly one proxy you
+    # control (nginx), set 1: DRF then takes the address that proxy appended.
+    "NUM_PROXIES": env.int("NUM_PROXIES", default=0),
     "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
     'PAGE_SIZE': 25,
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
