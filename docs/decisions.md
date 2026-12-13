@@ -299,6 +299,24 @@ Add to it whenever a choice isn't obvious from the code.
 
 ---
 
+## Secrets and configuration
+
+**Every variable is listed in `backend/.env.example`, and a test keeps it that way.** Grouped into required, email, development only, production and optional, each with a one-line explanation and a placeholder, never a real value. A test compares it with every variable `settings.py` reads, so a new setting can't be added without documenting it.
+
+**Required values stop startup with a clear message.** `required()` in settings raises `ValueError`. django-environ's own `ImproperlyConfigured` was swallowed by `manage.py`: with `CLOUDINARY_URL` missing, `check` said "no issues" and exited 0. Required: `SECRET_KEY`, `DATABASE_URL`, `CLOUDINARY_URL`, `GOOGLE_CLIENT_ID`, `DEFAULT_FROM_EMAIL`, `FRONTEND_URL`, `DASHBOARD_URL`, and the SMTP host, user and password unless email goes to the console. An empty value counts as missing.
+
+**`FRONTEND_URL` and `DASHBOARD_URL` have no default.** They go into every email link (password reset, verification, guest orders). The old `localhost` default would have quietly sent customers broken links from a server where someone forgot them.
+
+**The SMTP server comes from the environment.** `EMAIL_HOST` and `EMAIL_PORT` (default 587, STARTTLS), so switching each client to their own transactional provider needs no code change. `EMAIL_BACKEND=console` prints emails to the terminal: local development needs no mailbox and doesn't send real mail.
+
+**Deploy checks for our own settings** (`core/checks.py`, run by `check --deploy`): `core.W001` empty `FRONTEND_ORIGINS`, `core.W002` email link URLs that aren't public https, `core.W003` `COOKIE_SECURE=False`, `core.W004` no `SENTRY_DSN`. Django's own checks already cover `DEBUG`, `ALLOWED_HOSTS`, a weak or `django-insecure-` secret key and HSTS. `core` is a registered app (no models) only so Django loads these checks.
+
+**Tests need no real credentials.** The suite passes with a `.env` copied from `.env.example` plus a real `DATABASE_URL`. The settings tests set every value they rely on themselves.
+
+**The repository is public.** Checked December 2026: no `.env` was ever committed and none of the current secrets appears anywhere in the history. The only secret in the history is the original `django-insecure-` key, which must never be used (`check --deploy` would flag it anyway). Because the repo is public, the example admin path in the code and docs (`upravljanje-7k3m/`) is public too: pick a different one on every server. If a real secret is ever committed, rotate it first; rewriting history doesn't help once it has been pushed.
+
+---
+
 ## Dependencies
 
 **Direct dependencies in `requirements.in`, everything pinned in `requirements.txt` by pip-tools.** The old file was a flat `pip freeze`: our 14 choices, 25 packages they pulled in and the test tools all looked the same, so nobody could tell why a package was there or what an upgrade would touch. Now `requirements.in` lists only what our code imports, and `pip-compile` writes the full pinned list with a `# via` comment on every package. `requirements.txt` is never edited by hand.
@@ -328,5 +346,7 @@ Add to it whenever a choice isn't obvious from the code.
 - Set `BEHIND_HTTPS_PROXY=True` only if the proxy sets `X-Forwarded-Proto` itself.
 - Serve static files (`collectstatic` into `STATIC_ROOT`) through the proxy or whitenoise.
 - Order emails are still sent within the request (after commit). Move sending to a background task (Django's `django.tasks` with a worker).
-- Use a transactional email provider on the client's domain (Brevo, Postmark, Amazon SES…), not a personal Gmail: only `MAILERS` and `DEFAULT_FROM_EMAIL` change.
+- Set every variable from `backend/.env.example` on the server (not the development `.env`); leave out `DEBUG`, `COOKIE_SECURE` and `EMAIL_BACKEND`.
+- Use a transactional email provider on the client's domain (Brevo, Postmark, Amazon SES…), not a personal Gmail: set `EMAIL_HOST`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD` and `DEFAULT_FROM_EMAIL`, no code change.
+- Pick a new `ADMIN_URL`; the example one is in the public repository.
 - Schedule `cleanup_carts` to run daily.

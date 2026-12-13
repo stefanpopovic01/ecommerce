@@ -5,13 +5,18 @@ settings.py runs once, when it is imported, so a test can't just change an env
 variable and look again. Each test starts a fresh Python process with the
 environment it wants. Variables passed here win over .env (django-environ only
 fills in what isn't set), the rest (database etc.) still comes from .env.
+Everything the tests rely on is set here: they must pass with a .env copied
+from .env.example plus a real DATABASE_URL.
 """
 import json
 import os
+import re
 import secrets
 import subprocess
 import sys
 from pathlib import Path
+
+import pytest
 
 BACKEND = Path(__file__).resolve().parents[2]
 
@@ -22,9 +27,27 @@ PRODUCTION = {
     "COOKIE_SECURE": "True",
     "ADMIN_URL": "tajno-7k3m/",
     "FRONTEND_ORIGINS": "https://www.shop.rs",
+    "FRONTEND_URL": "https://www.shop.rs",
+    "DASHBOARD_URL": "https://admin.shop.rs",
+    "EMAIL_BACKEND": "smtp",
+    # Dummy SMTP values, so these tests don't depend on a developer's .env.
+    # Nothing here sends mail.
+    "EMAIL_HOST": "smtp.example.com",
+    "EMAIL_HOST_USER": "shop",
+    "EMAIL_HOST_PASSWORD": "not-a-real-password",
+    # A DSN that goes nowhere (port 9 on this machine): checks never send anything,
+    # and if something did, it couldn't leave the machine.
+    "SENTRY_DSN": "http://public@127.0.0.1:9/1",
 }
 
-DEVELOPMENT = {"DEBUG": "True", "COOKIE_SECURE": "False", "ADMIN_URL": "admin/"}
+DEVELOPMENT = {
+    "DEBUG": "True",
+    "COOKIE_SECURE": "False",
+    "ADMIN_URL": "admin/",
+    "FRONTEND_URL": "http://localhost:3000",
+    "DASHBOARD_URL": "http://localhost:3000",
+    "SENTRY_DSN": "",
+}
 
 SHOW_SETTINGS = """
 import json, django
@@ -73,8 +96,20 @@ def test_deploy_check_is_clean_with_production_values():
 def test_deploy_check_catches_development_values():
     ids = deploy_check_ids(**DEVELOPMENT)
 
-    for expected in ("security.W018", "security.W008", "security.W004", "security.W012", "accounts.W001"):
+    for expected in (
+        "security.W018", "security.W008", "security.W004", "security.W012", "accounts.W001",
+        "core.W002", "core.W003", "core.W004",
+    ):
         assert expected in ids
+
+
+def test_deploy_check_catches_missing_frontend_origins():
+    assert "core.W001" in deploy_check_ids(**{**PRODUCTION, "FRONTEND_ORIGINS": ""})
+
+
+def test_deploy_check_catches_plain_http_email_links():
+    assert "core.W002" in deploy_check_ids(**{**PRODUCTION, "FRONTEND_URL": "http://www.shop.rs"})
+    assert "core.W002" in deploy_check_ids(**{**PRODUCTION, "DASHBOARD_URL": "https://localhost"})
 
 
 # --- What the environment turns on and off -------------------------------------
@@ -111,10 +146,39 @@ def test_hsts_can_be_raised_after_launch():
     assert settings_under(**PRODUCTION, SECURE_HSTS_SECONDS="31536000")["SECURE_HSTS_SECONDS"] == 31536000
 
 
-# --- Startup refuses a missing key ----------------------------------------------
+# --- Startup refuses missing required values -------------------------------------
 
-def test_missing_secret_key_stops_startup():
-    result = run(["manage.py", "check"], **{**PRODUCTION, "SECRET_KEY": ""})
+REQUIRED = [
+    "SECRET_KEY", "DATABASE_URL", "CLOUDINARY_URL", "GOOGLE_CLIENT_ID", "DEFAULT_FROM_EMAIL",
+    "FRONTEND_URL", "DASHBOARD_URL", "EMAIL_HOST", "EMAIL_HOST_USER", "EMAIL_HOST_PASSWORD",
+]
 
+
+@pytest.mark.parametrize("name", REQUIRED)
+def test_missing_required_value_stops_startup(name):
+    # An empty value counts as missing; it also keeps .env from filling it in.
+    result = run(["manage.py", "check"], **{**PRODUCTION, name: ""})
+
+    # Not just a message: "check" must fail, which it didn't with
+    # django-environ's own error (manage.py swallowed it and said "no issues").
     assert result.returncode != 0
-    assert "SECRET_KEY is not set" in result.stderr
+    assert f"{name} is not set" in result.stderr
+
+
+def test_console_email_needs_no_smtp_server():
+    no_smtp = {"EMAIL_BACKEND": "console", "EMAIL_HOST": "", "EMAIL_HOST_USER": "", "EMAIL_HOST_PASSWORD": ""}
+    result = run(["manage.py", "check"], **{**PRODUCTION, **no_smtp})
+
+    assert result.returncode == 0, result.stderr
+
+
+# --- .env.example stays complete -----------------------------------------------------
+
+def test_env_example_lists_every_variable_settings_reads():
+    settings_source = (BACKEND / "core" / "settings.py").read_text()
+    read_by_settings = set(re.findall(r'(?:env(?:\.\w+)?|required)\(\s*"([A-Z_]+)"', settings_source))
+    example = (BACKEND / ".env.example").read_text()
+    documented = set(re.findall(r"^#? ?([A-Z_]+)=", example, flags=re.MULTILINE))
+
+    assert read_by_settings, "the pattern found nothing: settings.py changed shape"
+    assert read_by_settings - documented == set()

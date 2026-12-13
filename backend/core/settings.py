@@ -14,13 +14,27 @@ environ.Env.read_env(BASE_DIR / ".env")
 # defaults are the production-safe ones: a forgotten variable means "safe but
 # maybe inconvenient", never "debug mode in production". Local development turns
 # the comfortable things back on in .env (DEBUG=True, COOKIE_SECURE=False).
+# Every variable is listed and explained in .env.example.
+
+
+def required(name, hint="See .env.example."):
+    """A variable the app can't run without: stop at startup if it's missing or empty.
+
+    ValueError, not django-environ's ImproperlyConfigured: manage.py swallows
+    ImproperlyConfigured raised while loading settings and carries on with empty
+    settings, so "check" would report no issues for a server that can't work.
+    """
+    value = env(name, default="")
+    if not value:
+        raise ValueError(f"{name} is not set. {hint}")
+    return value
+
 
 # Signs password reset links, guest order links, admin sessions and JWTs.
 # Never the key that used to be hardcoded here: it is in the git history.
-SECRET_KEY = env("SECRET_KEY", default="")
-if not SECRET_KEY:
-    # ValueError: manage.py would swallow ImproperlyConfigured (see ADMIN_URL below).
-    raise ValueError("SECRET_KEY is not set. Generate one: python -c 'import secrets; print(secrets.token_urlsafe(50))'")
+SECRET_KEY = required(
+    "SECRET_KEY", hint="Generate one: python -c 'import secrets; print(secrets.token_urlsafe(50))'"
+)
 
 # Rotation: put the new key in SECRET_KEY and the old one here, so links and
 # sessions signed with the old key keep working; remove it after a while.
@@ -33,7 +47,7 @@ DEBUG = env.bool("DEBUG", default=False)
 # list, Django allows localhost by itself.
 ALLOWED_HOSTS = env.list("ALLOWED_HOSTS", default=[])
 
-cloudinary.config(cloudinary_url=env("CLOUDINARY_URL"), secure=True)
+cloudinary.config(cloudinary_url=required("CLOUDINARY_URL"), secure=True)
 
 # Application definition
 
@@ -58,7 +72,8 @@ INSTALLED_APPS = [
     "cart",
     "shipping",
     "orders",
-    "discounts"
+    "discounts",
+    "core",
 ]
 
 MIDDLEWARE = [
@@ -96,7 +111,7 @@ WSGI_APPLICATION = 'core.wsgi.application'
 # https://docs.djangoproject.com/en/6.1/ref/settings/#databases
 
 DATABASES = {
-    "default": env.db("DATABASE_URL"),
+    "default": env.db_url_config(required("DATABASE_URL")),
 }
 
 # Password validation
@@ -180,21 +195,30 @@ CACHES = {"default": env.cache("CACHE_URL", default="dbcache://django_cache")}
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
 
-MAILERS = {
-    "default": {
-        "BACKEND": "django.core.mail.backends.smtp.EmailBackend",
-        "OPTIONS": {
-            "host": "smtp.gmail.com",
-            "port": 587,
-            "use_tls": True,
-            "username": env("EMAIL_HOST_USER"),
-            "password": env("EMAIL_HOST_PASSWORD"),
-            "timeout": 10,
+# EMAIL_BACKEND=console prints emails to the terminal instead of sending them:
+# for local development, so trying registration needs no real mailbox. Anything
+# else (the default) sends through the SMTP server below, which must then be set.
+if env("EMAIL_BACKEND", default="smtp") == "console":
+    MAILERS = {"default": {"BACKEND": "django.core.mail.backends.console.EmailBackend"}}
+else:
+    MAILERS = {
+        "default": {
+            "BACKEND": "django.core.mail.backends.smtp.EmailBackend",
+            "OPTIONS": {
+                # The client's transactional provider (Brevo, Postmark, SES...), STARTTLS on 587.
+                "host": required("EMAIL_HOST"),
+                "port": env.int("EMAIL_PORT", default=587),
+                "use_tls": True,
+                "username": required("EMAIL_HOST_USER"),
+                "password": required("EMAIL_HOST_PASSWORD"),
+                "timeout": 10,
+            },
         },
-    },
-}
+    }
 
-DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL")
+# The sender customers see, e.g. "Prodavnica <prodaja@shop.rs>". Needed in
+# console mode too: it's part of every email.
+DEFAULT_FROM_EMAIL = required("DEFAULT_FROM_EMAIL")
 
 REST_FRAMEWORK = {
     # JSON only: an HTML form on another site can send form data without a CORS
@@ -325,9 +349,13 @@ CORS_ALLOW_CREDENTIALS = True
 CORS_ALLOW_HEADERS = (*default_headers, "x-cart-token")  # defaults include x-csrftoken, content-type, authorization
 CORS_URLS_REGEX = r"^/api/.*$"  # the API only, never the admin
 
-GOOGLE_CLIENT_ID = env("GOOGLE_CLIENT_ID")
-FRONTEND_URL = env("FRONTEND_URL", default="http://localhost:3000")
-DASHBOARD_URL = env("DASHBOARD_URL", default="http://localhost:3000") 
+GOOGLE_CLIENT_ID = required("GOOGLE_CLIENT_ID")
+
+# Where the links in emails point (verify email, password reset, account
+# deletion, guest orders; DASHBOARD_URL for the staff set-password link). No
+# default: a forgotten value would quietly send customers links to localhost.
+FRONTEND_URL = required("FRONTEND_URL").rstrip("/")
+DASHBOARD_URL = required("DASHBOARD_URL").rstrip("/")
 
 # Django admin (developer only). A non-obvious path keeps bots and scanners,
 # which try /admin/ on every site, away from the login form. Not real
