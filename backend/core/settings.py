@@ -242,7 +242,7 @@ REST_FRAMEWORK = {
         "account_deletion": "3/hour",      # per user: the deletion link and DELETE /me/ (password check)
         "admin_login": "10/hour",          # Django admin login form (accounts/forms.py), per IP
         "cart": "120/min",
-        "checkout": "10/min",
+        "checkout": "30/hour",             # placed orders; with the open-order limit below, against fake COD orders
         "checkout_preview": "30/min",      # protects discount codes from guessing
     },
     # How many proxies in front of the app add themselves to X-Forwarded-For.
@@ -269,6 +269,14 @@ SPECTACULAR_SETTINGS = {
         "OrderStatusEnum": "orders.models.Order.Status",
     },
 }
+
+# Against fake cash-on-delivery orders: checkout needs no payment and takes stock
+# off the shelf at once, so a script could otherwise "buy" the whole shop.
+# Staff confirm new orders by phone; until then an order is "pending".
+# A customer (same email, phone or account) can have this many pending orders...
+CHECKOUT_MAX_OPEN_ORDERS = env.int("CHECKOUT_MAX_OPEN_ORDERS", default=3)
+# ...and buy at most this many units of one product variant per order.
+CART_MAX_QUANTITY_PER_LINE = env.int("CART_MAX_QUANTITY_PER_LINE", default=10)
 
 AUTH_USER_MODEL = "accounts.User"
 PHONENUMBER_DEFAULT_REGION = "RS"

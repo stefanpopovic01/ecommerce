@@ -5,11 +5,11 @@ from decimal import ROUND_HALF_UP, Decimal
 from django.conf import settings
 from django.core import signing
 from django.db import IntegrityError, transaction
-from django.db.models import Prefetch
+from django.db.models import Prefetch, Q
 from django.utils import timezone
 
 from cart.models import Cart
-from cart.services import is_purchasable
+from cart.services import is_purchasable, max_per_line
 from catalog.inventory import InsufficientStock, commit_sale, reserve_stock, return_stock
 from catalog.models import ProductImage
 from discounts.models import DiscountUsage
@@ -164,7 +164,35 @@ def _purchasable_items(cart):
     unavailable = [i.variant.sku for i in items if not is_purchasable(i.variant)]
     if unavailable:
         raise CheckoutError("Some items are no longer available.", "unavailable", skus=unavailable)
+    # The cart enforces the limit too; this catches lines added before it existed or was lowered.
+    limit = max_per_line()
+    over = [i.variant.sku for i in items if i.quantity > limit]
+    if over:
+        raise CheckoutError(f"At most {limit} of each item per order.", "over_limit",
+                            skus=over, max_quantity=limit)
     return items
+
+
+def _check_open_orders(email, phone, user):
+    """
+    Refuse a new order while this customer already has CHECKOUT_MAX_OPEN_ORDERS orders
+    nobody has confirmed yet. "This customer" = same email, same phone or same account,
+    so changing just one of them doesn't help. Against fake cash-on-delivery orders:
+    each one takes stock off the shelf until staff cancel it.
+
+    Not locked: two checkouts at the very same moment from different carts can both
+    pass and end one over the limit. That's acceptable; the limit is there to stop
+    a script placing hundreds, not to be exact.
+    """
+    limit = settings.CHECKOUT_MAX_OPEN_ORDERS
+    same_customer = Q(email__iexact=email) | Q(phone=phone)
+    if user is not None and user.is_authenticated:
+        same_customer |= Q(user=user)
+    if Order.objects.filter(same_customer, status=Order.Status.PENDING).count() >= limit:
+        raise CheckoutError(
+            f"You already have {limit} orders waiting for confirmation. We'll contact you about them soon.",
+            "too_many_open_orders", limit=limit,
+        )
 
 
 def _active_method(shipping_method_id):
@@ -229,6 +257,7 @@ def place_order(*, cart_id, user, cart_token, email, phone, shipping_method_id,
             raise CheckoutError("This cart can no longer be ordered.", "cart_not_active")
 
         # 2. Fresh read of everything the order depends on.
+        _check_open_orders(email, phone, user)
         items = _purchasable_items(cart)
         method = _active_method(shipping_method_id)
         if not method.requires_address:

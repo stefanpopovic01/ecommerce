@@ -4,6 +4,7 @@ Cart operations. Views call these; checkout will too.
 The cart checks stock but never reserves it: holding stock for carts that are
 abandoned would block real buyers. Stock is reserved at checkout.
 """
+from django.conf import settings
 from django.db import transaction
 
 from catalog.models import Product, ProductVariant
@@ -16,9 +17,15 @@ CART_TOKEN_HEADER = "X-Cart-Token"
 class CartError(Exception):
     """A cart change that can't be made, with a message for the customer."""
 
-    def __init__(self, message, available=None):
+    def __init__(self, message, available=None, max_quantity=None):
         super().__init__(message)
         self.available = available
+        self.max_quantity = max_quantity
+
+
+def max_per_line():
+    """Units of one variant a cart line (and so an order) may have. Against fake COD orders."""
+    return settings.CART_MAX_QUANTITY_PER_LINE
 
 
 def available_for(variant):
@@ -28,6 +35,12 @@ def available_for(variant):
 
 def is_purchasable(variant):
     return variant.is_active and variant.product.status == Product.Status.ACTIVE
+
+
+def _check_line_limit(quantity):
+    limit = max_per_line()
+    if quantity > limit:
+        raise CartError(f"At most {limit} of each item per order.", max_quantity=limit)
 
 
 def _check_stock(variant, quantity):
@@ -80,6 +93,7 @@ def add_item(cart, variant_id, quantity):
 
     item = cart.items.filter(variant=variant).first()
     new_quantity = (item.quantity if item else 0) + quantity
+    _check_line_limit(new_quantity)
     _check_stock(variant, new_quantity)
 
     if item:
@@ -97,6 +111,7 @@ def set_quantity(item, quantity):
     variant = ProductVariant.objects.select_related("product", "inventory").get(pk=item.variant_id)
     if not is_purchasable(variant):
         raise CartError("This product is no longer available. Remove it from the cart.")
+    _check_line_limit(quantity)
     _check_stock(variant, quantity)
     item.quantity = quantity
     item.save(update_fields=["quantity", "updated_at"])
@@ -116,7 +131,8 @@ def merge_guest_cart(guest_cart, user):
     """
     After login: move a guest cart's items into the user's cart.
 
-    Quantities of the same variant add up, capped at what's in stock. Items that are
+    Quantities of the same variant add up, capped at what's in stock and at the
+    per-line limit. Items that are
     no longer for sale are dropped. The guest cart is marked converted, so its token stops working.
     """
     guest_cart = Cart.objects.select_for_update().get(pk=guest_cart.pk)
@@ -132,16 +148,16 @@ def merge_guest_cart(guest_cart, user):
         variant = guest_item.variant
         if not is_purchasable(variant):
             continue
-        available = available_for(variant)
+        allowed = min(available_for(variant), max_per_line())
         mine = existing.get(variant.pk)
         if mine:
             combined = mine.quantity + guest_item.quantity
-            # Cap at stock, but never take away units the user already had.
-            mine.quantity = max(mine.quantity, min(combined, available))
+            # Cap at stock and the line limit, but never take away units the user already had.
+            mine.quantity = max(mine.quantity, min(combined, allowed))
             mine.save(update_fields=["quantity", "updated_at"])
-        elif available > 0:
+        elif allowed > 0:
             CartItem.objects.create(cart=user_cart, variant=variant,
-                                    quantity=min(guest_item.quantity, available),
+                                    quantity=min(guest_item.quantity, allowed),
                                     price_at_add=guest_item.price_at_add)
 
     guest_cart.status = Cart.Status.CONVERTED

@@ -31,6 +31,8 @@ CHECKOUT_ERROR_STATUS = {
     "price_changed": status.HTTP_409_CONFLICT,
     "out_of_stock": status.HTTP_409_CONFLICT,
     "unavailable": status.HTTP_409_CONFLICT,
+    "over_limit": status.HTTP_409_CONFLICT,
+    "too_many_open_orders": status.HTTP_429_TOO_MANY_REQUESTS,
 }
 
 
@@ -65,7 +67,9 @@ class CheckoutView(APIView):
             200: OpenApiResponse(CheckoutOrderSerializer, description="Already ordered: the existing order."),
             400: OpenApiResponse(description="Invalid input, or address_required / shipping_method_unavailable / cart_empty / cart_not_active / discount_* (code not usable)."),
             404: OpenApiResponse(description="cart_not_found"),
-            409: OpenApiResponse(description="price_changed (with new totals), out_of_stock, unavailable"),
+            409: OpenApiResponse(description="price_changed (with new totals), out_of_stock, unavailable, "
+                                             "over_limit (+ max_quantity)"),
+            429: OpenApiResponse(description="too_many_open_orders (+ limit): pending orders waiting for a call"),
         },
     )
     def post(self, request):

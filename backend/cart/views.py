@@ -48,6 +48,8 @@ def cart_error_response(error):
     body = {"detail": str(error)}
     if error.available is not None:
         body["available"] = error.available
+    if error.max_quantity is not None:
+        body["max_quantity"] = error.max_quantity
     return Response(body, status=status.HTTP_400_BAD_REQUEST)
 
 

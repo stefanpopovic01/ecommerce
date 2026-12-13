@@ -167,5 +167,5 @@ def test_inactive_shipping_method_is_400(cart, shop):
 def test_checkout_is_throttled(cart, shop):
     client = APIClient()
     statuses = [client.post(URL, body(cart, shop["delivery"]), format="json",
-                            HTTP_X_CART_TOKEN=cart.token).status_code for _ in range(11)]
+                            HTTP_X_CART_TOKEN=cart.token).status_code for _ in range(31)]   # 30/hour
     assert statuses[-1] == 429

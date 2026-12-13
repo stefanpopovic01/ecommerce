@@ -18,6 +18,12 @@ from shipping.models import ShippingMethod
 
 pytestmark = pytest.mark.django_db
 
+
+@pytest.fixture(autouse=True)
+def no_open_order_limit(settings):
+    """These tests place many orders for one customer (one phone number); the limit is tested in test_fake_orders.py."""
+    settings.CHECKOUT_MAX_OPEN_ORDERS = 100
+
 URL = "/api/staff/orders/"
 D = Decimal
 ADDRESS = {"full_name": "Marko Petrović", "line1": "Knez Mihailova 1", "city": "Beograd",

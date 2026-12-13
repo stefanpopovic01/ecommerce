@@ -131,7 +131,14 @@ Add to it whenever a choice isn't obvious from the code.
 
 **Totals come only from the backend.** `POST /api/checkout/preview/` returns what checkout would charge (with shipping and the discount code). Preview and checkout share the same helpers, so they can't disagree. The frontend never calculates money.
 
-**Checkout error responses.** Every refusal has a `code` for the frontend. 409 when the world changed since the customer looked (`price_changed`, `out_of_stock`, `unavailable`), 404 for an unknown cart (`cart_not_found`, also for someone else's cart), 400 for bad input and unusable discount codes. Checkout is throttled at 10/min.
+**Checkout error responses.** Every refusal has a `code` for the frontend. 409 when the world changed since the customer looked (`price_changed`, `out_of_stock`, `unavailable`), 404 for an unknown cart (`cart_not_found`, also for someone else's cart), 400 for bad input and unusable discount codes. Also 409 `over_limit` (a line above the per-line limit) and 429 `too_many_open_orders` (see Fake orders).
+
+**Fake orders: limits on cash-on-delivery checkout.** Checkout needs no account and no payment, and stock leaves the shelf at once, so a script could "buy" the whole shop: real customers see "sold out" until staff cancel every fake order by hand, and the shop sends order emails to whatever addresses the script typed. Three limits make that slow and noisy instead of trivial:
+- At most `CHECKOUT_MAX_OPEN_ORDERS` (3) pending orders per customer, where "customer" is the same email (any letter case), the same phone or the same account, so changing one of them doesn't help. Staff confirm new orders by phone; confirmed and cancelled orders don't count. Refused with 429 and the limit. A retried checkout of an already ordered cart still gets its order back.
+- At most `CART_MAX_QUANTITY_PER_LINE` (10) units of one variant. Checked when adding (also when quantities add up), when changing a line and when merging a guest cart, and again at checkout for lines added before the limit existed or was lowered (the cart shows them as `over_limit`).
+- Checkout is throttled at 30/hour per IP (it was 10/min). Not lower: many customers on Serbian mobile networks share one IP.
+
+Both numbers come from the environment, so a shop that sells in bulk can raise them without code changes. The open-order count is not locked: two checkouts at the same moment from different carts can end one order over the limit. Acceptable: the point is stopping hundreds of orders, not being exact. A determined attacker with many phone numbers and IPs still gets through; that needs a captcha or online payment, later if it ever happens.
 
 ---
 

@@ -2,16 +2,18 @@ from decimal import Decimal
 
 from rest_framework import serializers
 
-from .services import available_for, is_purchasable
+from .services import available_for, is_purchasable, max_per_line
 
 
+# No max_value here: the per-line limit (CART_MAX_QUANTITY_PER_LINE) is checked in
+# cart/services.py, where it also covers quantities that add up and merged carts.
 class AddItemSerializer(serializers.Serializer):
     variant = serializers.UUIDField()
-    quantity = serializers.IntegerField(min_value=1, max_value=99, default=1)
+    quantity = serializers.IntegerField(min_value=1, default=1)
 
 
 class UpdateItemSerializer(serializers.Serializer):
-    quantity = serializers.IntegerField(min_value=1, max_value=99)
+    quantity = serializers.IntegerField(min_value=1)
 
 
 def item_issue(item):
@@ -24,6 +26,8 @@ def item_issue(item):
         return "out_of_stock"
     if item.quantity > available:
         return "not_enough_stock"
+    if item.quantity > max_per_line():
+        return "over_limit"      # added before the limit existed or was lowered: checkout refuses it
     return None
 
 
@@ -44,7 +48,7 @@ class CartItemSerializer(serializers.Serializer):
     line_total = serializers.SerializerMethodField()
     available = serializers.SerializerMethodField()
     issue = serializers.SerializerMethodField(
-        help_text='null, "unavailable", "out_of_stock" or "not_enough_stock"'
+        help_text='null, "unavailable", "out_of_stock", "not_enough_stock" or "over_limit"'
     )
 
     def get_image(self, item) -> str | None:
