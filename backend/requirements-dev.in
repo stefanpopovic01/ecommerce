@@ -1,0 +1,15 @@
+# Development and test tools. Never installed on the server.
+# Constrained by requirements.txt so shared packages have the same version
+# in development and production.
+#
+# After changing this file run:
+#   pip-compile requirements-dev.in
+# Set up a development environment with:
+#   pip-sync requirements.txt requirements-dev.txt
+
+-c requirements.txt
+
+pytest~=9.1.1
+pytest-django~=4.14.0
+pip-tools~=7.7.0
+pip-audit~=2.10.1

@@ -299,8 +299,27 @@ Add to it whenever a choice isn't obvious from the code.
 
 ---
 
+## Dependencies
+
+**Direct dependencies in `requirements.in`, everything pinned in `requirements.txt` by pip-tools.** The old file was a flat `pip freeze`: our 14 choices, 25 packages they pulled in and the test tools all looked the same, so nobody could tell why a package was there or what an upgrade would touch. Now `requirements.in` lists only what our code imports, and `pip-compile` writes the full pinned list with a `# via` comment on every package. `requirements.txt` is never edited by hand.
+
+**`~=X.Y.Z` in `requirements.in`.** Patch releases, where security fixes land, are allowed; a new minor version is a deliberate edit. The floor is raised whenever a version below it is known to be vulnerable (Django is at `~=6.1.4` for that reason).
+
+**Hashes in the production file.** `pip install --require-hashes` refuses any file whose hash differs from the pinned one, so a tampered package uploaded under an existing version number won't install. The price: the file is long and can only be changed with `pip-compile`.
+
+**Test tools live in `requirements-dev.in`/`.txt`, never on the server.** The dev file is constrained by `requirements.txt` (`-c`), so packages used by both have the same version in development and production. No hashes there: it only runs on developer machines.
+
+**`pip-audit` checks both files against the public advisory databases.** Run it before every deploy and after any compile. It sends only package names and versions. The first audit (December 2026) found and fixed certifi (a compromised certificate authority; affects our outgoing HTTPS to Google, Cloudinary and Sentry), Django 6.1.2 to 6.1.4 (nine issues, mostly GeoDjango and admin features we don't use; the closest was SQL injection in `range`/`in` on JSON key transforms) and pyasn1 (CPU exhaustion on crafted input; not reachable from our code). Each upgrade was its own compile with the full test suite after it.
+
+**Upgrading a package:** `pip-compile --generate-hashes --upgrade-package <name> requirements.in`, then `pip-compile requirements-dev.in` and `pip-sync requirements.txt requirements-dev.txt`, then the tests. The diff shows only that package's lines.
+
+**Later, not now.** Dependabot (or Renovate) on GitHub to open a pull request when a pinned package has a security release; `pip-audit` in CI once there is CI. Django 6.1 is not a long-term support release: move to 6.2 LTS when it comes out (April 2027 if Django keeps its schedule) for about three years of security fixes without minor upgrades.
+
+---
+
 ## Deployment notes
 
+- Install with `pip install --require-hashes -r requirements.txt` (never `requirements-dev.txt`). Run `pip-audit -r requirements.txt` before each deploy.
 - Generate a new `SECRET_KEY` on the server (`python -c 'import secrets; print(secrets.token_urlsafe(50))'`); rotate with `SECRET_KEY_FALLBACKS` (see Production settings).
 - Run `python manage.py check --deploy` with the server's environment before going live.
 - Raise `SECURE_HSTS_SECONDS` to a year once HTTPS works.
