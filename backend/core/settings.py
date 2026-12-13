@@ -139,7 +139,7 @@ DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL")
 
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': (
-        'rest_framework_simplejwt.authentication.JWTAuthentication',
+        "accounts.authentication.CookieJWTAuthentication",
     ),
     "DEFAULT_THROTTLE_RATES": {
         "email_verification": "3/hour",
@@ -171,11 +171,31 @@ AUTH_USER_MODEL = "accounts.User"
 PHONENUMBER_DEFAULT_REGION = "RS"
 
 SIMPLE_JWT = {
-    "ACCESS_TOKEN_LIFETIME": timedelta(minutes=15),
+    "ACCESS_TOKEN_LIFETIME": timedelta(minutes=10),
     "REFRESH_TOKEN_LIFETIME": timedelta(days=14),
     "ROTATE_REFRESH_TOKENS": True,
     "BLACKLIST_AFTER_ROTATION": True,
 }
+
+# Login cookies (accounts/cookies.py sets them, accounts/authentication.py reads them).
+# HttpOnly: JavaScript can't read them. SameSite=Lax: not sent on cross-site POSTs.
+# COOKIE_SECURE=False only for local development over plain http.
+# COOKIE_DOMAIN unset = host-only: only the API's own host receives the cookies.
+COOKIE_SECURE = env.bool("COOKIE_SECURE", default=True)
+COOKIE_DOMAIN = env("COOKIE_DOMAIN", default=None)
+
+AUTH_COOKIE_ACCESS = "access_token"
+AUTH_COOKIE_REFRESH = "refresh_token"
+AUTH_COOKIE_ACCESS_PATH = "/api/"
+AUTH_COOKIE_REFRESH_PATH = "/api/auth/token/"  # only refresh and logout live under it
+AUTH_COOKIE_SAMESITE = "Lax"
+
+# CSRF: the frontend gets the token from GET /api/auth/csrf/ and sends it back
+# in the X-CSRFToken header. The csrftoken cookie is not HttpOnly by design.
+CSRF_COOKIE_SECURE = COOKIE_SECURE
+CSRF_COOKIE_DOMAIN = COOKIE_DOMAIN
+CSRF_COOKIE_SAMESITE = "Lax"
+CSRF_TRUSTED_ORIGINS = env.list("CSRF_TRUSTED_ORIGINS", default=[])  # e.g. https://www.shop.rs
 
 GOOGLE_CLIENT_ID = env("GOOGLE_CLIENT_ID")
 FRONTEND_URL = env("FRONTEND_URL", default="http://localhost:3000")

@@ -4,12 +4,13 @@ from rest_framework_simplejwt.views import TokenRefreshView, TokenBlacklistView
 from rest_framework.routers import DefaultRouter
 
 from .views import RegisterView, MyTokenObtainPairView, MeView, GoogleLoginView, VerifyEmailView, ResendVerificationEmailView, PasswordResetRequestView, PasswordResetConfirmView, ChangePasswordView
-from .views import AccountDeletionConfirmView, AccountDeletionRequestView, AddressViewSet
+from .views import AccountDeletionConfirmView, AccountDeletionRequestView, AddressViewSet, CsrfTokenView
 
 router = DefaultRouter()
 router.register("addresses", AddressViewSet, basename="address")
 
 urlpatterns = [
+    path('csrf/', CsrfTokenView.as_view(), name='csrf_token'), # GET, sets the csrftoken cookie and returns the token
     path('register/', RegisterView.as_view(), name='auth_register'), # POST
     path('login/', MyTokenObtainPairView.as_view(), name='token_obtain_pair'), # POST
     path('token/refresh/', TokenRefreshView.as_view(), name='token_refresh'), # POST

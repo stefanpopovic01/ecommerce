@@ -1,6 +1,7 @@
 import logging
 
 from django.db import transaction
+from django.middleware.csrf import get_token
 from django.utils import timezone
 
 from rest_framework.views import APIView
@@ -17,9 +18,28 @@ from .models import User, Address
 from .services import get_or_create_google_user, send_verification_email, send_password_reset_email, reset_password, change_password, delete_account, send_account_deletion_email
 from .serializers import UserSerializer, RegisterSerializer, MyTokenObtainPairSerializer, DeleteAccountSerializer, GoogleLoginSerializer, VerifyEmailSerializer, PasswordResetRequestSerializer, PasswordResetConfirmSerializer, ChangePasswordSerializer
 from .serializers import AccountDeletionConfirmSerializer, AddressSerializer
-from .serializers import DetailResponseSerializer, TokenPairSerializer, TokenPairWithUserSerializer
+from .serializers import DetailResponseSerializer, TokenPairSerializer, TokenPairWithUserSerializer, CsrfTokenSerializer
 
 logger = logging.getLogger(__name__)
+
+
+
+class CsrfTokenView(APIView):
+    """Give the frontend a CSRF token, as a cookie and in the body.
+
+    The frontend calls this once when it loads, keeps the token from the body in
+    memory and sends it as X-CSRFToken on POST/PATCH/DELETE. get_token() also
+    makes Django's CSRF middleware set the csrftoken cookie on this response; the
+    browser then sends that cookie back by itself, and Django compares the two.
+    Returning the token in the body means frontend code on another subdomain
+    (www.shop.rs) doesn't have to read a cookie that belongs to api.shop.rs.
+    """
+    authentication_classes = []  # works the same logged in or not, even with an expired cookie
+    permission_classes = [AllowAny]
+
+    @extend_schema(responses=CsrfTokenSerializer)
+    def get(self, request):
+        return Response({"csrf_token": get_token(request)})
 
 
 

@@ -224,3 +224,7 @@ class TokenPairSerializer(serializers.Serializer):
 
 class TokenPairWithUserSerializer(TokenPairSerializer):
     user = UserSerializer()
+
+
+class CsrfTokenSerializer(serializers.Serializer):
+    csrf_token = serializers.CharField()
