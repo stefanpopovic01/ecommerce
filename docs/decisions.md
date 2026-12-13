@@ -245,9 +245,31 @@ Add to it whenever a choice isn't obvious from the code.
 
 ---
 
+## Production settings
+
+**One settings file, driven by the environment, with production-safe defaults.** `DEBUG` is off, cookies are `Secure`, http redirects to https and HSTS is on unless the environment says otherwise; local development turns the comfortable things back on in `.env`. A forgotten variable means "safe but maybe inconvenient", never "debug mode in production". No dev/prod split: the classic mistake there is running production with the dev settings module, and two files drift apart.
+
+**`SECRET_KEY` only from the environment, never from code.** The key that used to be hardcoded is in the git history and must never be used. Startup stops if the key is missing (a `ValueError`, for the same reason as `ADMIN_URL`).
+
+**Rotating `SECRET_KEY` uses `SECRET_KEY_FALLBACKS`.** New key in `SECRET_KEY`, old one in the fallbacks: guest order links, password reset links and admin sessions signed with the old key keep working; remove the old key after a while. simplejwt ignores fallbacks, so a rotation logs everyone out of the API. That is acceptable, and right after a leak it's what you want.
+
+**HSTS starts at 1 hour.** Browsers remember it and can't fall back to http if HTTPS ever breaks, so it starts small; raise `SECURE_HSTS_SECONDS` to a year (`31536000`) once HTTPS is confirmed working after launch. `includeSubDomains` only covers subdomains of the API's own host. Preload is silenced (`security.W021`): it is decided for the whole domain by its owner, not by an API on a subdomain.
+
+**Forwarded headers are trusted only when asked (`BEHIND_HTTPS_PROXY=True`).** Behind a proxy Django sees plain http and must trust `X-Forwarded-Proto`, but only a proxy that always sets that header itself makes it safe; otherwise any client could claim https.
+
+**No browsable API in production.** JSON only when `DEBUG` is off: one less HTML surface on the API domain, and it doesn't list the endpoints to whoever browses there.
+
+**`check --deploy` warns about the default admin path** (`accounts.W001`).
+
+---
+
 ## Deployment notes
 
-- Rotating `SECRET_KEY` breaks guest order links and password reset links: use `SECRET_KEY_FALLBACKS`.
+- Generate a new `SECRET_KEY` on the server (`python -c 'import secrets; print(secrets.token_urlsafe(50))'`); rotate with `SECRET_KEY_FALLBACKS` (see Production settings).
+- Run `python manage.py check --deploy` with the server's environment before going live.
+- Raise `SECURE_HSTS_SECONDS` to a year once HTTPS works.
+- Set `BEHIND_HTTPS_PROXY=True` only if the proxy sets `X-Forwarded-Proto` itself.
+- Serve static files (`collectstatic` into `STATIC_ROOT`) through the proxy or whitenoise.
 - Order emails are still sent within the request (after commit). Move sending to a background task (Django's `django.tasks` with a worker).
 - Use a transactional email provider on the client's domain (Brevo, Postmark, Amazon SES…), not a personal Gmail: only `MAILERS` and `DEFAULT_FROM_EMAIL` change.
 - Schedule `cleanup_carts` to run daily.

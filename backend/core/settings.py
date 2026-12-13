@@ -10,13 +10,28 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 env = environ.Env()
 environ.Env.read_env(BASE_DIR / ".env")
 
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-%s94!cx*raf-oeg6xra#qv=_n02*&3mj1^h!v-61jp)w6)0=@*'
+# Every environment-dependent value comes from the environment, and the
+# defaults are the production-safe ones: a forgotten variable means "safe but
+# maybe inconvenient", never "debug mode in production". Local development turns
+# the comfortable things back on in .env (DEBUG=True, COOKIE_SECURE=False).
 
-# SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+# Signs password reset links, guest order links, admin sessions and JWTs.
+# Never the key that used to be hardcoded here: it is in the git history.
+SECRET_KEY = env("SECRET_KEY", default="")
+if not SECRET_KEY:
+    # ValueError: manage.py would swallow ImproperlyConfigured (see ADMIN_URL below).
+    raise ValueError("SECRET_KEY is not set. Generate one: python -c 'import secrets; print(secrets.token_urlsafe(50))'")
 
-ALLOWED_HOSTS = []
+# Rotation: put the new key in SECRET_KEY and the old one here, so links and
+# sessions signed with the old key keep working; remove it after a while.
+# simplejwt ignores fallbacks: rotating the key logs everyone out of the API.
+SECRET_KEY_FALLBACKS = env.list("SECRET_KEY_FALLBACKS", default=[])
+
+DEBUG = env.bool("DEBUG", default=False)
+
+# The API's own host name(s), e.g. api.shop.rs. With DEBUG=True and an empty
+# list, Django allows localhost by itself.
+ALLOWED_HOSTS = env.list("ALLOWED_HOSTS", default=[])
 
 cloudinary.config(cloudinary_url=env("CLOUDINARY_URL"), secure=True)
 
@@ -119,6 +134,7 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/6.1/howto/static-files/
 
 STATIC_URL = 'static/'
+STATIC_ROOT = BASE_DIR / "staticfiles"  # collectstatic puts the admin's CSS/JS here (gitignored)
 
 
 # Email
@@ -164,6 +180,10 @@ REST_FRAMEWORK = {
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
 }
 
+if not DEBUG:
+    # No browsable API (HTML pages with forms) in production: JSON only.
+    REST_FRAMEWORK["DEFAULT_RENDERER_CLASSES"] = ["rest_framework.renderers.JSONRenderer"]
+
 SPECTACULAR_SETTINGS = {
     "TITLE": "Shop API",
     "VERSION": "1.0.0",
@@ -206,6 +226,36 @@ AUTH_COOKIE_SAMESITE = "Lax"
 CSRF_COOKIE_SECURE = COOKIE_SECURE
 CSRF_COOKIE_DOMAIN = COOKIE_DOMAIN
 CSRF_COOKIE_SAMESITE = "Lax"
+
+# The admin's login session (the API doesn't use sessions).
+SESSION_COOKIE_SECURE = COOKIE_SECURE
+
+# --- HTTPS -------------------------------------------------------------------
+
+# Plain http requests are redirected to https outside development.
+SECURE_SSL_REDIRECT = not DEBUG
+
+# Behind a proxy (nginx, a load balancer) Django only sees the proxy's plain
+# http, and the redirect above would loop forever. This makes Django trust the
+# proxy's X-Forwarded-Proto header. Only safe when the proxy always sets that
+# header itself: otherwise any client could send "X-Forwarded-Proto: https".
+# So it is off unless explicitly turned on for a server where that's known.
+if env.bool("BEHIND_HTTPS_PROXY", default=False):
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+
+# HSTS: browsers remember "https only for this host" for this many seconds, and
+# can't fall back to http if HTTPS ever breaks. Start with 1 hour; raise to a
+# year (31536000) once HTTPS is confirmed working after launch.
+SECURE_HSTS_SECONDS = env.int("SECURE_HSTS_SECONDS", default=0 if DEBUG else 3600)
+# Covers only subdomains of the API's own host (*.api.shop.rs), not the
+# client's other *.shop.rs sites, because the header is sent by api.shop.rs.
+SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+
+SILENCED_SYSTEM_CHECKS = [
+    # HSTS preload (browsers' built-in https list) is decided for the whole
+    # domain (shop.rs) by whoever owns it; an API on a subdomain must not set it.
+    "security.W021",
+]
 
 # Our own frontends (storefront and staff dashboard), e.g.
 # FRONTEND_ORIGINS=https://www.shop.rs,https://admin.shop.rs
