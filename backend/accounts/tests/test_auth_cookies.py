@@ -1,5 +1,5 @@
 """
-Cookie authentication and CSRF (step 1a).
+Cookie authentication and CSRF.
 
 APIClient skips CSRF checks unless created with enforce_csrf_checks=True, so every
 test here that cares about CSRF uses that. Without it these tests would pass even
@@ -11,6 +11,8 @@ from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from accounts.cookies import clear_auth_cookies, set_auth_cookies
+from accounts.tests.helpers import refresh_works
+from conftest import PASSWORD
 
 ME = "/api/auth/me/"
 CSRF = "/api/auth/csrf/"
@@ -198,3 +200,217 @@ def test_clear_auth_cookies_expires_both_on_their_paths():
         assert cookie.value == ""
         assert cookie["max-age"] == 0
         assert cookie["path"] == path   # a delete only works on the path the cookie was set on
+
+
+# ===========================================================================
+# Step 1b: the views that set and clear the cookies
+# ===========================================================================
+
+LOGIN = "/api/auth/login/"
+REFRESH = "/api/auth/token/refresh/"
+LOGOUT = "/api/auth/token/logout/"
+
+
+def browser_login(client, user):
+    """Log in the way the frontend will: fetch a CSRF token, then POST the login with it.
+    Returns the CSRF token for the following unsafe requests."""
+    csrf = get_csrf_token(client)
+    response = client.post(LOGIN, {"email": user.email, "password": PASSWORD}, format="json", HTTP_X_CSRFTOKEN=csrf)
+    assert response.status_code == 200
+    return csrf
+
+
+def is_cleared(response, name):
+    """True if the response tells the browser to delete this cookie."""
+    return name in response.cookies and response.cookies[name]["max-age"] == 0
+
+
+# --- Login ------------------------------------------------------------------
+
+def test_login_without_csrf_token_is_refused(browser, customer):
+    """Login CSRF: another site must not be able to log this browser into some account."""
+    response = browser.post(LOGIN, {"email": customer.email, "password": PASSWORD}, format="json")
+
+    assert response.status_code == 403
+    assert "access_token" not in response.cookies
+
+
+def test_login_with_csrf_token_sets_cookies(browser, customer):
+    csrf = get_csrf_token(browser)
+
+    response = browser.post(LOGIN, {"email": customer.email, "password": PASSWORD}, format="json", HTTP_X_CSRFTOKEN=csrf)
+
+    assert response.status_code == 200
+    assert set(response.data) == {"user"}
+    assert response.cookies["access_token"]["httponly"]
+    assert response.cookies["refresh_token"]["path"] == "/api/auth/token/"
+
+
+def test_google_login_without_csrf_token_is_refused(browser, db, monkeypatch):
+    monkeypatch.setattr(
+        "accounts.serializers.id_token.verify_oauth2_token",
+        lambda token, request, client_id: {"sub": "g-1", "email": "g@gmail.com", "email_verified": True},
+    )
+
+    refused = browser.post("/api/auth/google/", {"credential": "fake"}, format="json")
+    assert refused.status_code == 403
+
+    csrf = get_csrf_token(browser)
+    allowed = browser.post("/api/auth/google/", {"credential": "fake"}, format="json", HTTP_X_CSRFTOKEN=csrf)
+    assert allowed.status_code == 200
+    assert allowed.cookies["access_token"].value
+
+
+def test_stale_cookie_does_not_block_public_endpoints(browser, customer):
+    """An expired access cookie must not turn login, register or password reset into a 401."""
+    browser.cookies["access_token"] = "expired.or.broken"
+    csrf = get_csrf_token(browser)
+
+    login = browser.post(LOGIN, {"email": customer.email, "password": PASSWORD}, format="json", HTTP_X_CSRFTOKEN=csrf)
+    assert login.status_code == 200
+
+    browser.cookies["access_token"] = "expired.or.broken"
+    register = browser.post(
+        "/api/auth/register/",
+        {"first_name": "Ana", "last_name": "Anić", "email": "ana@example.com", "password": "Sigurna-Lozinka-2026!"},
+        format="json", HTTP_X_CSRFTOKEN=csrf,
+    )
+    assert register.status_code == 201
+
+    reset = browser.post("/api/auth/password-reset/", {"email": customer.email}, format="json", HTTP_X_CSRFTOKEN=csrf)
+    assert reset.status_code == 200
+
+
+# --- Refresh ----------------------------------------------------------------
+
+def test_refresh_with_cookie_rotates_and_sets_new_cookies(browser, customer):
+    csrf = browser_login(browser, customer)
+    old_refresh = browser.cookies["refresh_token"].value
+
+    response = browser.post(REFRESH, HTTP_X_CSRFTOKEN=csrf)
+
+    assert response.status_code == 200
+    assert "access" not in response.data and "refresh" not in response.data
+    new_refresh = response.cookies["refresh_token"].value
+    assert new_refresh != old_refresh
+    assert response.cookies["access_token"].value
+    assert refresh_works(old_refresh) is False     # rotation: the old one is blacklisted
+    assert refresh_works(new_refresh) is True
+
+
+def test_refresh_with_cookie_without_csrf_is_refused(browser, customer):
+    browser_login(browser, customer)
+    old_refresh = browser.cookies["refresh_token"].value
+
+    response = browser.post(REFRESH)
+
+    assert response.status_code == 403
+    assert refresh_works(old_refresh) is True      # nothing was rotated
+
+
+def test_failed_refresh_leaves_cookies_alone(browser, db):
+    """A second tab's failed refresh must not delete the cookies the first tab just got."""
+    browser.cookies["refresh_token"] = "expired.or.blacklisted"
+    csrf = get_csrf_token(browser)
+
+    response = browser.post(REFRESH, HTTP_X_CSRFTOKEN=csrf)
+
+    assert response.status_code == 401
+    assert "refresh_token" not in response.cookies
+    assert "access_token" not in response.cookies
+
+
+def test_refresh_with_body_returns_tokens_in_body(api_client, customer):
+    """Clients without cookies (tests, a future mobile app) keep the body flow."""
+    response = api_client.post(REFRESH, {"refresh": str(RefreshToken.for_user(customer))}, format="json")
+
+    assert response.status_code == 200
+    assert response.data["access"] and response.data["refresh"]
+    assert "access_token" not in response.cookies
+
+
+# --- Logout -----------------------------------------------------------------
+
+def test_logout_with_cookie_blacklists_and_clears(browser, customer):
+    csrf = browser_login(browser, customer)
+    refresh = browser.cookies["refresh_token"].value
+
+    response = browser.post(LOGOUT, HTTP_X_CSRFTOKEN=csrf)
+
+    assert response.status_code == 200
+    assert is_cleared(response, "access_token")
+    assert is_cleared(response, "refresh_token")
+    assert refresh_works(refresh) is False
+
+
+def test_logout_with_cookie_without_csrf_is_refused(browser, customer):
+    browser_login(browser, customer)
+    refresh = browser.cookies["refresh_token"].value
+
+    response = browser.post(LOGOUT)
+
+    assert response.status_code == 403
+    assert refresh_works(refresh) is True
+
+
+def test_logout_always_clears_even_with_a_dead_token(browser, db):
+    browser.cookies["refresh_token"] = "expired.or.blacklisted"
+    csrf = get_csrf_token(browser)
+
+    response = browser.post(LOGOUT, HTTP_X_CSRFTOKEN=csrf)
+
+    assert response.status_code == 200
+    assert is_cleared(response, "access_token")
+    assert is_cleared(response, "refresh_token")
+
+
+def test_logout_without_any_token_still_succeeds(api_client, db):
+    response = api_client.post(LOGOUT)
+
+    assert response.status_code == 200
+    assert is_cleared(response, "refresh_token")
+
+
+# --- Password change and account deletion -----------------------------------
+
+def test_password_change_with_cookie_sets_new_cookies(browser, customer):
+    csrf = browser_login(browser, customer)
+    old_refresh = browser.cookies["refresh_token"].value
+
+    response = browser.post(
+        "/api/auth/password-change/",
+        {"old_password": PASSWORD, "new_password": "Nova-Sigurna-Lozinka-2026!"},
+        format="json", HTTP_X_CSRFTOKEN=csrf,
+    )
+
+    assert response.status_code == 200
+    assert set(response.data) == {"detail"}
+    assert refresh_works(old_refresh) is False
+    assert refresh_works(response.cookies["refresh_token"].value) is True
+
+
+def test_account_deletion_clears_cookies(browser, customer):
+    csrf = browser_login(browser, customer)
+
+    response = browser.delete(ME, {"password": PASSWORD}, format="json", HTTP_X_CSRFTOKEN=csrf)
+
+    assert response.status_code == 204
+    assert is_cleared(response, "access_token")
+    assert is_cleared(response, "refresh_token")
+
+
+# --- The whole flow, as the frontend will do it -----------------------------
+
+def test_full_browser_session(browser, customer):
+    csrf = browser_login(browser, customer)
+
+    assert browser.get(ME).data["email"] == customer.email
+
+    patch = browser.patch(ME, {"first_name": "Janko"}, format="json", HTTP_X_CSRFTOKEN=csrf)
+    assert patch.status_code == 200
+
+    assert browser.post(REFRESH, HTTP_X_CSRFTOKEN=csrf).status_code == 200
+    assert browser.get(ME).status_code == 200      # works with the rotated cookies
+
+    assert browser.post(LOGOUT, HTTP_X_CSRFTOKEN=csrf).status_code == 200
+    assert browser.get(ME).status_code == 401      # cookies are gone

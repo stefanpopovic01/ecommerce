@@ -41,7 +41,9 @@ def test_new_user_is_created(api_client, fake_google):
     response = api_client.post(URL, {"credential": "fake"}, format="json")
 
     assert response.status_code == 200
-    assert "access" in response.data
+    assert set(response.data) == {"user"}
+    assert response.cookies["access_token"].value
+    assert response.cookies["refresh_token"].value
     user = User.objects.get(email="marko@gmail.com")
     assert user.email_verified_at is not None
     assert user.has_usable_password() is False

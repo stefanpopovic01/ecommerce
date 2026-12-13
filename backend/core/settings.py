@@ -175,6 +175,10 @@ SIMPLE_JWT = {
     "REFRESH_TOKEN_LIFETIME": timedelta(days=14),
     "ROTATE_REFRESH_TOKENS": True,
     "BLACKLIST_AFTER_ROTATION": True,
+    # Every token carries a fingerprint of the user's stored password hash; a
+    # password change or reset makes all earlier tokens (access ones too) invalid
+    # at once. Refresh checks it in RevokeCheckingTokenRefreshSerializer.
+    "CHECK_REVOKE_TOKEN": True,
 }
 
 # Login cookies (accounts/cookies.py sets them, accounts/authentication.py reads them).

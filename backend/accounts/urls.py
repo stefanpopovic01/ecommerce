@@ -1,10 +1,9 @@
 from django.urls import path, include
 
-from rest_framework_simplejwt.views import TokenRefreshView, TokenBlacklistView
 from rest_framework.routers import DefaultRouter
 
 from .views import RegisterView, MyTokenObtainPairView, MeView, GoogleLoginView, VerifyEmailView, ResendVerificationEmailView, PasswordResetRequestView, PasswordResetConfirmView, ChangePasswordView
-from .views import AccountDeletionConfirmView, AccountDeletionRequestView, AddressViewSet, CsrfTokenView
+from .views import AccountDeletionConfirmView, AccountDeletionRequestView, AddressViewSet, CsrfTokenView, CookieTokenRefreshView, LogoutView
 
 router = DefaultRouter()
 router.register("addresses", AddressViewSet, basename="address")
@@ -13,8 +12,9 @@ urlpatterns = [
     path('csrf/', CsrfTokenView.as_view(), name='csrf_token'), # GET, sets the csrftoken cookie and returns the token
     path('register/', RegisterView.as_view(), name='auth_register'), # POST
     path('login/', MyTokenObtainPairView.as_view(), name='token_obtain_pair'), # POST
-    path('token/refresh/', TokenRefreshView.as_view(), name='token_refresh'), # POST
-    path('logout/', TokenBlacklistView.as_view(), name='logout'), # The frontend sends {"refresh": "<token>"}
+    # Both under token/, the refresh cookie's path, so the browser sends that cookie to them and nowhere else.
+    path('token/refresh/', CookieTokenRefreshView.as_view(), name='token_refresh'), # POST, refresh cookie (or {"refresh"} in the body)
+    path('token/logout/', LogoutView.as_view(), name='logout'), # POST, refresh cookie (or {"refresh"} in the body)
     path('google/', GoogleLoginView.as_view(), name='google_login'), # POST {"credential": "..."}
     path('verify-email/', VerifyEmailView.as_view(), name='verify_email'), # POST {"uid": "...", "token": "..."}
     path('verify-email/resend/', ResendVerificationEmailView.as_view(), name='verify_email_resend'), # POST, authenticated

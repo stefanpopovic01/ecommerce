@@ -116,7 +116,7 @@ def test_password_reset_not_sent_to_inactive_user(api_client, make_user, mailout
 
 # --- Change password --------------------------------------------------------
 
-def test_change_password_logs_out_other_sessions_and_returns_new_tokens(client_for, customer):
+def test_change_password_logs_out_other_sessions_and_sets_new_cookies(client_for, customer):
     other_device = client_for(customer)
     this_device = client_for(customer)
 
@@ -131,7 +131,8 @@ def test_change_password_logs_out_other_sessions_and_returns_new_tokens(client_f
     assert customer.check_password(NEW_PASSWORD)
     assert refresh_works(other_device.refresh_token) is False
     assert refresh_works(this_device.refresh_token) is False
-    assert refresh_works(response.data["refresh"]) is True     # the new token pair works
+    assert "refresh" not in response.data
+    assert refresh_works(response.cookies["refresh_token"].value) is True     # the new token pair works
 
 
 def test_change_password_wrong_old_password(client_for, customer):

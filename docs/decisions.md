@@ -211,7 +211,27 @@ Add to it whenever a choice isn't obvious from the code.
 
 **Token lifetimes.** Access 10 minutes (the frontend refreshes silently), refresh 14 days, with rotation and the blacklist.
 
+**A password change or reset invalidates every earlier token at once (`CHECK_REVOKE_TOKEN`).** The blacklist only covers refresh tokens; access tokens are never looked up, so without this a stolen access token would keep working for up to 10 minutes after the password change, exactly when it matters. Each token carries a fingerprint of the user's stored password hash (`hash_password` claim, MD5 of the hash, not of the password), compared on every request at no extra query. Refresh checks it too (`RevokeCheckingTokenRefreshSerializer`; simplejwt doesn't), so the frontend gets one clean 401 `password_changed` instead of a refresh loop. Side effect: when Django re-hashes a password after an upgrade (more PBKDF2 iterations), that user's other devices are logged out once.
+
 **Guest cart tokens and guest order links stay as they are.** They open a cart or one order, not an account.
+
+**CSRF is checked only when the login came from the cookie.** A browser attaches cookies to every request on its own, even ones started by another site; it never adds an `Authorization` header by itself. So `CookieJWTAuthentication` runs Django's CSRF checks for cookie requests and skips them for the header. It has to do this itself because DRF marks every API view csrf-exempt.
+
+**The frontend gets the CSRF token from `GET /api/auth/csrf/`.** It sets the `csrftoken` cookie and also returns the token in the body, so frontend code on `www.shop.rs` never has to read a cookie belonging to `api.shop.rs`. The frontend keeps it in memory and sends it as `X-CSRFToken`.
+
+**Login checks CSRF too (login CSRF).** Nobody is logged in yet, but without the check a hidden form on another site could log the visitor's browser into the attacker's account, and whatever the visitor saved (addresses, orders) would be readable by the attacker. Same for Google login.
+
+**Cookies are host-only by default.** Without `COOKIE_DOMAIN` only the API's own host receives them. Set it to `.shop.rs` only if the Next.js server ever needs the login for server-side rendering.
+
+**Refresh and logout live under `/api/auth/token/`, the refresh cookie's path.** The browser sends the refresh token to those two endpoints and nowhere else. That's why logout moved from `/api/auth/logout/` to `/api/auth/token/logout/`.
+
+**A failed refresh does not clear the cookies.** With two tabs refreshing at once, one gets new cookies and the other fails, because the token both sent was just blacklisted by rotation. If the failure cleared the cookies, it would delete the fresh ones and log the user out. The frontend treats a 401 from refresh as "logged out"; a dead refresh cookie is useless and expires on its own.
+
+**Logout always succeeds.** It blacklists the refresh token if it can and always clears both cookies, even if the token is missing, expired or already blacklisted.
+
+**Tokens in the body only for clients that sent one in the body.** Refresh and logout also accept `{"refresh": "..."}` (tests, a future mobile app); such a client already holds tokens in its own code, so refresh returns the new pair in the body. Browser responses never contain tokens. Login always uses cookies; a mobile app will need its own login variant.
+
+**Public auth endpoints ignore login cookies.** Register, login, Google login, refresh, logout, email verification, password reset and the deletion link have `authentication_classes = []`, so an expired access cookie can't turn them into a 401.
 
 ---
 

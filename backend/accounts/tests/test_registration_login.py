@@ -78,13 +78,14 @@ def test_register_is_throttled(api_client):
 
 # --- Login ----------------------------------------------------------------
 
-def test_login_returns_tokens_and_user(api_client, customer):
+def test_login_sets_cookies_and_returns_only_user(api_client, customer):
     response = api_client.post(LOGIN_URL, {"email": customer.email, "password": PASSWORD}, format="json")
 
     assert response.status_code == 200
-    assert "access" in response.data
-    assert "refresh" in response.data
+    assert set(response.data) == {"user"}   # no tokens where JavaScript could read them
     assert response.data["user"]["email"] == customer.email
+    assert response.cookies["access_token"].value
+    assert response.cookies["refresh_token"].value
 
 
 def test_login_is_case_insensitive(api_client, customer):
@@ -114,7 +115,7 @@ def test_unverified_user_can_log_in(api_client, customer):
 
 def test_logout_blacklists_refresh_token(client_for, customer):
     client = client_for(customer)
-    response = client.post("/api/auth/logout/", {"refresh": client.refresh_token}, format="json")
+    response = client.post("/api/auth/token/logout/", {"refresh": client.refresh_token}, format="json")
     assert response.status_code == 200
 
     from accounts.tests.helpers import refresh_works

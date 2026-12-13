@@ -6,7 +6,12 @@ from django.contrib.auth.tokens import default_token_generator
 from django.contrib.auth.password_validation import validate_password as django_validate_password
 
 from rest_framework import serializers
-from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
+# simplejwt's AuthenticationFailed, not DRF's: it puts "code" into the response body,
+# so the frontend gets {"detail", "code"} here exactly as from the access token check.
+from rest_framework_simplejwt.exceptions import AuthenticationFailed
+from rest_framework_simplejwt.serializers import TokenObtainPairSerializer, TokenRefreshSerializer
+from rest_framework_simplejwt.settings import api_settings as jwt_settings
+from rest_framework_simplejwt.utils import get_md5_hash_password
 
 from phonenumber_field.serializerfields import PhoneNumberField
 from google.auth.transport import requests as google_requests
@@ -65,6 +70,33 @@ class MyTokenObtainPairSerializer(TokenObtainPairSerializer):
         return data
 
     
+
+class RevokeCheckingTokenRefreshSerializer(TokenRefreshSerializer):
+    """simplejwt's refresh, plus the password fingerprint check (CHECK_REVOKE_TOKEN).
+
+    simplejwt checks the fingerprint on normal requests but not here. After a
+    password change or reset that doesn't matter (we blacklist the refresh
+    tokens), but when Django re-hashes a password on login (a new Django version
+    with more PBKDF2 iterations), other devices' refresh tokens are not
+    blacklisted. Without this check they would get a new access token carrying
+    the old fingerprint, which is rejected at once: a 401 -> refresh -> 401 loop
+    instead of a clean "logged out". Checked before rotating, so a refused token
+    is not blacklisted and no new one is issued.
+    """
+
+    def validate(self, attrs):
+        refresh = self.token_class(attrs["refresh"])  # signature, expiry, blacklist; TokenError -> 401 in the view
+
+        user_id = refresh.payload.get(jwt_settings.USER_ID_CLAIM)
+        user = User.objects.filter(**{jwt_settings.USER_ID_FIELD: user_id}).first()
+        if user is None:
+            raise AuthenticationFailed("No active account found for the given token.", code="no_active_account")
+        if refresh.get(jwt_settings.REVOKE_TOKEN_CLAIM) != get_md5_hash_password(user.password):
+            raise AuthenticationFailed("The user's password has been changed.", code="password_changed")
+
+        return super().validate(attrs)
+
+
 
 class DeleteAccountSerializer(serializers.Serializer):
     password = serializers.CharField(write_only=True)
@@ -222,8 +254,12 @@ class TokenPairSerializer(serializers.Serializer):
     refresh = serializers.CharField()
 
 
-class TokenPairWithUserSerializer(TokenPairSerializer):
+class UserResponseSerializer(serializers.Serializer):
     user = UserSerializer()
+
+
+class RefreshTokenBodySerializer(serializers.Serializer):
+    refresh = serializers.CharField(required=False, help_text="Only for clients without cookies.")
 
 
 class CsrfTokenSerializer(serializers.Serializer):

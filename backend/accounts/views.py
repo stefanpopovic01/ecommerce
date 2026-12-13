@@ -1,5 +1,6 @@
 import logging
 
+from django.conf import settings
 from django.db import transaction
 from django.middleware.csrf import get_token
 from django.utils import timezone
@@ -10,15 +11,18 @@ from rest_framework.viewsets import ModelViewSet
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework_simplejwt.exceptions import InvalidToken, TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
-from rest_framework_simplejwt.views import TokenObtainPairView
+from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 from drf_spectacular.utils import extend_schema
 
+from .authentication import enforce_csrf
+from .cookies import clear_auth_cookies, set_auth_cookies
 from .models import User, Address
 from .services import get_or_create_google_user, send_verification_email, send_password_reset_email, reset_password, change_password, delete_account, send_account_deletion_email
 from .serializers import UserSerializer, RegisterSerializer, MyTokenObtainPairSerializer, DeleteAccountSerializer, GoogleLoginSerializer, VerifyEmailSerializer, PasswordResetRequestSerializer, PasswordResetConfirmSerializer, ChangePasswordSerializer
-from .serializers import AccountDeletionConfirmSerializer, AddressSerializer
-from .serializers import DetailResponseSerializer, TokenPairSerializer, TokenPairWithUserSerializer, CsrfTokenSerializer
+from .serializers import AccountDeletionConfirmSerializer, AddressSerializer, RevokeCheckingTokenRefreshSerializer
+from .serializers import DetailResponseSerializer, TokenPairSerializer, UserResponseSerializer, CsrfTokenSerializer, RefreshTokenBodySerializer
 
 logger = logging.getLogger(__name__)
 
@@ -46,6 +50,7 @@ class CsrfTokenView(APIView):
 class RegisterView(generics.CreateAPIView):
     queryset = User.objects.all()
     serializer_class = RegisterSerializer
+    authentication_classes = []  # public: a stale login cookie must not turn this into a 401
     permission_classes = [AllowAny]
     throttle_classes = [ScopedRateThrottle] 
     throttle_scope = "register"
@@ -57,9 +62,102 @@ class RegisterView(generics.CreateAPIView):
 
 
 class MyTokenObtainPairView(TokenObtainPairView):
+    """Log in with email and password: tokens go into cookies, the body has only the user.
+
+    CSRF is checked even though nobody is logged in yet. Without it, a hidden
+    form on another site could log the visitor's browser into the attacker's
+    account (login CSRF), and whatever they then saved would be the attacker's.
+    simplejwt's base view already has authentication_classes = (), so a stale
+    cookie can't block logging in.
+    """
     serializer_class = MyTokenObtainPairSerializer
     throttle_classes = [ScopedRateThrottle] 
     throttle_scope = "login"
+
+    @extend_schema(responses=UserResponseSerializer)
+    def post(self, request, *args, **kwargs):
+        enforce_csrf(request)
+        serializer = self.get_serializer(data=request.data)
+        try:
+            serializer.is_valid(raise_exception=True)
+        except TokenError as e:
+            raise InvalidToken(e.args[0]) from e
+
+        data = serializer.validated_data
+        response = Response({"user": data["user"]})
+        return set_auth_cookies(response, data["access"], data["refresh"])
+
+
+
+class CookieTokenRefreshView(TokenRefreshView):
+    """Swap a refresh token for a new pair (rotation: the old refresh token is blacklisted).
+
+    Browser: the refresh token comes from its cookie, CSRF is checked, and the
+    new pair goes back into cookies. Other clients (tests, a future mobile app)
+    send {"refresh": "..."} and get the new pair in the body: they already hold
+    tokens in their own code, so returning them hides nothing.
+
+    A failed refresh returns 401 and deliberately does NOT clear the cookies.
+    With two tabs refreshing at once, one succeeds and gets new cookies, the
+    other fails because its (same, old) token was just blacklisted. If that
+    failure cleared the cookies, it would delete the new ones and log the user out.
+    """
+    serializer_class = RevokeCheckingTokenRefreshSerializer
+
+    @extend_schema(
+        request=RefreshTokenBodySerializer,
+        responses={200: TokenPairSerializer},
+        description="With the refresh cookie: sets new cookies, body is {\"detail\"}. "
+                    "With {\"refresh\"} in the body: returns the new pair in the body.",
+    )
+    def post(self, request, *args, **kwargs):
+        cookie_token = request.COOKIES.get(settings.AUTH_COOKIE_REFRESH)
+        if cookie_token:
+            enforce_csrf(request)
+            data = {"refresh": cookie_token}
+        else:
+            data = request.data
+
+        serializer = self.get_serializer(data=data)
+        try:
+            serializer.is_valid(raise_exception=True)
+        except TokenError as e:
+            raise InvalidToken(e.args[0]) from e
+
+        tokens = serializer.validated_data
+        if cookie_token:
+            response = Response({"detail": "Token refreshed."})
+            return set_auth_cookies(response, tokens["access"], tokens["refresh"])
+        return Response(tokens)
+
+
+
+class LogoutView(APIView):
+    """Blacklist the refresh token and clear the login cookies.
+
+    Always 200, even if the token is missing, expired or already blacklisted:
+    someone who clicks "Log out" must end up logged out whatever state their
+    token is in. The access token can't be revoked; it simply expires (10 min),
+    and its cookie is deleted here.
+    """
+    authentication_classes = []
+    permission_classes = [AllowAny]
+
+    @extend_schema(request=RefreshTokenBodySerializer, responses=DetailResponseSerializer)
+    def post(self, request):
+        raw_token = request.COOKIES.get(settings.AUTH_COOKIE_REFRESH)
+        if raw_token:
+            enforce_csrf(request)
+        elif isinstance(request.data, dict):
+            raw_token = request.data.get("refresh")
+
+        if isinstance(raw_token, str) and raw_token:
+            try:
+                RefreshToken(raw_token).blacklist()
+            except TokenError:
+                pass  # already invalid or blacklisted: nothing left to revoke
+
+        return clear_auth_cookies(Response({"detail": "Logged out."}))
 
 
 
@@ -91,7 +189,7 @@ class MeView(generics.RetrieveUpdateDestroyAPIView):
         serializer.is_valid(raise_exception=True)
 
         delete_account(user)
-        return Response(status=status.HTTP_204_NO_CONTENT)
+        return clear_auth_cookies(Response(status=status.HTTP_204_NO_CONTENT))
 
 # Context as a dictionary where you can put extra information that a serializer needs but that isn't part of the data sent by the client.
 # data=request.data --- {"password": "myPassword123"} | context={"request": request} --- {"request": <HTTP request object>}
@@ -99,10 +197,12 @@ class MeView(generics.RetrieveUpdateDestroyAPIView):
 
 
 class GoogleLoginView(APIView):
+    authentication_classes = []
     permission_classes = [AllowAny]
 
-    @extend_schema(request=GoogleLoginSerializer, responses=TokenPairWithUserSerializer)
+    @extend_schema(request=GoogleLoginSerializer, responses=UserResponseSerializer)
     def post(self, request):
+        enforce_csrf(request)  # login CSRF, same as MyTokenObtainPairView
         serializer = GoogleLoginSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
@@ -111,15 +211,13 @@ class GoogleLoginView(APIView):
             return Response({"detail": "Account is disabled."}, status=status.HTTP_403_FORBIDDEN)
 
         refresh = RefreshToken.for_user(user)
-        return Response({
-            "refresh": str(refresh),
-            "access": str(refresh.access_token),
-            "user": UserSerializer(user, context={"request": request}).data
-        })
+        response = Response({"user": UserSerializer(user, context={"request": request}).data})
+        return set_auth_cookies(response, refresh.access_token, refresh)
 
 
 
 class VerifyEmailView(APIView):
+    authentication_classes = []
     permission_classes = [AllowAny]
 
     @extend_schema(request=VerifyEmailSerializer, responses=DetailResponseSerializer)
@@ -151,6 +249,7 @@ class ResendVerificationEmailView(APIView):
 
 
 class PasswordResetRequestView(APIView):
+    authentication_classes = []
     permission_classes = [AllowAny]
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "password_reset"
@@ -177,6 +276,7 @@ class PasswordResetRequestView(APIView):
 
 
 class PasswordResetConfirmView(APIView):
+    authentication_classes = []
     permission_classes = [AllowAny]
 
     @extend_schema(request=PasswordResetConfirmSerializer, responses=DetailResponseSerializer)
@@ -194,7 +294,7 @@ class ChangePasswordView(APIView):
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "password_change"
 
-    @extend_schema(request=ChangePasswordSerializer, responses=TokenPairSerializer)
+    @extend_schema(request=ChangePasswordSerializer, responses=DetailResponseSerializer)
     def post(self, request):
         if not request.user.has_usable_password():
             return Response(
@@ -205,9 +305,11 @@ class ChangePasswordView(APIView):
         serializer = ChangePasswordSerializer(data=request.data, context={"request": request})
         serializer.is_valid(raise_exception=True)
 
+        # Every existing session is logged out; this browser gets a fresh pair in its cookies.
         tokens = change_password(request.user, serializer.validated_data["new_password"])
 
-        return Response(tokens)
+        response = Response({"detail": "Password changed."})
+        return set_auth_cookies(response, tokens["access"], tokens["refresh"])
 
 
 
@@ -228,6 +330,7 @@ class AccountDeletionRequestView(APIView):
 
 
 class AccountDeletionConfirmView(APIView):
+    authentication_classes = []
     permission_classes = [AllowAny]
 
     @extend_schema(request=AccountDeletionConfirmSerializer, responses={204: None})
@@ -236,7 +339,8 @@ class AccountDeletionConfirmView(APIView):
         serializer.is_valid(raise_exception=True)
 
         delete_account(serializer.validated_data["user"])
-        return Response(status=status.HTTP_204_NO_CONTENT)
+        # The link may be opened on another device; clearing cookies there is harmless.
+        return clear_auth_cookies(Response(status=status.HTTP_204_NO_CONTENT))
 
 
 
