@@ -137,6 +137,38 @@ STATIC_URL = 'static/'
 STATIC_ROOT = BASE_DIR / "staticfiles"  # collectstatic puts the admin's CSS/JS here (gitignored)
 
 
+# Logging: everything to stderr (the server, systemd or Docker, collects it),
+# through RedactingFilter so emails, phones, JWTs and guest order tokens never
+# reach a log line, tracebacks included (core/privacy.py).
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "filters": {"redact": {"()": "core.privacy.RedactingFilter"}},
+    "formatters": {"plain": {"format": "%(asctime)s %(levelname)s %(name)s: %(message)s"}},
+    "handlers": {
+        "console": {"class": "logging.StreamHandler", "formatter": "plain", "filters": ["redact"]},
+    },
+    "root": {"handlers": ["console"], "level": env("LOG_LEVEL", default="INFO")},
+    "loggers": {
+        # Replaces Django's own handlers (an unfiltered console and mail_admins):
+        # Django's messages go to the root handler above, redacted like ours.
+        "django": {"handlers": [], "level": "INFO", "propagate": True},
+    },
+}
+
+# Error monitoring: Sentry or GlitchTip, only when SENTRY_DSN is set (never in
+# development or tests). What is and isn't sent: core/monitoring.py.
+SENTRY_DSN = env("SENTRY_DSN", default="")
+if SENTRY_DSN:
+    from core.monitoring import init_sentry
+
+    init_sentry(
+        dsn=SENTRY_DSN,
+        environment=env("SENTRY_ENVIRONMENT", default="production"),
+        traces_sample_rate=env.float("SENTRY_TRACES_SAMPLE_RATE", default=0.0),  # performance tracing off
+    )
+
+
 # Cache: throttle counters live here. It must be shared by all worker
 # processes, or each process counts on its own (4 workers = 4x the limit) and
 # a restart resets the counts. The database cache needs no extra service; create

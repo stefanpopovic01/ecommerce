@@ -265,6 +265,22 @@ Add to it whenever a choice isn't obvious from the code.
 
 ---
 
+## Logging and error monitoring
+
+**No personal data in logs or error reports.** Emails, phone numbers, JWTs and guest order link tokens are replaced by `core.privacy.redact()`, the one place that knows what they look like. User and order ids, order numbers and amounts stay: they identify a record for debugging without saying who the person is. The realistic leak this closes: an SMTP error's text contains the recipient's address, in the order and password reset email paths.
+
+**Logs go to stderr through a redacting filter.** The server (systemd or Docker) collects stderr. The filter redacts the message and the traceback before any handler writes them. Django's own handlers are replaced so its messages go through the same filter. Level from `LOG_LEVEL`.
+
+**Errors go to Sentry (or GlitchTip), only when `SENTRY_DSN` is set.** `sentry-sdk` speaks to both, so the client can pick a hosted service (EU region recommended) or self-host without code changes. Error logs (`logger.exception`) become events, INFO logs only breadcrumbs; Sentry's separate "Logs" product stays off, so log lines aren't shipped wholesale. Performance tracing is off unless `SENTRY_TRACES_SAMPLE_RATE` says otherwise.
+
+**What Sentry may collect is restricted twice.** First `data_collection` (sentry-sdk 3.x): no user info, cookies, bodies, query strings, SQL values or stack frame variables. Then `before_send` keeps an allowlist of request fields (method, redacted URL, a few harmless headers) and redacts exception and log messages; SQL breadcrumbs are dropped. Tests prove Sentry's own filters are not enough: without `before_send` the email and the guest token reach the event.
+
+**Stack frame variables are off.** They are where most personal data hides (serializer data, user objects). The trace with file, line and source context is usually enough. Source context (the surrounding lines of code) stays on: it shows our code, not customer data.
+
+**The guest order token is still in the URL path.** Our logs and Sentry redact it, but proxy access logs, browser history and `Referer` headers are outside our reach. Moving the token from the path into a header is an API change for the security review.
+
+---
+
 ## Production settings
 
 **One settings file, driven by the environment, with production-safe defaults.** `DEBUG` is off, cookies are `Secure`, http redirects to https and HSTS is on unless the environment says otherwise; local development turns the comfortable things back on in `.env`. A forgotten variable means "safe but maybe inconvenient", never "debug mode in production". No dev/prod split: the classic mistake there is running production with the dev settings module, and two files drift apart.
@@ -288,6 +304,7 @@ Add to it whenever a choice isn't obvious from the code.
 - Generate a new `SECRET_KEY` on the server (`python -c 'import secrets; print(secrets.token_urlsafe(50))'`); rotate with `SECRET_KEY_FALLBACKS` (see Production settings).
 - Run `python manage.py check --deploy` with the server's environment before going live.
 - Raise `SECURE_HSTS_SECONDS` to a year once HTTPS works.
+- Set `SENTRY_DSN` (and `SENTRY_ENVIRONMENT`); pick the EU region on sentry.io, or self-host GlitchTip.
 - Run `python manage.py createcachetable` (throttle counters). Set `NUM_PROXIES=1` behind one proxy.
 - Set `BEHIND_HTTPS_PROXY=True` only if the proxy sets `X-Forwarded-Proto` itself.
 - Serve static files (`collectstatic` into `STATIC_ROOT`) through the proxy or whitenoise.
