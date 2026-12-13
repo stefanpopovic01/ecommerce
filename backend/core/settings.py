@@ -357,7 +357,7 @@ CSRF_TRUSTED_ORIGINS = FRONTEND_ORIGINS
 # send our cookies with cross-origin requests and let the frontend read the answer.
 CORS_ALLOWED_ORIGINS = FRONTEND_ORIGINS
 CORS_ALLOW_CREDENTIALS = True
-CORS_ALLOW_HEADERS = (*default_headers, "x-cart-token")  # defaults include x-csrftoken, content-type, authorization
+CORS_ALLOW_HEADERS = (*default_headers, "x-cart-token", "x-order-token")  # defaults include x-csrftoken, content-type, authorization
 CORS_URLS_REGEX = r"^/api/.*$"  # the API only, never the admin
 
 GOOGLE_CLIENT_ID = required("GOOGLE_CLIENT_ID")

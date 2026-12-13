@@ -146,7 +146,7 @@ Both numbers come from the environment, so a shop that sells in bulk can raise t
 
 **Customer order URLs use the order number.** `/api/orders/SR-7K4M9Q/`. The queryset is scoped to the user, so someone else's number is simply a 404.
 
-**Guests see their order through a signed link.** `django.core.signing`, salt `orders.guest-access`, no expiry. The token is the order id signed with `SECRET_KEY`: readable, but unforgeable without the key. It opens only guest orders. The guest view hides the phone and masks the email, because the link can be forwarded.
+**Guests see their order through a signed link.** `django.core.signing`, salt `orders.guest-access`, no expiry. The token is the order id signed with `SECRET_KEY`: readable, but unforgeable without the key. It opens only guest orders. The guest view hides the phone and masks the email, because the link can be forwarded. The API takes the token in the `X-Order-Token` header (`GET /api/orders/guest/`), never in its URL, and answers with `Cache-Control: no-store`.
 
 **Guest orders are not attached to an account** if the guest registers later.
 
@@ -286,11 +286,11 @@ Both numbers come from the environment, so a shop that sells in bulk can raise t
 
 **Errors go to Sentry (or GlitchTip), only when `SENTRY_DSN` is set.** `sentry-sdk` speaks to both, so the client can pick a hosted service (EU region recommended) or self-host without code changes. Error logs (`logger.exception`) become events, INFO logs only breadcrumbs; Sentry's separate "Logs" product stays off, so log lines aren't shipped wholesale. Performance tracing is off unless `SENTRY_TRACES_SAMPLE_RATE` says otherwise.
 
-**What Sentry may collect is restricted twice.** First `data_collection` (sentry-sdk 3.x): no user info, cookies, bodies, query strings, SQL values or stack frame variables. Then `before_send` keeps an allowlist of request fields (method, redacted URL, a few harmless headers) and redacts exception and log messages; SQL breadcrumbs are dropped. Tests prove Sentry's own filters are not enough: without `before_send` the email and the guest token reach the event.
+**What Sentry may collect is restricted twice.** First `data_collection` (sentry-sdk 3.x): no user info, cookies, bodies, query strings, SQL values or stack frame variables. Then `before_send` keeps an allowlist of request fields (method, redacted URL, a few harmless headers) and redacts exception and log messages; SQL breadcrumbs are dropped. Tests prove Sentry's own filters are not enough: without `before_send` the email reaches the event.
 
 **Stack frame variables are off.** They are where most personal data hides (serializer data, user objects). The trace with file, line and source context is usually enough. Source context (the surrounding lines of code) stays on: it shows our code, not customer data.
 
-**The guest order token is still in the URL path.** Our logs and Sentry redact it, but proxy access logs, browser history and `Referer` headers are outside our reach. Moving the token from the path into a header is an API change for the security review.
+**The guest order token travels in a header, not the API's URL.** Server access logs (nginx, the hosting provider's) record every URL but not headers, so the token, which opens the order for as long as it exists, stays out of them. Sentry never gets it: our header allowlist drops it, and sentry-sdk itself masks any header named like a token. The email link still carries the token in the frontend page's address (`/orders/guest/<token>`), which is what the email has to open; `core.privacy` keeps redacting that form. Frontend note: that page should send `Referrer-Policy: no-referrer`, so the address isn't passed to any other site the page loads from or links to.
 
 ---
 

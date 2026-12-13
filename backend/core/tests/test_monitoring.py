@@ -112,19 +112,18 @@ def test_failed_reset_email_reaches_sentry_without_the_address(sentry_events, cu
 
 
 @pytest.mark.django_db
-def test_crash_on_guest_order_link_hides_the_token(sentry_events, monkeypatch):
-    def crash(self, request, token):
+def test_crash_on_guest_order_page_hides_the_token(sentry_events, monkeypatch):
+    def crash(self, request):
         raise RuntimeError(f"boom for {EMAIL}")
     monkeypatch.setattr("orders.views.GuestOrderView.get", crash)
-    status = wsgi_request("GET", "/api/orders/guest/SECRET-TOKEN-123/", user_agent="Mozilla/5.0")
+    status = wsgi_request("GET", "/api/orders/guest/", x_order_token="SECRET-TOKEN-123", user_agent="Mozilla/5.0")
 
     assert status.startswith("500")
     event = sent(sentry_events)
     text = as_text(event)
-    assert event["request"]["url"] == "http://testserver/api/orders/guest/[token]/"
-    assert "SECRET-TOKEN-123" not in text
+    assert event["request"]["url"] == "http://testserver/api/orders/guest/"
+    assert "SECRET-TOKEN-123" not in text                   # the header is not on the allowlist
     assert EMAIL not in text
-    assert "/orders/guest/[token]/" in text
 
 
 # --- before_send and before_breadcrumb on their own -----------------------------------
@@ -135,7 +134,7 @@ def test_scrub_event_keeps_only_allowlisted_request_fields():
             "method": "POST", "url": "https://api.shop.rs/api/orders/guest/abc/",
             "data": {"password": "x", "line1": "Knez Mihailova 1"},
             "cookies": {"refresh_token": "x"}, "query_string": "email=a@b.rs",
-            "headers": {"User-Agent": "UA", "X-Cart-Token": "x", "Authorization": "Bearer x"},
+            "headers": {"User-Agent": "UA", "X-Cart-Token": "x", "X-Order-Token": "x", "Authorization": "Bearer x"},
         },
         "user": {"email": EMAIL},
         "logentry": {"message": "Failed for %s", "params": [EMAIL], "formatted": f"Failed for {EMAIL}"},

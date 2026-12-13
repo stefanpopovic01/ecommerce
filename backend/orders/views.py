@@ -1,7 +1,7 @@
 from dataclasses import asdict
 from decimal import Decimal
 
-from drf_spectacular.utils import OpenApiResponse, extend_schema
+from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
 from rest_framework import status
 from rest_framework.generics import ListAPIView, RetrieveAPIView
 from rest_framework.permissions import AllowAny, IsAuthenticated
@@ -153,14 +153,32 @@ class MyOrderDetailView(RetrieveAPIView):
         return Order.objects.filter(user=self.request.user).prefetch_related("items")
 
 
+ORDER_TOKEN_HEADER = "X-Order-Token"
+
+
 class GuestOrderView(APIView):
-    """A guest's order, from the signed link in their confirmation email."""
+    """
+    A guest's order, from the signed link in their confirmation email.
+
+    The frontend page reads the token from its own address and sends it here in the
+    X-Order-Token header, never in this URL: server access logs (nginx, the host's)
+    record every URL but not headers, and the token opens the order for as long as
+    it exists.
+    """
     authentication_classes = []          # a public link: an expired login must not break it
     permission_classes = [AllowAny]
 
-    @extend_schema(responses={200: GuestOrderSerializer, 404: OpenApiResponse(description="Invalid link.")})
-    def get(self, request, token):
-        order = order_from_guest_token(token)
+    @extend_schema(
+        parameters=[OpenApiParameter(ORDER_TOKEN_HEADER, location=OpenApiParameter.HEADER, required=True,
+                                     description="The token from the order link in the confirmation email.")],
+        responses={200: GuestOrderSerializer, 404: OpenApiResponse(description="Missing or invalid token.")},
+    )
+    def get(self, request):
+        token = request.headers.get(ORDER_TOKEN_HEADER, "")
+        order = order_from_guest_token(token) if token else None
         if order is None:
             return Response({"detail": "Not found."}, status=status.HTTP_404_NOT_FOUND)
-        return Response(GuestOrderSerializer(order).data)
+        response = Response(GuestOrderSerializer(order).data)
+        # A name and a home address: no browser or proxy cache may keep a copy.
+        response["Cache-Control"] = "no-store"
+        return response

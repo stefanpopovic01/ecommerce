@@ -20,7 +20,7 @@ def frontend_origins(settings):
     settings.CORS_ALLOWED_ORIGINS = [SHOP]
 
 
-def preflight(client, url, origin, method="POST", headers="content-type,x-csrftoken,x-cart-token"):
+def preflight(client, url, origin, method="POST", headers="content-type,x-csrftoken,x-cart-token,x-order-token"):
     """What the browser sends before a cross-origin JSON POST with our custom headers."""
     return client.options(
         url,
@@ -37,7 +37,7 @@ def test_preflight_from_our_frontend_is_approved(client):
     assert response["Access-Control-Allow-Origin"] == SHOP       # the exact origin, never "*"
     assert response["Access-Control-Allow-Credentials"] == "true"
     allowed = response["Access-Control-Allow-Headers"]
-    for header in ("content-type", "x-csrftoken", "x-cart-token", "authorization"):
+    for header in ("content-type", "x-csrftoken", "x-cart-token", "x-order-token", "authorization"):
         assert header in allowed
     assert "POST" in response["Access-Control-Allow-Methods"]
 

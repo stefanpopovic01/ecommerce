@@ -70,7 +70,8 @@ def test_guest_link_in_the_email_opens_the_order(shop, mailoutbox, django_captur
 
     link = next(line for line in mailoutbox[0].body.splitlines() if "/orders/guest/" in line)
     token = link.rsplit("/", 1)[1]
-    assert client.get(f"/api/orders/guest/{token}/").json()["order_number"] == order.order_number
+    response = client.get("/api/orders/guest/", HTTP_X_ORDER_TOKEN=token)   # what the frontend page does with it
+    assert response.json()["order_number"] == order.order_number
 
 
 def test_customer_gets_link_to_order_page(shop, make_user, mailoutbox, django_capture_on_commit_callbacks):

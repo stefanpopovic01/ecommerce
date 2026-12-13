@@ -101,12 +101,17 @@ def test_detail_of_someone_elses_order_is_404(make_user, client_for, order_for):
 
 # --- Guest link -------------------------------------------------------------------------
 
+def guest_order(token):
+    return APIClient().get("/api/orders/guest/", HTTP_X_ORDER_TOKEN=token)
+
+
 def test_guest_link_shows_order_without_contact_details(order_for):
     order = order_for(None, email="marko@gmail.com")
 
-    response = APIClient().get(f"/api/orders/guest/{make_guest_token(order)}/")
+    response = guest_order(make_guest_token(order))
 
     assert response.status_code == 200
+    assert response["Cache-Control"] == "no-store"
     assert response.data["order_number"] == order.order_number
     assert response.data["email"] == "m***@gmail.com"
     assert "phone" not in response.data
@@ -114,28 +119,33 @@ def test_guest_link_shows_order_without_contact_details(order_for):
     assert response.data["items"][0]["sku"] == "MAJ-M"
 
 
-def test_tampered_or_garbage_token_is_404(order_for):
+def test_tampered_garbage_or_missing_token_is_404(order_for):
     token = make_guest_token(order_for(None))
-    client = APIClient()
-    assert client.get(f"/api/orders/guest/{token[:-1]}x/").status_code == 404
-    assert client.get("/api/orders/guest/not-a-token/").status_code == 404
+    assert guest_order(f"{token[:-1]}x").status_code == 404
+    assert guest_order("not-a-token").status_code == 404
+    assert APIClient().get("/api/orders/guest/").status_code == 404        # no header at all
+
+
+def test_token_in_the_url_path_is_no_longer_accepted(order_for):
+    token = make_guest_token(order_for(None))
+    assert APIClient().get(f"/api/orders/guest/{token}/").status_code == 404
 
 
 def test_token_signed_for_something_else_is_refused(order_for):
     from django.core import signing
     order = order_for(None)
     other_purpose = signing.dumps(str(order.pk), salt="something-else")   # same id, different salt
-    assert APIClient().get(f"/api/orders/guest/{other_purpose}/").status_code == 404
+    assert guest_order(other_purpose).status_code == 404
 
 
 def test_guest_link_never_opens_a_customers_order(make_user, order_for):
     order = order_for(make_user())
-    assert APIClient().get(f"/api/orders/guest/{make_guest_token(order)}/").status_code == 404
+    assert guest_order(make_guest_token(order)).status_code == 404
 
 
 def test_guest_link_ignores_a_broken_login(order_for):
     token = make_guest_token(order_for(None))
-    response = APIClient().get(f"/api/orders/guest/{token}/", HTTP_AUTHORIZATION="Bearer expired.garbage")
+    response = APIClient().get("/api/orders/guest/", HTTP_X_ORDER_TOKEN=token, HTTP_AUTHORIZATION="Bearer expired.garbage")
     assert response.status_code == 200
 
 
@@ -154,7 +164,7 @@ def test_guest_checkout_returns_a_working_token(shop):
                                 HTTP_X_CART_TOKEN=cart.token)
 
     token = response.data["guest_token"]
-    assert APIClient().get(f"/api/orders/guest/{token}/").data["order_number"] == response.data["order_number"]
+    assert guest_order(token).data["order_number"] == response.data["order_number"]
 
 
 def test_customer_checkout_has_no_guest_token(shop, make_user, client_for):
