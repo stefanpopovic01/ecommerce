@@ -5,10 +5,8 @@ from django.urls import path, include
 from django.conf import settings
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 
-admin.site.has_permission = lambda request: request.user.is_active and request.user.is_superuser
-
 urlpatterns = [
-    path("admin/", admin.site.urls),
+    path(settings.ADMIN_URL, admin.site.urls),
     path("api/auth/", include("accounts.urls")),
     path("api/staff/", include("accounts.staff_urls")),
     path("api/staff/", include("catalog.staff_urls")),

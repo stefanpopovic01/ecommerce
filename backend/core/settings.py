@@ -227,4 +227,18 @@ GOOGLE_CLIENT_ID = env("GOOGLE_CLIENT_ID")
 FRONTEND_URL = env("FRONTEND_URL", default="http://localhost:3000")
 DASHBOARD_URL = env("DASHBOARD_URL", default="http://localhost:3000") 
 
+# Django admin (developer only). A non-obvious path keeps bots and scanners,
+# which try /admin/ on every site, away from the login form. Not real
+# protection on its own: that is "superusers only" (accounts/admin.py, accounts/forms.py).
+ADMIN_URL = env("ADMIN_URL", default="admin/")  # production: e.g. upravljanje-7k3m/
+if not ADMIN_URL.endswith("/") or ADMIN_URL.startswith("/"):
+    # ValueError, not ImproperlyConfigured: manage.py swallows ImproperlyConfigured
+    # raised while loading settings and carries on with empty settings, which hides
+    # this message ("check" even reports no issues).
+    raise ValueError('ADMIN_URL must look like "something/": no leading slash, one trailing slash.')
+
+UNFOLD = {
+    "LOGIN": {"form": "accounts.forms.SuperuserAdminLoginForm"},
+}
+
 ASSIGNABLE_STAFF_GROUPS = ["Administrator", "Katalog", "Magacin", "Podrška"]

@@ -21,6 +21,10 @@ Add to it whenever a choice isn't obvious from the code.
 
 **Staff use the dashboard; the Django admin is for the developer.** Admin pages for orders are read-only, because every change must go through the services (status machine, stock, events).
 
+**The admin is for superusers only, in two layers.** Dashboard staff have `is_staff` (the staff API's `IsAdminUser` needs it), and `is_staff` is exactly what Django's admin normally lets in. `SuperuserAdminLoginForm` (set through `UNFOLD["LOGIN"]["form"]`) refuses everyone else at login, with the same error as a wrong password, so no admin session is created and the admin never confirms a staff password. `has_permission` in `accounts/admin.py` checks every page, which also covers a session that already exists.
+
+**The admin URL comes from `ADMIN_URL`.** A non-obvious path keeps bots and scanners away from the login form; it is not protection on its own. Settings refuse a malformed value with a `ValueError`, not `ImproperlyConfigured`, because `manage.py` swallows `ImproperlyConfigured` raised while loading settings and the message would never be shown.
+
 ---
 
 ## Catalog

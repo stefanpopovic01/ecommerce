@@ -11,6 +11,20 @@ from .models import OAuthAccount, User
 
 
 
+def superusers_only(request):
+    """The admin is for the developer only; staff use the dashboard.
+
+    Replaces Django's default (any active is_staff user), because our dashboard
+    staff have is_staff. Second layer behind SuperuserAdminLoginForm: checked on
+    every admin page, so it also covers a session that already exists, e.g. after
+    someone's superuser flag is removed while they are logged in.
+    (admin.site is unfold's UnfoldAdminSite here; unfold swaps it in at startup.)
+    """
+    return request.user.is_active and request.user.is_superuser
+
+
+admin.site.has_permission = superusers_only
+
 admin.site.unregister(Group)
 
 
