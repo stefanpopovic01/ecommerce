@@ -287,7 +287,7 @@ def test_refund_after_paid_return(shop, staff):
     assert order.payments.get().status == "refunded"
 
 
-def test_refund_only_for_returned_or_cancelled_and_paid(shop, staff):
+def test_refund_only_for_returned_and_paid(shop, staff):
     order = place(shop)
     ship(order, staff)
     services.mark_paid(order, by=staff)
@@ -295,9 +295,17 @@ def test_refund_only_for_returned_or_cancelled_and_paid(shop, staff):
         services.mark_refunded(order, by=staff)
     assert e.value.code == "not_returned"
 
+    cancelled = place(shop)
+    services.cancel_order(cancelled, by=staff, reason="Odustao")
+    assert "mark_refunded" not in services.available_actions(cancelled)
+    with pytest.raises(OrderActionError) as e:                         # cancelled: never paid
+        services.mark_refunded(cancelled, by=staff)
+    assert e.value.code == "not_returned"
+
     unpaid = place(shop)
-    services.cancel_order(unpaid, by=staff, reason="Odustao")
-    with pytest.raises(OrderActionError) as e:                         # nothing to refund
+    ship(unpaid, staff, number="DE000000002RS")
+    services.return_order(unpaid, by=staff)
+    with pytest.raises(OrderActionError) as e:                         # returned, nothing to refund
         services.mark_refunded(unpaid, by=staff)
     assert e.value.code == "invalid_payment_change"
 

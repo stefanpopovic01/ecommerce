@@ -422,7 +422,7 @@ def available_actions(order):
     actions = [ACTION_FOR_STATUS[status] for status in allowed_moves(order)]
     if _can_be_marked_paid(order):
         actions.append("mark_paid")
-    if order.status in {S.RETURNED, S.CANCELLED} and order.payment_status == Order.PaymentStatus.PAID:
+    if order.status == S.RETURNED and order.payment_status == Order.PaymentStatus.PAID:
         actions.append("mark_refunded")
     if order.status in EDITABLE:
         actions.append("edit")
@@ -615,10 +615,15 @@ def mark_paid(order, *, by, note=""):
 
 @transaction.atomic
 def mark_refunded(order, *, by, note=""):
-    """We sent the money back (by bank transfer, outside the system)."""
+    """We sent the money back (by bank transfer, outside the system).
+
+    Only returned orders: a cancelled order is never paid, because cash on delivery is
+    paid only after shipping and cancelling works only before it. Card payments, once
+    added, will refund a cancelled order through the payment provider instead.
+    """
     order = _lock(order)
-    if order.status not in {S.RETURNED, S.CANCELLED}:
-        raise OrderActionError("Only returned or cancelled orders can be refunded.", "not_returned")
+    if order.status != S.RETURNED:
+        raise OrderActionError("Only returned orders can be refunded.", "not_returned")
     if order.payment_status != Order.PaymentStatus.PAID:
         raise OrderActionError("Only paid orders can be refunded.", "invalid_payment_change")
     order.payment_status = Order.PaymentStatus.REFUNDED
