@@ -27,7 +27,7 @@ Add to it whenever a choice isn't obvious from the code.
 
 **Times are the shop's time (`TIME_ZONE`, default Europe/Belgrade).** The database stores UTC; the time zone decides what "a day" is and how a time without an offset is read. With UTC, the staff filter `created_from=2026-12-14` missed an order placed at 00:30 that night in Belgrade, and a discount ending "2026-12-31T23:59" ended at 00:59 the next day. A zone name rather than "+01:00", so summer time (+02:00) is handled. It's an environment variable so a client in another country just sets it. API timestamps now carry the offset (`...+01:00` instead of `...Z`): the same moment, written differently. Frontend note: send times with an offset; a naive time in the hour that repeats when clocks go back in October is ambiguous (Django takes the first one).
 
-**`LANGUAGE_CODE` stays English.** API messages are English; the Serbian frontend translates by the `code` that refusals carry (cart errors don't have one yet, see the bug review). Switching Django to Serbian would translate only Django's and DRF's built-in messages, not ours, and mix two languages.
+**`LANGUAGE_CODE` stays English.** API messages are English; the Serbian frontend translates by the `code` that checkout and cart refusals carry. Switching Django to Serbian would translate only Django's and DRF's built-in messages, not ours, and mix two languages.
 
 ---
 
@@ -76,6 +76,8 @@ Add to it whenever a choice isn't obvious from the code.
 **Cart changes lock the cart row.** `add_item`, `set_quantity` and `merge_guest_cart` take `select_for_update()` on the cart. Without it, two fast clicks on "add to cart" both try to insert the same line and one fails on the unique constraint (tested: `test_cart_concurrency.py`).
 
 **A cart change checks, under the lock, that the cart is still active.** The view loads the cart at the start of the request. If checkout of the same cart runs at that moment, the change waits for checkout's lock, and by then the cart is converted. Before, the item was still written: the customer saw it accepted, but it was in no order and no active cart. Now `add_item` and `set_quantity` read the status from the locked row and refuse; the frontend reloads the cart. Removing a line isn't checked: it can't affect the order, which copied everything at checkout.
+
+**Cart refusals carry a `code`, like checkout's.** `{"code", "detail"}` plus `available` or `max_quantity` where they apply: `unavailable`, `out_of_stock`, `not_enough_stock`, `over_limit` (the same words as a cart line's `issue`, so the frontend has one set of translations) and `cart_not_active` (reload the cart). The frontend translates by `code`; `detail` stays English, for developers. `code` is a required argument of `CartError`, so no refusal can go out without one. Still 400: the frontend acts on the code, not the status. Bad input (a quantity of 0, a missing field) keeps DRF's usual field errors.
 
 **Old carts are cleaned up daily.** `python manage.py cleanup_carts`: guest carts are abandoned after 30 days untouched, customer carts after 90, empty guest carts are deleted after 7 days, abandoned carts after 180. Converted carts are never touched. The age check is inside the UPDATE/DELETE itself, so a cart touched a moment ago is never caught.
 

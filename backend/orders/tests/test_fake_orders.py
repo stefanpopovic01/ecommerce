@@ -155,7 +155,7 @@ def test_cart_refuses_more_than_ten(shop):
     response = add(APIClient(), shop, 11)
 
     assert response.status_code == 400
-    assert response.data["max_quantity"] == 10
+    assert (response.data["code"], response.data["max_quantity"]) == ("over_limit", 10)
 
 
 def test_cart_refuses_quantities_that_add_up_past_ten(shop):
@@ -176,7 +176,7 @@ def test_cart_refuses_changing_a_line_to_more_than_ten(shop):
                             format="json", HTTP_X_CART_TOKEN=created["token"])
 
     assert response.status_code == 400
-    assert response.data["max_quantity"] == 10
+    assert (response.data["code"], response.data["max_quantity"]) == ("over_limit", 10)
 
 
 def test_merge_caps_the_line_at_ten(shop, make_user, client_for):

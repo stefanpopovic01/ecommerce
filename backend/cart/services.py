@@ -15,10 +15,15 @@ CART_TOKEN_HEADER = "X-Cart-Token"
 
 
 class CartError(Exception):
-    """A cart change that can't be made, with a message for the customer."""
+    """
+    A cart change that can't be made. code is for the frontend (it translates by it);
+    the same words as a cart line's `issue`, plus cart_not_active. Required, so no
+    refusal can reach the customer as an English sentence only.
+    """
 
-    def __init__(self, message, available=None, max_quantity=None):
+    def __init__(self, message, code, available=None, max_quantity=None):
         super().__init__(message)
+        self.code = code
         self.available = available
         self.max_quantity = max_quantity
 
@@ -40,15 +45,15 @@ def is_purchasable(variant):
 def _check_line_limit(quantity):
     limit = max_per_line()
     if quantity > limit:
-        raise CartError(f"At most {limit} of each item per order.", max_quantity=limit)
+        raise CartError(f"At most {limit} of each item per order.", "over_limit", max_quantity=limit)
 
 
 def _check_stock(variant, quantity):
     available = available_for(variant)
     if quantity > available:
         if available == 0:
-            raise CartError("This item is sold out.", available=0)
-        raise CartError(f"Only {available} available.", available=available)
+            raise CartError("This item is sold out.", "out_of_stock", available=0)
+        raise CartError(f"Only {available} available.", "not_enough_stock", available=available)
 
 
 def _lock_active(cart_id):
@@ -59,7 +64,7 @@ def _lock_active(cart_id):
     """
     cart = Cart.objects.select_for_update().get(pk=cart_id)
     if cart.status != Cart.Status.ACTIVE:
-        raise CartError("This cart has already been ordered or closed. Please reload it.")
+        raise CartError("This cart has already been ordered or closed. Please reload it.", "cart_not_active")
     return cart
 
 
@@ -101,7 +106,7 @@ def add_item(cart, variant_id, quantity):
 
     variant = ProductVariant.objects.select_related("product", "inventory").filter(pk=variant_id).first()
     if variant is None or not is_purchasable(variant):
-        raise CartError("This product is not available.")
+        raise CartError("This product is not available.", "unavailable")
 
     item = cart.items.filter(variant=variant).first()
     new_quantity = (item.quantity if item else 0) + quantity
@@ -122,7 +127,7 @@ def set_quantity(item, quantity):
     _lock_active(item.cart_id)
     variant = ProductVariant.objects.select_related("product", "inventory").get(pk=item.variant_id)
     if not is_purchasable(variant):
-        raise CartError("This product is no longer available. Remove it from the cart.")
+        raise CartError("This product is no longer available. Remove it from the cart.", "unavailable")
     _check_line_limit(quantity)
     _check_stock(variant, quantity)
     item.quantity = quantity

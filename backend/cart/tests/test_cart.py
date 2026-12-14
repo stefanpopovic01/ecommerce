@@ -123,14 +123,14 @@ def test_unknown_token_does_not_see_anyone_elses_cart(guest, shop):
 def test_cannot_add_more_than_available(guest, shop):
     response = guest.add(shop["l"], 2)
     assert response.status_code == 400
-    assert response.data["available"] == 1
+    assert (response.data["code"], response.data["available"]) == ("not_enough_stock", 1)
 
 
 def test_adding_up_past_stock_is_refused(guest, shop):
     guest.add(shop["m"], 4)
     response = guest.add(shop["m"], 2)
     assert response.status_code == 400
-    assert response.data["available"] == 5
+    assert (response.data["code"], response.data["available"]) == ("not_enough_stock", 5)
     assert CartItem.objects.get().quantity == 4
 
 
@@ -138,7 +138,7 @@ def test_sold_out_message(guest, shop):
     adjust_stock(shop["l"], 0)
     response = guest.add(shop["l"])
     assert response.status_code == 400
-    assert response.data["detail"] == "This item is sold out."
+    assert (response.data["code"], response.data["detail"]) == ("out_of_stock", "This item is sold out.")
 
 
 def test_reserved_stock_is_not_available(guest, shop):
@@ -155,12 +155,16 @@ def test_cart_does_not_reserve_stock(guest, shop):
 
 
 def test_cannot_add_draft_or_inactive_or_unknown(guest, shop):
-    assert guest.add(shop["draft"]).status_code == 400
+    def refusal(variant):
+        response = guest.add(variant)
+        return response.status_code, response.data["code"]
+
+    assert refusal(shop["draft"]) == (400, "unavailable")
     shop["duks"].is_active = False
     shop["duks"].save()
-    assert guest.add(shop["duks"]).status_code == 400
+    assert refusal(shop["duks"]) == (400, "unavailable")
     fake = type("V", (), {"pk": "00000000-0000-0000-0000-000000000000"})
-    assert guest.add(fake).status_code == 400
+    assert refusal(fake) == (400, "unavailable")
 
 
 @pytest.mark.parametrize("bad", [0, -1, 100, "abc"])
@@ -181,7 +185,7 @@ def test_change_quantity_past_stock_is_refused(guest, shop):
     item_id = guest.add(shop["m"], 1).data["items"][0]["id"]
     response = guest.patch(item_id, 6)
     assert response.status_code == 400
-    assert response.data["available"] == 5
+    assert (response.data["code"], response.data["available"]) == ("not_enough_stock", 5)
 
 
 # --- A checkout of the same cart finished while the change waited for the lock ---------
@@ -196,8 +200,9 @@ def test_add_to_a_cart_that_was_just_ordered_is_refused(shop):
     cart = Cart.objects.create(token=new_cart_token())
     converted_behind_its_back(cart)
 
-    with pytest.raises(CartError):
+    with pytest.raises(CartError) as e:
         add_item(cart, shop["m"].pk, 1)
+    assert e.value.code == "cart_not_active"
     assert not CartItem.objects.filter(cart=cart).exists()
 
 
@@ -206,8 +211,9 @@ def test_quantity_change_on_a_cart_that_was_just_ordered_is_refused(shop):
     item = add_item(cart, shop["m"].pk, 1)
     converted_behind_its_back(cart)
 
-    with pytest.raises(CartError):
+    with pytest.raises(CartError) as e:
         set_quantity(item, 3)
+    assert e.value.code == "cart_not_active"
     item.refresh_from_db()
     assert item.quantity == 1
 

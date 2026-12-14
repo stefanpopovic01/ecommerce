@@ -1,5 +1,5 @@
 from django.db.models import Prefetch
-from drf_spectacular.utils import OpenApiParameter, extend_schema
+from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
 from rest_framework import status
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
@@ -44,8 +44,14 @@ def cart_response(cart, status_code=status.HTTP_200_OK):
     return Response(CartSerializer.build(load_cart(cart)), status=status_code)
 
 
+CART_ERROR_RESPONSE = OpenApiResponse(
+    description='{code, detail}: unavailable, out_of_stock, not_enough_stock (+ available), '
+                'over_limit (+ max_quantity), cart_not_active (reload the cart). Or field errors for bad input.'
+)
+
+
 def cart_error_response(error):
-    body = {"detail": str(error)}
+    body = {"code": error.code, "detail": str(error)}
     if error.available is not None:
         body["available"] = error.available
     if error.max_quantity is not None:
@@ -73,7 +79,8 @@ class CartItemsView(APIView):
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "cart"
 
-    @extend_schema(parameters=[TOKEN_PARAM], request=AddItemSerializer, responses={200: CartSerializer})
+    @extend_schema(parameters=[TOKEN_PARAM], request=AddItemSerializer,
+                   responses={200: CartSerializer, 400: CART_ERROR_RESPONSE})
     def post(self, request):
         serializer = AddItemSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -91,7 +98,8 @@ class CartItemDetailView(APIView):
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "cart"
 
-    @extend_schema(parameters=[TOKEN_PARAM], request=UpdateItemSerializer, responses=CartSerializer)
+    @extend_schema(parameters=[TOKEN_PARAM], request=UpdateItemSerializer,
+                   responses={200: CartSerializer, 400: CART_ERROR_RESPONSE})
     def patch(self, request, item_id):
         item = find_item(request, item_id)
         if item is None:
