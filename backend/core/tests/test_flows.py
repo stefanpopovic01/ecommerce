@@ -165,3 +165,87 @@ def test_guest_orders_and_the_shop_delivers(shop, mailoutbox, django_capture_on_
     seen = guest_view()
     assert (seen["status"], seen["payment_status"]) == ("delivered", "paid")
     assert len(mailoutbox) == 2                                       # confirmation and shipped, nothing else
+
+
+# --- A visitor becomes a customer, uses a code, and the order is cancelled -----------------
+
+CHECKOUT_FIELDS = ("full_name", "line1", "line2", "city", "postal_code", "country")
+
+
+def test_customer_registers_orders_with_a_code_and_the_shop_cancels(shop, mailoutbox,
+                                                                   django_capture_on_commit_callbacks):
+    admin = staff_browser(shop["Administrator"])
+    created = admin.post("/api/staff/discount-codes/", {"code": "ZIMA10", "type": "percentage", "value": "10",
+                                                        "usage_limit": 1})
+    assert created.status_code == 201, created.data
+    code_url = f"/api/staff/discount-codes/{created.data['id']}/"
+
+    # Shopping as a guest first.
+    visitor = Browser()
+    product = visitor.get("/api/products/majica/").data
+    size_m = next(v for v in product["variants"] if v["attributes"] == {"size": "M"})
+    visitor.cart_token = visitor.post("/api/cart/items/", {"variant": size_m["id"], "quantity": 2}).data["token"]
+
+    # Registering logs them in; the guest cart then moves into the account.
+    with django_capture_on_commit_callbacks(execute=True):
+        registered = visitor.post("/api/auth/register/", {"first_name": "Ana", "last_name": "Anić",
+                                                          "email": "ana@example.com", "password": PASSWORD})
+    assert registered.status_code == 201, registered.data
+    assert mailoutbox[-1].to == ["ana@example.com"]                   # the verification email
+    merged = visitor.post("/api/cart/merge/")
+    assert merged.status_code == 200, merged.data
+    assert [(i["sku"], i["quantity"]) for i in merged.data["items"]] == [("MAJ-M", 2)]
+    assert merged.data["token"] is None                              # an account's cart has no token
+    visitor.cart_token = None                                         # the frontend forgets it
+    cart = visitor.get("/api/cart/").data
+    assert cart["item_count"] == 2
+
+    # A saved address, filled into checkout by the frontend.
+    saved = visitor.post("/api/auth/addresses/", {**ADDRESS, "full_name": "Ana Anić", "label": "Kuća",
+                                                  "is_default_shipping": True})
+    assert saved.status_code == 201, saved.data
+    address = {field: visitor.get("/api/auth/addresses/").data["results"][0][field] for field in CHECKOUT_FIELDS}
+
+    method = visitor.get("/api/shipping-methods/").data[0]
+    preview = visitor.post("/api/checkout/preview/", {"cart_id": cart["id"], "shipping_method": method["id"],
+                                                      "discount_code": "zima10"})
+    assert preview.status_code == 200, preview.data
+    assert (preview.data["discount_total"], preview.data["grand_total"]) == ("398.00", "4032.00")
+
+    with django_capture_on_commit_callbacks(execute=True):
+        placed = visitor.post("/api/checkout/", {
+            "cart_id": cart["id"], "phone": "060 7654321",              # no email: the account's is used
+            "shipping_method": method["id"], "shipping_address": address,
+            "discount_code": "zima10", "expected_total": preview.data["grand_total"],
+        })
+    assert placed.status_code == 201, placed.data
+    order_number = placed.data["order_number"]
+    assert (placed.data["email"], placed.data["discount_code"], placed.data["guest_token"]) == \
+        ("ana@example.com", "ZIMA10", None)                           # customers need no guest link
+    assert mailoutbox[-1].to == ["ana@example.com"] and f"/orders/{order_number}" in mailoutbox[-1].body
+    assert stock("MAJ-M") == (3, 0)
+
+    # The order is in their account; the one-use code is now used up for everyone else.
+    mine = visitor.get("/api/orders/").data
+    assert [o["order_number"] for o in mine["results"]] == [order_number]
+    assert visitor.get(f"/api/orders/{order_number}/").data["shipping_address"]["full_name"] == "Ana Anić"
+    assert admin.get(code_url).data["times_used"] == 1
+    other = Browser()
+    other.cart_token = other.post("/api/cart/items/", {"variant": size_m["id"]}).data["token"]
+    other_cart = other.get("/api/cart/").data
+    refused = other.post("/api/checkout/preview/", {"cart_id": other_cart["id"], "shipping_method": method["id"],
+                                                    "discount_code": "ZIMA10"})
+    assert (refused.status_code, refused.data["code"]) == (400, "discount_used_up")
+
+    # Support cancels after a call: stock and the code's use come back, the customer is told.
+    support = staff_browser(shop["Podrška"])
+    with django_capture_on_commit_callbacks(execute=True):
+        cancelled = support.post(f"/api/staff/orders/{order_number}/cancel/", {"reason": "Kupac odustao telefonom"})
+    assert cancelled.status_code == 200, cancelled.data
+    assert stock("MAJ-M") == (5, 0)
+    assert admin.get(code_url).data["times_used"] == 0
+    assert "otkazana" in mailoutbox[-1].subject and "Kupac odustao" not in mailoutbox[-1].body
+    assert visitor.get(f"/api/orders/{order_number}/").data["status"] == "cancelled"
+    again = other.post("/api/checkout/preview/", {"cart_id": other_cart["id"], "shipping_method": method["id"],
+                                                  "discount_code": "ZIMA10"})
+    assert again.status_code == 200, again.data                       # usable again
