@@ -168,9 +168,9 @@ Both numbers come from the environment, so a shop that sells in bulk can raise t
 
 **Cancel** (pending, confirmed or packed): a reason is required, stock goes back on the shelf, the pending COD payment becomes failed. The reason stays internal and is never emailed.
 
-**Return** (from shipped = came back undelivered, or delivered = 14-day withdrawal): restocks unless staff say the goods are damaged (`restock = false`).
+**Return** (from shipped = came back undelivered, or delivered = 14-day withdrawal): restocks unless staff say the goods are damaged (`restock = false`). From shipped, the pending COD payment becomes failed, as with a cancel: the courier collected no cash. From delivered it stays as it was.
 
-**Payments.** Mark paid only when shipped or delivered (the courier payout arrived, or cash at pickup). Refund only for paid orders that were returned or cancelled.
+**Payments.** Mark paid only when the courier collected the customer's cash: shipped, delivered, or returned after delivery while the payout was still on its way (Serbian couriers pay out days later, and a withdrawal can come first). Without that last case, such an order could be neither marked paid nor refunded. A returned order with a payment still pending is exactly that case, because a return from shipped fails the payment; so no separate "was it delivered?" check. Refund only for paid orders that were returned or cancelled.
 
 **Staff can edit phone, addresses and note until the order is packed.** Each edit writes an event listing what changed. Items and quantities can't be changed after checkout.
 

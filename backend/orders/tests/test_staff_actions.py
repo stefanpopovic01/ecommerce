@@ -225,6 +225,36 @@ def test_withdrawal_after_delivery_keeps_shipment_delivered(shop, staff):
     assert shelf(shop) == 10
 
 
+def test_undelivered_return_fails_the_cod_payment(shop, staff):
+    order = place(shop)
+    ship(order, staff)
+
+    order = services.return_order(order, by=staff, note="Kupac nije preuzeo")
+
+    assert order.payment_status == "unpaid"                            # nothing was ever paid
+    assert order.payments.get().status == "failed"                     # the courier collected no cash
+    assert "mark_paid" not in services.available_actions(order)
+    with pytest.raises(OrderActionError) as e:
+        services.mark_paid(order, by=staff)
+    assert e.value.code == "not_shipped"
+
+
+def test_withdrawal_before_the_courier_payout_can_still_be_paid_and_refunded(shop, staff):
+    order = place(shop)
+    ship(order, staff)
+    services.deliver_order(order, by=staff)
+    order = services.return_order(order, by=staff, note="Odustanak u roku od 14 dana")
+    assert order.payments.get().status == "pending"                    # the courier has the cash
+
+    assert "mark_paid" in services.available_actions(order)
+    order = services.mark_paid(order, by=staff, note="Isplata kurira stigla")
+    assert (order.payment_status, order.payments.get().status) == ("paid", "succeeded")
+
+    assert "mark_refunded" in services.available_actions(order)
+    order = services.mark_refunded(order, by=staff, note="Vraćeno kupcu")
+    assert (order.payment_status, order.payments.get().status) == ("refunded", "refunded")
+
+
 # --- Payments ---------------------------------------------------------------------------------
 
 def test_cannot_mark_paid_before_shipping(shop, staff):

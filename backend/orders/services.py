@@ -420,7 +420,7 @@ def available_actions(order):
     only buttons that will work. Same rules as the actions themselves, nothing duplicated.
     """
     actions = [ACTION_FOR_STATUS[status] for status in allowed_moves(order)]
-    if order.status in {S.SHIPPED, S.DELIVERED} and order.payment_status == Order.PaymentStatus.UNPAID:
+    if _can_be_marked_paid(order):
         actions.append("mark_paid")
     if order.status in {S.RETURNED, S.CANCELLED} and order.payment_status == Order.PaymentStatus.PAID:
         actions.append("mark_refunded")
@@ -432,6 +432,20 @@ def available_actions(order):
     order_of_buttons = ["confirm", "pack", "ship", "deliver", "return", "cancel",
                         "mark_paid", "mark_refunded", "fiscal_receipt", "edit", "note"]
     return sorted(actions, key=order_of_buttons.index)
+
+
+def _can_be_marked_paid(order):
+    """
+    Unpaid, and the courier has (or had) the customer's cash: shipped, delivered, or
+    returned after delivery while the courier's payout was still on its way. A return
+    from "shipped" fails the payment (no cash was collected), so a returned order with
+    a payment still pending is one that was delivered and paid for.
+    """
+    if order.payment_status != Order.PaymentStatus.UNPAID:
+        return False
+    if order.status in {S.SHIPPED, S.DELIVERED}:
+        return True
+    return order.status == S.RETURNED and order.payments.filter(status=Payment.Status.PENDING).exists()
 
 
 def _move(order, to, by, note=""):
@@ -572,6 +586,9 @@ def return_order(order, *, by, restock=True, note=""):
         if shipment is not None:
             shipment.status = Shipment.Status.RETURNED
             shipment.save(update_fields=["status", "updated_at"])
+        # Never delivered: the courier collected no cash, so the COD payment failed (as when cancelled).
+        order.payments.filter(status=Payment.Status.PENDING).update(status=Payment.Status.FAILED,
+                                                                    updated_at=timezone.now())
     if restock:
         return_stock(_quantities(order), user=by, note=f"Order {order.order_number} returned", order=order)
     return order
@@ -579,12 +596,15 @@ def return_order(order, *, by, restock=True, note=""):
 
 @transaction.atomic
 def mark_paid(order, *, by, note=""):
-    """COD money arrived (courier payout, or cash in the shop for pickup)."""
+    """
+    COD money arrived (courier payout, or cash in the shop for pickup). Also after a
+    withdrawal: the order is returned, but the cash the courier collected still arrives.
+    """
     order = _lock(order)
-    if order.status not in {S.SHIPPED, S.DELIVERED}:
-        raise OrderActionError("Only shipped or delivered orders can be marked paid.", "not_shipped")
     if order.payment_status != Order.PaymentStatus.UNPAID:
         raise OrderActionError(f"This order is already {order.payment_status}.", "invalid_payment_change")
+    if not _can_be_marked_paid(order):
+        raise OrderActionError("Only orders the courier collected cash for can be marked paid.", "not_shipped")
     order.payment_status = Order.PaymentStatus.PAID
     order.save(update_fields=["payment_status", "updated_at"])
     order.payments.filter(status=Payment.Status.PENDING).update(status=Payment.Status.SUCCEEDED,
