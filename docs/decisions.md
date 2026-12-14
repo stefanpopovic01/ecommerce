@@ -29,6 +29,8 @@ Add to it whenever a choice isn't obvious from the code.
 
 **`LANGUAGE_CODE` stays English.** API messages are English; the Serbian frontend translates by the `code` that checkout and cart refusals carry. Switching Django to Serbian would translate only Django's and DRF's built-in messages, not ours, and mix two languages.
 
+**The API schema is generated, never committed.** drf-spectacular builds it from the code: `/api/schema/` and the Swagger page `/api/docs/` in development (only with `DEBUG`), or `python manage.py spectacular --file schema.yml`. A committed copy went stale within days and nothing read it; a frontend generating types from it would have used the wrong shapes. `backend/schema.yml` is in `.gitignore`. If the frontend's build ever needs a committed file, add it back together with a test that fails when it's out of date. `manage.py check` builds the schema too, and the deploy-check test allows no warnings, so a schema problem fails the tests. That's how two serializers named `AddressSerializer` were found: the schema kept only one `Address`, so checkout's address had the saved-address shape. The checkout one is now `CheckoutAddressSerializer`.
+
 ---
 
 ## Catalog

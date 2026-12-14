@@ -3,7 +3,7 @@ from phonenumber_field.serializerfields import PhoneNumberField
 from rest_framework import serializers
 
 from .models import Order, OrderEvent, Payment, Shipment
-from .serializers import AddressSerializer, OrderItemSerializer
+from .serializers import CheckoutAddressSerializer, OrderItemSerializer
 from .services import available_actions
 
 
@@ -117,8 +117,8 @@ class ReturnSerializer(NoteSerializer):
 class UpdateDetailsSerializer(serializers.Serializer):
     """The customer called with a change. Send only what changes."""
     phone = PhoneNumberField(region="RS", required=False)
-    shipping_address = AddressSerializer(required=False)
-    billing_address = AddressSerializer(required=False)
+    shipping_address = CheckoutAddressSerializer(required=False)
+    billing_address = CheckoutAddressSerializer(required=False)
     customer_note = serializers.CharField(max_length=500, required=False, allow_blank=True)
 
     def validate_shipping_address(self, value):

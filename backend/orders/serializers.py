@@ -7,8 +7,12 @@ from .models import Order, OrderItem
 from .services import make_guest_token
 
 
-class AddressSerializer(serializers.Serializer):
-    """An address typed at checkout. Stored on the order as a JSON snapshot."""
+class CheckoutAddressSerializer(serializers.Serializer):
+    """
+    An address typed at checkout, stored on the order as a JSON snapshot. Not the same
+    thing as a saved address (accounts.AddressSerializer, with label, phone and default
+    flags): different names, so the API schema keeps them as two components.
+    """
     full_name = serializers.CharField(max_length=256)
     line1 = serializers.CharField(max_length=256)
     line2 = serializers.CharField(max_length=256, required=False, allow_blank=True, default="")
@@ -22,9 +26,9 @@ class CheckoutSerializer(serializers.Serializer):
     email = serializers.EmailField(required=False, help_text="Required for guests; customers default to their account email.")
     phone = PhoneNumberField(region="RS", required=False, help_text="Required unless the account has a phone. Couriers call before delivery.")
     shipping_method = serializers.UUIDField()
-    shipping_address = AddressSerializer(required=False, help_text="Required unless the method is in-store pickup.")
+    shipping_address = CheckoutAddressSerializer(required=False, help_text="Required unless the method is in-store pickup.")
     billing_same_as_shipping = serializers.BooleanField(default=True)
-    billing_address = AddressSerializer(required=False, help_text="Required when billing_same_as_shipping is false, or for pickup.")
+    billing_address = CheckoutAddressSerializer(required=False, help_text="Required when billing_same_as_shipping is false, or for pickup.")
     customer_note = serializers.CharField(max_length=500, required=False, allow_blank=True, default="")
     discount_code = serializers.CharField(max_length=50, required=False, allow_blank=True, default="")
     expected_total = serializers.DecimalField(max_digits=10, decimal_places=2,

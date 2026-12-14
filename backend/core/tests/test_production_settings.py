@@ -89,8 +89,9 @@ def deploy_check_ids(**env_overrides):
 
 def test_deploy_check_is_clean_with_production_values():
     ids = deploy_check_ids(**PRODUCTION)
-    # Only the known drf-spectacular naming warning is left (a bug-review item, not security).
-    assert ids <= {"drf_spectacular.W001"}, ids
+    # Nothing at all: drf-spectacular builds the API schema during check, so this also
+    # catches schema warnings (two serializers with the same name, an unknown field type).
+    assert ids == set(), ids
 
 
 def test_deploy_check_catches_development_values():
