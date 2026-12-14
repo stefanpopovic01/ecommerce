@@ -344,6 +344,44 @@ def test_internal_note(shop, staff):
     assert (note.note, note.created_by) == ("Kupac traži isporuku posle 17h", staff)
 
 
+@pytest.mark.parametrize("note", ["", "   "])
+def test_empty_note_is_refused(shop, staff, note):
+    """The API refuses a blank note too; this is the service's own check for other callers."""
+    order = place(shop)
+    with pytest.raises(OrderActionError) as e:
+        services.add_note(order, by=staff, note=note)
+    assert e.value.code == "empty_note"
+    assert not order.events.filter(type="note").exists()
+
+
+def test_edit_that_changes_nothing_leaves_no_trace(shop, staff):
+    order = place(shop)
+    services.update_order_details(order, by=staff, phone=order.phone, shipping_address=order.shipping_address)
+    assert not order.events.filter(type="note").exists()
+
+
+@pytest.mark.parametrize("number", ["", "   "])
+def test_receipt_number_must_not_be_empty(shop, staff, number):
+    order = place(shop)
+    services.confirm_order(order, by=staff)
+    services.pack_order(order, by=staff, fiscal_receipt_number="FR-1")
+    with pytest.raises(OrderActionError) as e:
+        services.set_fiscal_receipt(order, by=staff, fiscal_receipt_number=number)
+    assert e.value.code == "receipt_required"
+    order.refresh_from_db()
+    assert order.fiscal_receipt_number == "FR-1"
+
+
+def test_same_receipt_number_again_adds_no_timeline_entry(shop, staff):
+    order = place(shop)
+    services.confirm_order(order, by=staff)
+    services.pack_order(order, by=staff, fiscal_receipt_number="FR-1")
+
+    services.set_fiscal_receipt(order, by=staff, fiscal_receipt_number=" FR-1 ")   # same, typed with spaces
+
+    assert order.events.filter(type="note", note__startswith="Fiscal receipt").count() == 1
+
+
 def test_edit_details_before_packing(shop, staff):
     order = place(shop)
     new_address = {**ADDRESS, "line1": "Bulevar oslobođenja 10"}

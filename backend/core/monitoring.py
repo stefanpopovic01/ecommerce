@@ -46,8 +46,10 @@ def scrub_event(event, hint):
     event.pop("user", None)
     event.pop("extra", None)
 
-    for crumb in (event.get("breadcrumbs") or {}).get("values", []):
-        scrub_breadcrumb(crumb, None)
+    breadcrumbs = event.get("breadcrumbs")
+    if breadcrumbs and breadcrumbs.get("values"):
+        # scrub_breadcrumb returns None for a breadcrumb that must go (SQL); keep only the others.
+        breadcrumbs["values"] = [crumb for crumb in breadcrumbs["values"] if scrub_breadcrumb(crumb, None)]
     return event
 
 

@@ -157,6 +157,20 @@ def test_administrator_sends_password_reset(client_for, staff_admin, customer, m
     assert mailoutbox[0].to == [customer.email]
 
 
+def test_password_reset_not_sent_to_deactivated_user(client_for, staff_admin, make_user, mailoutbox):
+    user = make_user(is_active=False)
+    response = client_for(staff_admin).post(action_url(user, "send-password-reset"))
+    assert response.status_code == 400
+    assert len(mailoutbox) == 0
+
+
+def test_administrator_resends_verification(client_for, staff_admin, customer, mailoutbox):
+    response = client_for(staff_admin).post(action_url(customer, "resend-verification"))
+    assert response.status_code == 200
+    assert mailoutbox[0].to == [customer.email]
+    assert "uid=" in mailoutbox[0].body and "token=" in mailoutbox[0].body
+
+
 def test_administrator_resend_verification_refused_if_verified(client_for, staff_admin, make_user, mailoutbox):
     user = make_user(email_verified_at=timezone.now())
     response = client_for(staff_admin).post(action_url(user, "resend-verification"))

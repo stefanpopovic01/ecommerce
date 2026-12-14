@@ -149,6 +149,31 @@ def test_scrub_event_keeps_only_allowlisted_request_fields():
     assert scrubbed["logentry"] == {"message": "Failed for %s", "formatted": "Failed for [email]"}
 
 
+def test_scrub_event_redacts_plain_messages_and_drops_extra():
+    """capture_message("...") events carry a plain string, not a logentry."""
+    event = {"message": f"Order mail to {EMAIL} bounced", "transaction": "/api/orders/guest/abc.def/",
+             "extra": {"email": EMAIL}}
+
+    scrubbed = scrub_event(event, None)
+
+    assert scrubbed["message"] == "Order mail to [email] bounced"
+    assert scrubbed["transaction"] == "/api/orders/guest/[token]/"
+    assert "extra" not in scrubbed
+    assert EMAIL not in json.dumps(scrubbed)
+
+
+def test_scrub_event_drops_sql_breadcrumbs_already_in_the_event():
+    """before_breadcrumb drops SQL when it's recorded; before_send must drop it too, not pass it on."""
+    event = {"breadcrumbs": {"values": [
+        {"category": "query", "message": f"SELECT * FROM accounts_user WHERE email = '{EMAIL}'"},
+        {"category": "accounts", "message": f"sent to {EMAIL}", "data": {"to": EMAIL}},
+    ]}}
+
+    scrubbed = scrub_event(event, None)
+
+    assert scrubbed["breadcrumbs"]["values"] == [{"category": "accounts", "message": "sent to [email]"}]
+
+
 def test_sql_breadcrumbs_are_dropped_and_others_redacted():
     assert scrub_breadcrumb({"category": "query", "message": "SELECT ... 'a@b.rs'"}, None) is None
     crumb = scrub_breadcrumb({"category": "accounts", "message": f"sent to {EMAIL}", "data": {"x": 1}}, None)
