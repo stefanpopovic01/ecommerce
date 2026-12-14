@@ -25,7 +25,7 @@ class DiscountCode(models.Model):
     starts_at = models.DateTimeField(null=True, blank=True)
     ends_at = models.DateTimeField(null=True, blank=True)
     usage_limit = models.PositiveIntegerField(null=True, blank=True)            # NULL = unlimited
-    usage_limit_per_email = models.PositiveIntegerField(null=True, blank=True)  # NULL = unlimited
+    usage_limit_per_email = models.PositiveIntegerField(null=True, blank=True)  # per customer: same mailbox or phone. NULL = unlimited
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -67,12 +67,15 @@ class DiscountUsage(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     discount_code = models.ForeignKey(DiscountCode, on_delete=models.PROTECT, related_name="usages")
     order = models.OneToOneField("orders.Order", on_delete=models.CASCADE, related_name="discount_usage")
-    email = models.EmailField()                            # lowercase
+    email = models.EmailField()                            # lowercase, as the customer typed it: staff see this
+    # The same mailbox written one way, for "once per customer" limits:
+    # m.arko+popust@gmail.com -> marko@gmail.com (discounts.services.email_key)
+    email_key = models.CharField(max_length=254)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         ordering = ["-created_at"]
-        indexes = [models.Index(fields=["discount_code", "email"], name="discount_usage_code_email_idx")]
+        indexes = [models.Index(fields=["discount_code", "email_key"], name="discount_usage_code_key_idx")]
 
     def __str__(self):
         return f"{self.discount_code} on {self.order_id}"

@@ -198,7 +198,13 @@ Both numbers come from the environment, so a shop that sells in bulk can raise t
 
 **Codes are case-insensitive.** Stored uppercase (enforced by a CHECK), 3–50 characters, A–Z 0–9 - _ only.
 
-**Limits.** Minimum order (subtotal at least X), start and end dates, total uses and uses per email (per email so it works for guests). Cancelled orders don't count toward the limits; returned orders do.
+**Limits.** Minimum order (subtotal at least X), start and end dates, total uses and uses per customer (works for guests too, see below). Cancelled orders don't count toward the limits; returned orders do. The field is still called `usage_limit_per_email` so the migration stays small.
+
+**"One per customer" means same mailbox or same phone.** Comparing emails as typed was easy to get around: `marko+1@gmail.com`, `m.arko@gmail.com` and `marko@googlemail.com` all land in one inbox. So each usage also stores `email_key`: lowercase, `+tag` cut off on every domain, and for Gmail the dots removed and googlemail.com folded into gmail.com. Dots on other domains are kept, because there `ana.b` and `anab` can be two different people. `email` stays as the customer typed it, since that's what staff see. On top of that, checkout counts earlier uses on orders with the same phone number, so a fresh email alone doesn't work either. The preview doesn't have the phone yet, so it checks only the email; checkout checks both under the lock.
+
+What's left: a new email *and* a new phone number still gets through. Closing that needs accounts or payment-card matching, which a small shop doesn't need. The cap on open unconfirmed orders (see Fake orders) limits how much one person can do at once anyway.
+
+**Migrations keep frozen copies of helper code.** `0002_usage_email_key` fills `email_key` for existing rows with its own copy of the `email_key` function, not an import from `discounts.services`. If the function changes later, the old migration must still do exactly what it did the first time it ran on a database.
 
 **The last use can't be taken twice.** The code row is locked inside checkout before counting (tested with six parallel checkouts on a one-use code).
 

@@ -13,7 +13,7 @@ from cart.services import is_purchasable, max_per_line
 from catalog.inventory import InsufficientStock, commit_sale, reserve_stock, return_stock
 from catalog.models import ProductImage
 from discounts.models import DiscountUsage
-from discounts.services import DiscountError, check_code, find_code
+from discounts.services import DiscountError, check_code, email_key, find_code
 from shipping.couriers import CourierError, get_provider
 from shipping.models import ShippingMethod
 
@@ -202,7 +202,7 @@ def _active_method(shipping_method_id):
     return method
 
 
-def _totals_with_code(items, method, discount_code, email, lock):
+def _totals_with_code(items, method, discount_code, email, lock, phone=""):
     """
     Totals for these items, with the discount code if one was given. lock=True in checkout:
     the code row stays locked until the order is saved, so its last use can't be taken twice.
@@ -213,7 +213,7 @@ def _totals_with_code(items, method, discount_code, email, lock):
         return calculate_totals(lines, method), None
     try:
         discount = find_code(discount_code, lock=lock)
-        check_code(discount, subtotal=calculate_totals(lines, method).subtotal, email=email)
+        check_code(discount, subtotal=calculate_totals(lines, method).subtotal, email=email, phone=phone)
     except DiscountError as error:
         raise CheckoutError(str(error), error.code, **error.details) from None
     return calculate_totals(lines, method, discount=discount), discount
@@ -268,7 +268,7 @@ def place_order(*, cart_id, user, cart_token, email, phone, shipping_method_id,
             raise CheckoutError("A billing address is required.", "address_required")
 
         # 3. Totals from today's prices (and the code, locked), compared with what the customer was shown.
-        totals, discount = _totals_with_code(items, method, discount_code, email, lock=True)
+        totals, discount = _totals_with_code(items, method, discount_code, email, lock=True, phone=phone)
         if totals.grand_total != expected_total:
             raise CheckoutError("Prices changed since you opened checkout. Please review your order.",
                                 "price_changed", subtotal=totals.subtotal, discount_total=totals.discount_total,
@@ -314,7 +314,8 @@ def place_order(*, cart_id, user, cart_token, email, phone, shipping_method_id,
         ])
         Payment.objects.create(order=order, provider=Order.PaymentMethod.COD, amount=order.grand_total)
         if discount is not None:
-            DiscountUsage.objects.create(discount_code=discount, order=order, email=email.strip().lower())
+            DiscountUsage.objects.create(discount_code=discount, order=order, email=email.strip().lower(),
+                                         email_key=email_key(email))
         OrderEvent.objects.create(order=order, type=OrderEvent.Type.STATUS_CHANGED,
                                   to_value=Order.Status.PENDING, note="Order placed.")
 

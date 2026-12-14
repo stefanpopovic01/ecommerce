@@ -8,7 +8,7 @@ import pytest
 from django.utils import timezone
 
 from discounts.models import DiscountCode, DiscountUsage
-from discounts.services import DiscountError, check_code, find_code, times_used
+from discounts.services import DiscountError, check_code, email_key, find_code, times_used
 from orders.models import Order
 from shipping.models import ShippingMethod
 
@@ -24,22 +24,22 @@ def code(**fields):
     return DiscountCode.objects.create(**data)
 
 
-def use(discount, email="kupac@example.com", status="pending"):
-    """Record a use of the code on a fresh order in this status."""
+def use(discount, email="kupac@example.com", status="pending", phone="+381601234567"):
+    """Record a use of the code on a fresh order in this status, as checkout does."""
     method = ShippingMethod.objects.get_or_create(name="Dostava", defaults={"price": D("450.00")})[0]
     order = Order.objects.create(
-        order_number=f"SR-{Order.objects.count():06d}", email=email, phone="+381601234567", status=status,
+        order_number=f"SR-{Order.objects.count():06d}", email=email, phone=phone, status=status,
         subtotal=D("2000.00"), discount_total=D("200.00"), shipping_total=D("450.00"), grand_total=D("2250.00"),
         tax_rate=D("20.00"), tax_total=D("375.00"), shipping_address=ADDRESS, billing_address=ADDRESS,
         shipping_method=method, shipping_method_name="Dostava", discount_code=discount.code,
     )
-    DiscountUsage.objects.create(discount_code=discount, order=order, email=email.lower())
+    DiscountUsage.objects.create(discount_code=discount, order=order, email=email.lower(), email_key=email_key(email))
 
 
-def refusal(discount, subtotal=D("3000.00"), email="kupac@example.com"):
+def refusal(discount, subtotal=D("3000.00"), email="kupac@example.com", phone=""):
     """The error code check_code raises, or None if the code is usable."""
     try:
-        check_code(discount, subtotal=subtotal, email=email)
+        check_code(discount, subtotal=subtotal, email=email, phone=phone)
     except DiscountError as error:
         return error.code
     return None
@@ -122,6 +122,39 @@ def test_per_email_limit_ignores_case():
     use(once, "marko@example.com")
     assert refusal(once, email="MARKO@example.com ") == "discount_already_used"
     assert refusal(once, email="ana@example.com") is None              # someone else may still use it
+
+
+@pytest.mark.parametrize("email, key", [
+    ("Marko@Example.com", "marko@example.com"),
+    ("marko+popust@example.com", "marko@example.com"),                 # +tag on any domain
+    ("m.a.r.k.o+x@gmail.com", "marko@gmail.com"),                       # Gmail ignores dots
+    ("Marko@googlemail.com", "marko@gmail.com"),
+    ("m.arko@example.com", "m.arko@example.com"),                       # other domains: dots matter
+    (" marko@example.com ", "marko@example.com"),
+])
+def test_email_key(email, key):
+    assert email_key(email) == key
+
+
+def test_per_email_limit_sees_through_plus_tags_and_gmail_dots():
+    once = code(usage_limit_per_email=1)
+    use(once, "m.arko+popust@gmail.com")
+    assert refusal(once, email="marko@googlemail.com") == "discount_already_used"
+    assert refusal(once, email="marko+drugi@gmail.com") == "discount_already_used"
+
+
+def test_dots_on_other_domains_are_different_customers():
+    once = code(usage_limit_per_email=1)
+    use(once, "ana.b@example.com")
+    assert refusal(once, email="anab@example.com") is None
+
+
+def test_same_phone_with_a_new_email_is_the_same_customer():
+    once = code(usage_limit_per_email=1)
+    use(once, "marko@example.com", phone="+381601234567")
+    assert refusal(once, email="novi@example.com", phone="+381601234567") == "discount_already_used"
+    assert refusal(once, email="novi@example.com", phone="+381609999999") is None
+    assert refusal(once, email="novi@example.com") is None              # preview: no phone yet, email only
 
 
 def test_unlimited_code():

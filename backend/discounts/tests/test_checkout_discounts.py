@@ -170,6 +170,20 @@ def test_per_email_limit_at_checkout(shop, zima):
     assert response.data["code"] == "discount_already_used"
 
 
+def test_checkout_stores_the_email_key(shop, zima):
+    checkout(new_cart(shop), shop, "4032.00", code="ZIMA10", email="Kupac+zima@Example.com")
+    usage = DiscountUsage.objects.get()
+    assert (usage.email, usage.email_key) == ("kupac+zima@example.com", "kupac@example.com")
+
+
+def test_per_customer_limit_at_checkout_checks_the_phone(shop, zima):
+    zima.usage_limit_per_email = 1
+    zima.save()
+    assert checkout(new_cart(shop), shop, "4032.00", code="ZIMA10").status_code == 201
+    response = checkout(new_cart(shop), shop, "4032.00", code="ZIMA10", email="drugi@example.com")   # same phone
+    assert (response.status_code, response.data["code"]) == (400, "discount_already_used")
+
+
 def test_retry_does_not_use_the_code_twice(shop, zima):
     cart = new_cart(shop)
     checkout(cart, shop, "4032.00", code="ZIMA10")
