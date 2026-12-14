@@ -75,6 +75,8 @@ Add to it whenever a choice isn't obvious from the code.
 
 **Cart changes lock the cart row.** `add_item`, `set_quantity` and `merge_guest_cart` take `select_for_update()` on the cart. Without it, two fast clicks on "add to cart" both try to insert the same line and one fails on the unique constraint (tested: `test_cart_concurrency.py`).
 
+**A cart change checks, under the lock, that the cart is still active.** The view loads the cart at the start of the request. If checkout of the same cart runs at that moment, the change waits for checkout's lock, and by then the cart is converted. Before, the item was still written: the customer saw it accepted, but it was in no order and no active cart. Now `add_item` and `set_quantity` read the status from the locked row and refuse; the frontend reloads the cart. Removing a line isn't checked: it can't affect the order, which copied everything at checkout.
+
 **Old carts are cleaned up daily.** `python manage.py cleanup_carts`: guest carts are abandoned after 30 days untouched, customer carts after 90, empty guest carts are deleted after 7 days, abandoned carts after 180. Converted carts are never touched. The age check is inside the UPDATE/DELETE itself, so a cart touched a moment ago is never caught.
 
 ---

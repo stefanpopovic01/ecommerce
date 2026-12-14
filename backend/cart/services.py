@@ -51,6 +51,18 @@ def _check_stock(variant, quantity):
         raise CartError(f"Only {available} available.", available=available)
 
 
+def _lock_active(cart_id):
+    """
+    Lock the cart row and check it can still change. The status is read under the lock:
+    a checkout of this cart that finished while we waited has marked it converted, and
+    an item written now would be in no order and no active cart.
+    """
+    cart = Cart.objects.select_for_update().get(pk=cart_id)
+    if cart.status != Cart.Status.ACTIVE:
+        raise CartError("This cart has already been ordered or closed. Please reload it.")
+    return cart
+
+
 def _touch(cart):
     # Keeps updated_at current; the abandoned-cart cleanup will use it.
     cart.save(update_fields=["updated_at"])
@@ -85,7 +97,7 @@ def add_item(cart, variant_id, quantity):
     """Add units of a variant; if it's already in the cart, the quantities add up."""
     # Lock the cart row so two "add" clicks at the same moment can't both create a row
     # for the same variant (the second waits, then sees the first one's row).
-    Cart.objects.select_for_update().get(pk=cart.pk)
+    _lock_active(cart.pk)
 
     variant = ProductVariant.objects.select_related("product", "inventory").filter(pk=variant_id).first()
     if variant is None or not is_purchasable(variant):
@@ -107,7 +119,7 @@ def add_item(cart, variant_id, quantity):
 
 @transaction.atomic
 def set_quantity(item, quantity):
-    Cart.objects.select_for_update().get(pk=item.cart_id)
+    _lock_active(item.cart_id)
     variant = ProductVariant.objects.select_related("product", "inventory").get(pk=item.variant_id)
     if not is_purchasable(variant):
         raise CartError("This product is no longer available. Remove it from the cart.")

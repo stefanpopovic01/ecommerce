@@ -6,7 +6,8 @@ from decimal import Decimal
 import pytest
 from rest_framework.test import APIClient
 
-from cart.models import Cart, CartItem
+from cart.models import Cart, CartItem, new_cart_token
+from cart.services import CartError, add_item, set_quantity
 from catalog.inventory import adjust_stock, reserve_stock
 from catalog.models import Product
 from catalog.services import create_product
@@ -181,6 +182,34 @@ def test_change_quantity_past_stock_is_refused(guest, shop):
     response = guest.patch(item_id, 6)
     assert response.status_code == 400
     assert response.data["available"] == 5
+
+
+# --- A checkout of the same cart finished while the change waited for the lock ---------
+# The view loaded the cart while it was active; by the time the change gets the lock,
+# checkout has marked it converted. Simulated with a stale object, no threads needed.
+
+def converted_behind_its_back(cart):
+    Cart.objects.filter(pk=cart.pk).update(status=Cart.Status.CONVERTED)
+
+
+def test_add_to_a_cart_that_was_just_ordered_is_refused(shop):
+    cart = Cart.objects.create(token=new_cart_token())
+    converted_behind_its_back(cart)
+
+    with pytest.raises(CartError):
+        add_item(cart, shop["m"].pk, 1)
+    assert not CartItem.objects.filter(cart=cart).exists()
+
+
+def test_quantity_change_on_a_cart_that_was_just_ordered_is_refused(shop):
+    cart = Cart.objects.create(token=new_cart_token())
+    item = add_item(cart, shop["m"].pk, 1)
+    converted_behind_its_back(cart)
+
+    with pytest.raises(CartError):
+        set_quantity(item, 3)
+    item.refresh_from_db()
+    assert item.quantity == 1
 
 
 def test_remove_item(guest, shop):
