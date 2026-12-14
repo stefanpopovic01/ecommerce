@@ -32,6 +32,7 @@ from .staff_serializers import (
     ReceiveStockSerializer,
     StockMovementSerializer,
     IMAGE_FOLDER,
+    IMAGE_FORMATS,
     ReorderImagesSerializer,
     StaffImageSerializer,
     UploadSignatureSerializer,
@@ -272,7 +273,9 @@ class StaffImageViewSet(mixins.CreateModelMixin, mixins.RetrieveModelMixin, mixi
     def upload_signature(self, request):
         """Sign one upload. The API secret never leaves the server; the signature is only valid for ~1 hour."""
         config = cloudinary.config()
-        params = {"timestamp": int(time.time()), "folder": IMAGE_FOLDER}
+        # Signed, so the browser can't drop or widen them: Cloudinary checks the real file
+        # content and refuses anything else (SVG with scripts, PDF, PSD...).
+        params = {"timestamp": int(time.time()), "folder": IMAGE_FOLDER, "allowed_formats": IMAGE_FORMATS}
         signature = cloudinary.utils.api_sign_request(params, config.api_secret)
         return Response({
             "upload_url": f"https://api.cloudinary.com/v1_1/{config.cloud_name}/image/upload",

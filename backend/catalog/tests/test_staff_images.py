@@ -82,8 +82,9 @@ def test_upload_signature_is_valid_and_never_contains_the_secret(editor):
     assert data["upload_url"] == "https://api.cloudinary.com/v1_1/test-cloud/image/upload"
     assert data["api_key"] == "test-key"
     assert data["folder"] == "products"
+    assert data["allowed_formats"] == "jpg,png,webp"                    # no SVG, PDF, PSD...
     expected = cloudinary.utils.api_sign_request(
-        {"timestamp": data["timestamp"], "folder": "products"}, "test-secret"
+        {"timestamp": data["timestamp"], "folder": "products", "allowed_formats": "jpg,png,webp"}, "test-secret"
     )
     assert data["signature"] == expected
     assert "test-secret" not in str(data)

@@ -39,6 +39,8 @@ Add to it whenever a choice isn't obvious from the code.
 
 **Images upload straight from the browser to Cloudinary.** The backend only signs each upload and then stores the returned `public_id`; files never pass through our server. The API secret never leaves the server, and the signature covers the folder and expires after about an hour. Only images in the `products/` folder can be attached.
 
+**Only JPG, PNG and WebP can be uploaded.** Cloudinary's image upload also takes SVG (which can carry scripts), PDF, PSD, TIFF and more. A copied signature (valid an hour, not single-use) or a stolen staff login could otherwise put a phishing SVG or PDF on the client's Cloudinary account, under a URL that looks like the shop's. `allowed_formats` is part of the signed parameters, so the browser can't drop it or widen it without breaking the signature. Cloudinary checks the file's real content, not its name (`.jpeg` counts as jpg). Our tests check only that the list is signed; that Cloudinary then refuses other files is Cloudinary's documented behaviour, not something we can test without calling it. iPhones save photos as HEIC, and an upload straight from one is refused: the dashboard should say "JPG, PNG or WebP only". If the client's staff often hit this, adding `heic` is a one-word change; Cloudinary can serve it as WebP or JPEG.
+
 **Collection pages keep the order staff chose.** Products in a collection carry a position, and `?collection=` sorts by it by default. The filter uses `Exists()`/`Subquery()` rather than a join, so price and stock totals stay correct.
 
 ---
@@ -375,3 +377,4 @@ Not done: treating reuse of an old refresh token as theft and revoking all of th
 - Use a transactional email provider on the client's domain (Brevo, Postmark, Amazon SES…), not a personal Gmail: set `EMAIL_HOST`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD` and `DEFAULT_FROM_EMAIL`, no code change.
 - Pick a new `ADMIN_URL`; the example one is in the public repository.
 - Schedule `cleanup_carts` to run daily.
+- One Cloudinary account per client, never shared between shops. Attaching an image only checks the `products/` folder, and deleting it deletes the file on Cloudinary, so in a shared account one shop's staff could attach and then delete another shop's images. Separate accounts also keep keys, billing and storage apart.

@@ -300,6 +300,7 @@ class LowStockSerializer(serializers.ModelSerializer):
 # --- Images -----------------------------------------------------------------
 
 IMAGE_FOLDER = "products"  # where signed uploads go in Cloudinary
+IMAGE_FORMATS = "jpg,png,webp"  # the only files Cloudinary accepts with our signature (.jpeg counts as jpg)
 
 
 class UploadSignatureSerializer(serializers.Serializer):
@@ -308,6 +309,7 @@ class UploadSignatureSerializer(serializers.Serializer):
     api_key = serializers.CharField()
     timestamp = serializers.IntegerField()
     folder = serializers.CharField()
+    allowed_formats = serializers.CharField(help_text="Signed: send it to Cloudinary unchanged.")
     signature = serializers.CharField()
 
 
