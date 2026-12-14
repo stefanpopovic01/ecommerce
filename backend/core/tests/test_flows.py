@@ -249,3 +249,73 @@ def test_customer_registers_orders_with_a_code_and_the_shop_cancels(shop, mailou
     again = other.post("/api/checkout/preview/", {"cart_id": other_cart["id"], "shipping_method": method["id"],
                                                   "discount_code": "ZIMA10"})
     assert again.status_code == 200, again.data                       # usable again
+
+
+# --- Returns: a withdrawal after payment, and a package that never arrived -----------------
+
+def place_guest_order(variant_id, quantity):
+    """A guest checkout in a fresh browser; returns the order number and the guest's order token."""
+    guest = Browser()
+    guest.cart_token = guest.post("/api/cart/items/", {"variant": variant_id, "quantity": quantity}).data["token"]
+    cart = guest.get("/api/cart/").data
+    method = guest.get("/api/shipping-methods/").data[0]
+    total = guest.post("/api/checkout/preview/", {"cart_id": cart["id"], "shipping_method": method["id"]})
+    placed = guest.post("/api/checkout/", {
+        "cart_id": cart["id"], "email": "kupac@example.com", "phone": "060 1234567",
+        "shipping_method": method["id"], "shipping_address": ADDRESS, "expected_total": total.data["grand_total"],
+    })
+    assert placed.status_code == 201, placed.data
+    return placed.data["order_number"], placed.data["guest_token"]
+
+
+def test_returns_refunds_and_stock_history(shop):
+    product = Browser().get("/api/products/majica/").data
+    size_l = next(v for v in product["variants"] if v["attributes"] == {"size": "L"})
+    support = staff_browser(shop["Podrška"])
+    warehouse = staff_browser(shop["Magacin"])
+    admin = staff_browser(shop["Administrator"])
+
+    def ship(order_url, tracking):
+        assert support.post(order_url + "confirm/").status_code == 200
+        assert warehouse.post(order_url + "pack/", {"fiscal_receipt_number": f"FR-{tracking}"}).status_code == 200
+        assert warehouse.post(order_url + "ship/", {"tracking_number": tracking}).status_code == 200
+
+    # 1. Delivered and paid, then the customer withdraws (14 days) and gets the money back.
+    kept_number, kept_token = place_guest_order(size_l["id"], 2)
+    kept = f"/api/staff/orders/{kept_number}/"
+    ship(kept, "DE000000001RS")
+    assert warehouse.post(kept + "deliver/").status_code == 200
+    assert admin.post(kept + "mark-paid/").status_code == 200
+    assert stock("MAJ-L") == (3, 0)
+
+    returned = warehouse.post(kept + "return/", {"note": "Odustanak u roku od 14 dana"})
+    assert returned.status_code == 200, returned.data
+    assert stock("MAJ-L") == (5, 0)                                   # back on the shelf
+    assert "mark_refunded" in returned.data["allowed_actions"]
+    assert "fiscal_receipt" in returned.data["allowed_actions"]       # for the refund receipt
+    assert warehouse.post(kept + "mark-refunded/").status_code == 403    # money is the admin's job
+    refunded = admin.post(kept + "mark-refunded/", {"note": "Uplaćeno na račun kupca"})
+    assert refunded.status_code == 200, refunded.data
+    assert (refunded.data["status"], refunded.data["payment_status"]) == ("returned", "refunded")
+    assert [e["type"] for e in refunded.data["events"]].count("payment_changed") == 2   # paid, then refunded
+    seen = Browser().get("/api/orders/guest/", **{"X-Order-Token": kept_token}).data
+    assert (seen["status"], seen["payment_status"]) == ("returned", "refunded")
+
+    # 2. Shipped, never delivered, and back damaged: no cash was collected, so nothing to refund.
+    lost_number, _ = place_guest_order(size_l["id"], 1)
+    lost = f"/api/staff/orders/{lost_number}/"
+    ship(lost, "DE000000002RS")
+    back = warehouse.post(lost + "return/", {"restock": False, "note": "Kupac nije preuzeo, kutija oštećena"})
+    assert back.status_code == 200, back.data
+    assert back.data["payment_status"] == "unpaid"
+    assert back.data["payments"][0]["status"] == "failed"
+    assert back.data["shipments"][0]["status"] == "returned"
+    assert not {"mark_paid", "mark_refunded"} & set(back.data["allowed_actions"])
+    assert admin.post(lost + "mark-paid/").status_code == 409
+    assert stock("MAJ-L") == (4, 0)                                   # damaged, not restocked
+
+    # The variant's history, as staff see it, explains every unit.
+    history = warehouse.get(f"/api/staff/variants/{size_l['id']}/stock-history/").data["results"]
+    assert sum(m["quantity_change"] for m in history) == 4
+    assert sorted(m["reason"] for m in history) == ["received", "reservation", "reservation", "return",
+                                                    "sale", "sale"]
