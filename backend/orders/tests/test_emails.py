@@ -68,8 +68,9 @@ def test_guest_link_in_the_email_opens_the_order(shop, mailoutbox, django_captur
     with django_capture_on_commit_callbacks(execute=True):
         order, _ = checkout(make_cart(shop), shop["delivery"])
 
-    link = next(line for line in mailoutbox[0].body.splitlines() if "/orders/guest/" in line)
-    token = link.rsplit("/", 1)[1]
+    link = next(line for line in mailoutbox[0].body.splitlines() if "/orders/guest" in line)
+    page, token = link.strip().split("#")
+    assert page.endswith("/orders/guest")    # the token is only in the fragment, never in the path
     response = client.get("/api/orders/guest/", HTTP_X_ORDER_TOKEN=token)   # what the frontend page does with it
     assert response.json()["order_number"] == order.order_number
 

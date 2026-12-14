@@ -18,7 +18,10 @@ def rsd(amount):
 
 def order_link(order):
     if order.user_id is None:
-        return f"{settings.FRONTEND_URL}/orders/guest/{services.make_guest_token(order)}"
+        # The token goes after #: a browser never sends the fragment to any server and never
+        # puts it in a Referer, so it stays out of the frontend host's logs and analytics.
+        # The page reads it from location.hash and sends it in the X-Order-Token header.
+        return f"{settings.FRONTEND_URL}/orders/guest#{services.make_guest_token(order)}"
     return f"{settings.FRONTEND_URL}/orders/{order.order_number}"
 
 
