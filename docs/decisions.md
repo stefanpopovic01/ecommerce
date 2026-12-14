@@ -25,6 +25,10 @@ Add to it whenever a choice isn't obvious from the code.
 
 **The admin URL comes from `ADMIN_URL`.** A non-obvious path keeps bots and scanners away from the login form; it is not protection on its own. Settings refuse a malformed value with a `ValueError`, not `ImproperlyConfigured`, because `manage.py` swallows `ImproperlyConfigured` raised while loading settings and the message would never be shown.
 
+**Times are the shop's time (`TIME_ZONE`, default Europe/Belgrade).** The database stores UTC; the time zone decides what "a day" is and how a time without an offset is read. With UTC, the staff filter `created_from=2026-12-14` missed an order placed at 00:30 that night in Belgrade, and a discount ending "2026-12-31T23:59" ended at 00:59 the next day. A zone name rather than "+01:00", so summer time (+02:00) is handled. It's an environment variable so a client in another country just sets it. API timestamps now carry the offset (`...+01:00` instead of `...Z`): the same moment, written differently. Frontend note: send times with an offset; a naive time in the hour that repeats when clocks go back in October is ambiguous (Django takes the first one).
+
+**`LANGUAGE_CODE` stays English.** API messages are English; the Serbian frontend translates by the `code` that refusals carry (cart errors don't have one yet, see the bug review). Switching Django to Serbian would translate only Django's and DRF's built-in messages, not ours, and mix two languages.
+
 ---
 
 ## Catalog
@@ -189,6 +193,8 @@ Both numbers come from the environment, so a shop that sells in bulk can raise t
 **Three emails: confirmation, shipped, cancelled.** Plain text, same style as the account emails, sent with `send_mail`.
 
 **Sent with `transaction.on_commit(..., robust=True)`.** A rolled-back checkout or action sends nothing; a mail server failure is logged and never breaks an order. A retried checkout returns before the email, so it's never sent twice.
+
+**Account emails that follow a save are robust too.** The verification email after registering and the staff invite run through `on_commit(..., robust=True)`. Before, a mail server failure left the account saved but answered 500, and trying again said "email already exists". Now the request succeeds and the failure is logged (and reaches Sentry). The customer can ask for a new verification link; for a staff member who never got the invite, the administrator sends a password reset, which works the same way. Emails sent on their own, with nothing saved before them (resend verification, deletion link, staff password reset), still fail with a 500; retrying works, so that's left as is.
 
 ---
 

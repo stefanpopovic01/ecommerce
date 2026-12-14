@@ -59,7 +59,11 @@ class RegisterView(generics.CreateAPIView):
 
     def perform_create(self, serializer):
         user = serializer.save()
-        transaction.on_commit(lambda: send_verification_email(user)) # With on_commit, the email only goes out once the user is permanently saved.
+        # No transaction is open here, so Django runs this at once; the user row is already
+        # committed by then (autocommit). Inside a transaction it would wait for the commit.
+        # robust=True: if the mail server fails, the error is logged (and reaches Sentry) and the
+        # customer is still registered; they can ask for a new link with "resend verification".
+        transaction.on_commit(lambda: send_verification_email(user), robust=True)
 
 
 

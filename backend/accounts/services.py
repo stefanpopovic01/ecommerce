@@ -178,7 +178,9 @@ def invite_staff(email, first_name, last_name, groups):
         is_staff=True,
     )
     user.groups.set(groups)
-    transaction.on_commit(lambda: send_staff_invite_email(user))
+    # robust=True: a mail server failure is logged, the staff account stays. The administrator
+    # can then send them a password reset, which works as a new invite.
+    transaction.on_commit(lambda: send_staff_invite_email(user), robust=True)
     return user
 
 

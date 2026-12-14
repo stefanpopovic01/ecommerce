@@ -138,7 +138,10 @@ AUTH_PASSWORD_VALIDATORS = [
 
 LANGUAGE_CODE = 'en-us'
 
-TIME_ZONE = 'UTC'
+# The shop's own time zone: what "today" means in the staff date filters, how a time sent
+# without an offset is read (discount start/end), what the admin shows. A zone name, not
+# "+01:00", so summer time is handled. The database still stores everything in UTC.
+TIME_ZONE = env("TIME_ZONE", default="Europe/Belgrade")
 
 USE_I18N = True
 

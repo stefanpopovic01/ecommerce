@@ -1,6 +1,7 @@
 """
 Discounts step 4: managing codes from the dashboard.
 """
+from datetime import UTC, datetime
 from decimal import Decimal
 
 import pytest
@@ -57,6 +58,19 @@ def test_create_percentage_code(admin):
                                 "description": "Zimska akcija, Instagram"}, format="json")
     assert response.status_code == 201, response.data
     assert (response.data["code"], response.data["times_used"]) == ("ZIMA10", 0)
+
+
+@pytest.mark.parametrize("sent, stored_utc, shown", [
+    ("2026-12-31T23:59:00", datetime(2026, 12, 31, 22, 59, tzinfo=UTC), "2026-12-31T23:59:00+01:00"),  # winter
+    ("2027-07-31T23:59:00", datetime(2027, 7, 31, 21, 59, tzinfo=UTC), "2027-07-31T23:59:00+02:00"),   # summer
+    ("2026-12-31T23:59:00Z", datetime(2026, 12, 31, 23, 59, tzinfo=UTC), "2027-01-01T00:59:00+01:00"),  # explicit UTC
+])
+def test_times_without_an_offset_are_the_shops_time(admin, sent, stored_utc, shown):
+    response = admin.post(URL, {"code": "NOVA", "type": "percentage", "value": "10", "ends_at": sent},
+                          format="json")
+    assert response.status_code == 201, response.data
+    assert DiscountCode.objects.get(code="NOVA").ends_at == stored_utc
+    assert response.data["ends_at"] == shown
 
 
 def test_free_shipping_value_is_forced_to_zero(admin):

@@ -1,7 +1,7 @@
 """
 Step 7b: the staff order API.
 """
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
 import pytest
@@ -136,6 +136,18 @@ def test_date_filter(place, admin):
     since = (timezone.localdate() - timedelta(days=1)).isoformat()
     rows = admin.get(f"{URL}?created_from={since}").data["results"]
     assert [r["order_number"] for r in rows] == [new.order_number]
+
+
+def test_date_filter_uses_the_shops_days_not_utc(place, admin):
+    """00:30 on 14 December in Belgrade is still 13 December in UTC: the shop counts it on the 14th."""
+    order = place()
+    Order.objects.filter(pk=order.pk).update(created_at=datetime(2026, 12, 13, 23, 30, tzinfo=UTC))
+
+    def listed(query):
+        return [r["order_number"] for r in admin.get(f"{URL}?{query}").data["results"]]
+
+    assert listed("created_from=2026-12-14&created_to=2026-12-14") == [order.order_number]
+    assert listed("created_to=2026-12-13") == []
 
 
 def test_list_query_count(place, admin, django_assert_num_queries):
