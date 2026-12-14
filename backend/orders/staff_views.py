@@ -160,12 +160,12 @@ class StaffOrderViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewse
     def return_order(self, request, order_number=None):        # "return" is a Python keyword
         return self._run(request, services.return_order, ReturnSerializer)
 
-    @action_schema(NoteSerializer, "COD money arrived. Only shipped or delivered orders.")
+    @action_schema(NoteSerializer, "COD money arrived. Shipped or delivered orders, or returned ones whose payment is still pending (withdrawal before the courier paid out).")
     @action(detail=True, methods=["post"], permission_classes=PAYMENTS, url_path="mark-paid")
     def mark_paid(self, request, order_number=None):
         return self._run(request, services.mark_paid, NoteSerializer)
 
-    @action_schema(NoteSerializer, "Money sent back. Only paid orders that were returned or cancelled.")
+    @action_schema(NoteSerializer, "Money sent back. Only paid orders that were returned.")
     @action(detail=True, methods=["post"], permission_classes=PAYMENTS, url_path="mark-refunded")
     def mark_refunded(self, request, order_number=None):
         return self._run(request, services.mark_refunded, NoteSerializer)

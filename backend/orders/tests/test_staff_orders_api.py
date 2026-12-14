@@ -218,12 +218,38 @@ def test_full_flow_through_the_api(place, admin):
     assert response.data["allowed_actions"] == ["return", "fiscal_receipt", "note"]
 
 
+def test_refund_through_the_api(place, admin):
+    order = place()
+    for path in ("confirm/", "pack/"):
+        admin.post(detail(order) + path)
+    admin.post(detail(order) + "ship/", {"tracking_number": "DE123456789RS"}, format="json")
+    admin.post(detail(order) + "deliver/")
+    admin.post(detail(order) + "mark-paid/")
+
+    refused = admin.post(detail(order) + "mark-refunded/")                     # delivered, not returned
+    assert (refused.status_code, refused.data["code"]) == (409, "not_returned")
+
+    returned = admin.post(detail(order) + "return/", {"note": "Odustao"}, format="json").data
+    assert "mark_refunded" in returned["allowed_actions"]
+    response = admin.post(detail(order) + "mark-refunded/", {"note": "Uplaćeno na račun kupca"}, format="json")
+
+    assert response.status_code == 200
+    assert response.data["payment_status"] == "refunded"
+    assert response.data["payments"][0]["status"] == "refunded"
+    assert "mark_refunded" not in response.data["allowed_actions"]
+    assert response.data["events"][-1]["note"] == "Uplaćeno na račun kupca"
+
+    again = admin.post(detail(order) + "mark-refunded/")                       # already refunded
+    assert (again.status_code, again.data["code"]) == (409, "invalid_payment_change")
+
+
 @pytest.mark.parametrize("path, permission", [
     ("confirm/", "manage_orders"),
     ("cancel/", "manage_orders"),
     ("notes/", "manage_orders"),
     ("pack/", "fulfill_orders"),
     ("mark-paid/", "manage_payments"),
+    ("mark-refunded/", "manage_payments"),
 ])
 def test_each_action_needs_its_own_permission(place, staff_with, path, permission):
     order = place()

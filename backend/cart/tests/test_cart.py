@@ -7,7 +7,7 @@ import pytest
 from rest_framework.test import APIClient
 
 from cart.models import Cart, CartItem, new_cart_token
-from cart.services import CartError, add_item, set_quantity
+from cart.services import CartError, add_item, merge_guest_cart, set_quantity
 from catalog.inventory import adjust_stock, reserve_stock
 from catalog.models import Product
 from catalog.services import create_product
@@ -188,6 +188,19 @@ def test_change_quantity_past_stock_is_refused(guest, shop):
     assert (response.data["code"], response.data["available"]) == ("not_enough_stock", 5)
 
 
+def test_change_quantity_of_an_item_no_longer_for_sale_is_refused(guest, shop):
+    """The cart still shows it (flagged unavailable) so the customer can remove it, but not buy more."""
+    item_id = guest.add(shop["duks"], 1).data["items"][0]["id"]
+    shop["duks"].is_active = False
+    shop["duks"].save()
+
+    response = guest.patch(item_id, 2)
+
+    assert (response.status_code, response.data["code"]) == (400, "unavailable")
+    assert CartItem.objects.get(pk=item_id).quantity == 1
+    assert guest.delete(item_id).status_code in (200, 204)   # removing it still works
+
+
 # --- A checkout of the same cart finished while the change waited for the lock ---------
 # The view loaded the cart while it was active; by the time the change gets the lock,
 # checkout has marked it converted. Simulated with a stale object, no threads needed.
@@ -346,6 +359,18 @@ def test_merge_twice_changes_nothing(client_for, customer, guest, shop):
     client.post(MERGE, HTTP_X_CART_TOKEN=guest.token)
     response = client.post(MERGE, HTTP_X_CART_TOKEN=guest.token)
     assert line(response, "MAJ-M")["quantity"] == 2
+
+
+def test_merge_that_lost_the_race_changes_nothing(customer, guest, shop):
+    """Two merge requests at once both find the guest cart active before either locks it.
+    The second one gets the lock after the first converted the cart, and must add nothing."""
+    guest.add(shop["m"], 2)
+    guest_cart = Cart.objects.get(token=guest.token)          # what both requests loaded
+
+    merge_guest_cart(guest_cart, customer)
+    user_cart = merge_guest_cart(guest_cart, customer)        # the stale copy still says "active"
+
+    assert user_cart.items.get(variant=shop["m"]).quantity == 2
 
 
 def test_merge_without_token_just_returns_customer_cart(client_for, customer, shop):
