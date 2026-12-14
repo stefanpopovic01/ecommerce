@@ -14,6 +14,7 @@ from catalog.inventory import (
     receive_stock,
     release_stock,
     reserve_stock,
+    return_stock,
 )
 from catalog.models import Inventory, StockMovement
 from catalog.tests.conftest import inventory_of
@@ -226,6 +227,32 @@ def test_sale_rejects_non_positive(make_variant, bad):
     with pytest.raises(ValueError):
         commit_sale({variant.id: bad})
     assert inventory_of(variant) == (10, 2)
+
+
+# --- Safety checks shared by release, sale and return ---------------------
+# Callers (checkout, cancel, return) never pass these; the checks catch a bug before it
+# writes wrong numbers, so each must refuse and leave the inventory untouched.
+
+@pytest.mark.parametrize("operation", [release_stock, commit_sale, return_stock])
+@pytest.mark.parametrize("bad", [0, -1])
+def test_non_positive_quantities_are_refused(make_variant, operation, bad):
+    variant = make_variant(stock=10)
+    reserve_stock({variant.id: 2})
+    with pytest.raises(ValueError):
+        operation({variant.id: bad})
+    assert inventory_of(variant) == (10, 2)
+
+
+@pytest.mark.parametrize("operation", [release_stock, commit_sale, return_stock])
+def test_variant_without_inventory_row_is_refused(make_variant, operation):
+    present = make_variant(stock=10)
+    missing = make_variant(stock=5)
+    reserve_stock({present.id: 2, missing.id: 1})
+    Inventory.objects.filter(variant=missing).delete()
+
+    with pytest.raises(InventoryError):
+        operation({present.id: 1, missing.id: 1})
+    assert inventory_of(present) == (10, 2)              # nothing done for the row that exists either
 
 
 # --- History always matches the current numbers ---------------------------

@@ -8,7 +8,8 @@ import pytest
 from django.utils import timezone
 
 from discounts.models import DiscountCode, DiscountUsage
-from discounts.services import DiscountError, check_code, email_key, find_code, times_used
+from discounts.services import (DiscountError, check_code, email_key, find_code, times_used,
+                                times_used_by_customer)
 from orders.models import Order
 from shipping.models import ShippingMethod
 
@@ -155,6 +156,17 @@ def test_same_phone_with_a_new_email_is_the_same_customer():
     assert refusal(once, email="novi@example.com", phone="+381601234567") == "discount_already_used"
     assert refusal(once, email="novi@example.com", phone="+381609999999") is None
     assert refusal(once, email="novi@example.com") is None              # preview: no phone yet, email only
+
+
+def test_customer_uses_counted_by_phone_alone_or_not_at_all():
+    """A phone with no email still finds the customer; with neither there is nobody to count."""
+    once = code(usage_limit_per_email=1)
+    use(once, "marko@example.com", phone="+381601234567")
+
+    assert times_used_by_customer(once, phone="+381601234567") == 1
+    assert times_used_by_customer(once, phone="+381609999999") == 0
+    assert times_used_by_customer(once) == 0
+    assert refusal(once, email="") is None              # guest preview before typing anything
 
 
 def test_unlimited_code():

@@ -202,6 +202,17 @@ def test_cancelled_order_gives_the_use_back(shop):
     assert checkout(new_cart(shop), shop, "3930.00", code="JEDNOM").status_code == 201
 
 
+def test_confirmation_email_shows_a_free_shipping_code(shop, mailoutbox, django_capture_on_commit_callbacks):
+    DiscountCode.objects.create(code="DOSTAVA", type="free_shipping")
+    with django_capture_on_commit_callbacks(execute=True):
+        assert checkout(new_cart(shop), shop, "3980.00", code="DOSTAVA").status_code == 201
+
+    body = mailoutbox[0].body
+    assert "Kod DOSTAVA: besplatna dostava" in body
+    assert "Dostava: 0,00 RSD" in body
+    assert "Popust" not in body                          # no money off the goods, so no discount line
+
+
 def test_confirmation_email_shows_the_discount(shop, zima, mailoutbox, django_capture_on_commit_callbacks):
     with django_capture_on_commit_callbacks(execute=True):
         checkout(new_cart(shop), shop, "4032.00", code="ZIMA10")
