@@ -270,6 +270,16 @@ Not done: treating reuse of an old refresh token as theft and revoking all of th
 
 **Public auth endpoints ignore login cookies.** Register, login, Google login, refresh, logout, email verification, password reset and the deletion link have `authentication_classes = []`, so an expired access cookie can't turn them into a 401.
 
+**Registration says when an email is taken; we accept that.** Anyone can find out whether an email has an account here, because register answers "A user with this email already exists." Hiding it would mean the usual "check your inbox" flow for every signup, with an email to the existing owner instead, which is more code and a worse signup for real customers. For a clothing shop, knowing that someone has an account reveals little. The register throttle (10/hour per IP) keeps it slow to test lists of emails.
+
+The other endpoints don't add a second way in. Login gives one message for a wrong password and an unknown email, and Django runs the password hasher even for unknown emails, so the timing matches too. Password reset always answers "If an account with this email exists…". Resending verification needs a login.
+
+Smaller leaks we accept: checkout can answer `discount_already_used` or `too_many_open_orders`, which tells the sender something about that email's earlier orders. Both need a cart with real products and are throttled.
+
+One known gap: password reset sends the email during the request, so for an existing account the answer comes back noticeably slower (the SMTP round trip). Moving emails to a background task (see Deployment notes) closes this as well.
+
+Revisit if the shop ever sells something where being a customer is itself sensitive.
+
 ---
 
 ## Throttling
