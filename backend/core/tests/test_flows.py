@@ -8,6 +8,7 @@ next request needs. Nothing here calls a service directly; only the shop's start
 data (a product, a shipping method, staff accounts) is created in Python.
 """
 from decimal import Decimal
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 from django.contrib.auth.models import Group
@@ -48,6 +49,9 @@ class Browser:
 
     def patch(self, path, data, **headers):
         return self.client.patch(path, data, format="json", **self._headers(headers))
+
+    def delete(self, path, data=None, **headers):
+        return self.client.delete(path, data or {}, format="json", **self._headers(headers))
 
     def log_in(self, email, password=PASSWORD):
         response = self.post("/api/auth/login/", {"email": email, "password": password})
@@ -319,3 +323,114 @@ def test_returns_refunds_and_stock_history(shop):
     assert sum(m["quantity_change"] for m in history) == 4
     assert sorted(m["reason"] for m in history) == ["received", "reservation", "reservation", "return",
                                                     "sale", "sale"]
+
+
+# --- An account's life: reset, two devices, logout, deletion --------------------------------
+
+NEW_PASSWORD = "Jesenja-Kisa-2026"
+THIRD_PASSWORD = "Zimski-Vetar-2027"
+
+
+def login_cookies(browser):
+    """The values in the login cookies: what someone who copied them (malware, a shared computer) holds."""
+    return browser.client.cookies["access_token"].value, browser.client.cookies["refresh_token"].value
+
+
+def test_account_reset_sessions_logout_and_deletion(shop, mailoutbox, django_capture_on_commit_callbacks):
+    thief = APIClient()                    # never logs in: only uses tokens copied from the customer
+
+    def thief_reads_account(access):
+        return thief.get("/api/auth/me/", HTTP_AUTHORIZATION=f"Bearer {access}").status_code
+
+    def thief_refreshes(refresh):
+        return thief.post("/api/auth/token/refresh/", {"refresh": refresh}, format="json").status_code
+
+    # Registers on the laptop and orders.
+    laptop = Browser()
+    with django_capture_on_commit_callbacks(execute=True):
+        registered = laptop.post("/api/auth/register/", {"first_name": "Mila", "last_name": "Milić",
+                                                         "email": "mila@example.com", "password": PASSWORD})
+    assert registered.status_code == 201, registered.data
+    product = laptop.get("/api/products/majica/").data
+    size_m = next(v for v in product["variants"] if v["attributes"] == {"size": "M"})
+    assert laptop.post("/api/cart/items/", {"variant": size_m["id"]}).status_code == 200
+    cart = laptop.get("/api/cart/").data
+    method = laptop.get("/api/shipping-methods/").data[0]
+    total = laptop.post("/api/checkout/preview/", {"cart_id": cart["id"], "shipping_method": method["id"]})
+    placed = laptop.post("/api/checkout/", {
+        "cart_id": cart["id"], "phone": "060 1112223", "shipping_method": method["id"],
+        "shipping_address": ADDRESS, "expected_total": total.data["grand_total"],
+    })
+    assert placed.status_code == 201, placed.data
+    order_number = placed.data["order_number"]
+
+    # 1. Someone copies the laptop's tokens. The customer resets the password from the phone.
+    stolen_access, stolen_refresh = login_cookies(laptop)
+    assert thief_reads_account(stolen_access) == 200
+    phone = Browser()
+    assert phone.post("/api/auth/password-reset/", {"email": "mila@example.com"}).status_code == 200
+    link = next(line for line in mailoutbox[-1].body.splitlines() if "/reset-password?" in line)
+    query = parse_qs(urlsplit(link.strip()).query)
+    reset = {"uid": query["uid"][0], "token": query["token"][0], "password": NEW_PASSWORD}
+    confirmed = phone.post("/api/auth/password-reset/confirm/", reset)
+    assert confirmed.status_code == 200, confirmed.data
+    assert phone.post("/api/auth/password-reset/confirm/", reset).status_code == 400   # the link works once
+
+    assert thief_reads_account(stolen_access) == 401          # the password fingerprint no longer matches
+    assert thief_refreshes(stolen_refresh) == 401             # blacklisted by the reset
+    assert laptop.get("/api/auth/me/").status_code == 401     # the customer's own old session ends too
+    assert phone.post("/api/auth/login/", {"email": "mila@example.com", "password": PASSWORD}).status_code == 401
+    phone.log_in("mila@example.com", NEW_PASSWORD)
+
+    # 2. Rotation: each refresh replaces the refresh token, and the replaced one is dead.
+    replaced = login_cookies(phone)[1]
+    assert phone.post("/api/auth/token/refresh/").status_code == 200
+    assert login_cookies(phone)[1] != replaced
+    assert phone.get("/api/auth/me/").status_code == 200
+    assert thief_refreshes(replaced) == 401
+
+    # 3. Logged in on both devices; changing the password on the phone logs the laptop out.
+    laptop.log_in("mila@example.com", NEW_PASSWORD)
+    changed = phone.post("/api/auth/password-change/", {"old_password": NEW_PASSWORD,
+                                                        "new_password": THIRD_PASSWORD})
+    assert changed.status_code == 200, changed.data
+    assert phone.get("/api/auth/me/").status_code == 200      # this device got a fresh pair
+    assert laptop.get("/api/auth/me/").status_code == 401
+    assert laptop.post("/api/auth/token/refresh/").status_code == 401
+
+    # 4. Logout clears the cookies and kills the refresh token, even a copy of it.
+    phone_refresh = login_cookies(phone)[1]
+    assert phone.post("/api/auth/token/logout/").status_code == 200
+    assert phone.get("/api/auth/me/").status_code == 401
+    assert thief_refreshes(phone_refresh) == 401
+
+    # 5. Deleting the account needs the password, and nothing of the login survives it.
+    phone.log_in("mila@example.com", THIRD_PASSWORD)
+    last_access = login_cookies(phone)[0]
+    assert phone.delete("/api/auth/me/", {"password": NEW_PASSWORD}).status_code == 400
+    assert phone.delete("/api/auth/me/", {"password": THIRD_PASSWORD}).status_code == 204
+    assert login_cookies(phone) == ("", "")
+    assert thief_reads_account(last_access) == 401
+    assert Browser().post("/api/auth/login/", {"email": "mila@example.com",
+                                               "password": THIRD_PASSWORD}).status_code == 401
+
+    # 6. The order stays, with its own copy of the contact details, and the shop still ships it.
+    support = staff_browser(shop["Podrška"])
+    warehouse = staff_browser(shop["Magacin"])
+    order_url = f"/api/staff/orders/{order_number}/"
+    order = support.get(order_url).data
+    assert order["customer_account"] is None
+    assert (order["email"], order["phone"], order["shipping_address"]["full_name"]) == \
+        ("mila@example.com", "+381601112223", "Marko Petrović")
+    assert support.post(order_url + "confirm/").status_code == 200
+    assert warehouse.post(order_url + "pack/", {"fiscal_receipt_number": "FR-2026-0099"}).status_code == 200
+    with django_capture_on_commit_callbacks(execute=True):
+        assert warehouse.post(order_url + "ship/", {"tracking_number": "DE000000003RS"}).status_code == 200
+
+    # The shipped email now carries a guest link (the account page is gone), and it works.
+    shipped_mail = mailoutbox[-1]
+    assert shipped_mail.to == ["mila@example.com"]
+    link = next(line for line in shipped_mail.body.splitlines() if "/orders/guest#" in line)
+    seen = Browser().get("/api/orders/guest/", **{"X-Order-Token": link.strip().split("#", 1)[1]})
+    assert seen.status_code == 200, seen.data
+    assert (seen.data["order_number"], seen.data["status"]) == (order_number, "shipped")

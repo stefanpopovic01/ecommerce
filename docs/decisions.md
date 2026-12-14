@@ -164,6 +164,8 @@ Both numbers come from the environment, so a shop that sells in bulk can raise t
 
 **Customers never cancel.** They call or email the shop; staff cancel.
 
+**Deleting an account keeps its orders.** The user row goes, with its addresses, Google link and cart (its tokens are blacklisted first), but `Order.user` is `SET_NULL`: the shop still needs the order for accounting, returns and the fiscal receipt, and an open order still has to be shipped. So the order's own copy of the email, phone and addresses stays, and staff see it with no account (`customer_account: null`). This is personal data that outlives the account, kept because the records must be; how long, and when old orders could be anonymized, is a question for the client's accountant, not decided here. From then on the order counts as a guest order: emails sent after the deletion (shipped, cancelled) carry the guest link, which works, while the account link in the earlier confirmation email no longer leads anywhere. The end-to-end account flow test covers this.
+
 ---
 
 ## Staff order management
