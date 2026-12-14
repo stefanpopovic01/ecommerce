@@ -21,6 +21,7 @@ from .cookies import clear_auth_cookies, set_auth_cookies
 from .models import User, Address
 from .throttles import PasswordResetEmailThrottle
 from .services import get_or_create_google_user, send_verification_email, send_password_reset_email, reset_password, change_password, delete_account, send_account_deletion_email
+from .services import lock_refresh_token
 from .serializers import UserSerializer, RegisterSerializer, MyTokenObtainPairSerializer, DeleteAccountSerializer, GoogleLoginSerializer, VerifyEmailSerializer, PasswordResetRequestSerializer, PasswordResetConfirmSerializer, ChangePasswordSerializer
 from .serializers import AccountDeletionConfirmSerializer, AddressSerializer, RevokeCheckingTokenRefreshSerializer
 from .serializers import DetailResponseSerializer, TokenPairSerializer, UserResponseSerializer, CsrfTokenSerializer, RefreshTokenBodySerializer
@@ -100,7 +101,8 @@ class CookieTokenRefreshView(TokenRefreshView):
 
     A failed refresh returns 401 and deliberately does NOT clear the cookies.
     With two tabs refreshing at once, one succeeds and gets new cookies, the
-    other fails because its (same, old) token was just blacklisted. If that
+    other fails because its (same, old) token was just blacklisted (the row lock
+    in lock_refresh_token makes sure only one can win). If that
     failure cleared the cookies, it would delete the new ones and log the user out.
     """
     serializer_class = RevokeCheckingTokenRefreshSerializer
@@ -156,7 +158,10 @@ class LogoutView(APIView):
 
         if isinstance(raw_token, str) and raw_token:
             try:
-                RefreshToken(raw_token).blacklist()
+                with transaction.atomic():                # a refresh with this token at the same moment can't slip a new one out
+                    refresh = RefreshToken(raw_token)
+                    lock_refresh_token(refresh)
+                    refresh.blacklist()
             except TokenError:
                 pass  # already invalid or blacklisted: nothing left to revoke
 

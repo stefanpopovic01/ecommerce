@@ -242,7 +242,13 @@ What's left: a new email *and* a new phone number still gets through. Closing th
 
 **Refresh and logout live under `/api/auth/token/`, the refresh cookie's path.** The browser sends the refresh token to those two endpoints and nowhere else. That's why logout moved from `/api/auth/logout/` to `/api/auth/token/logout/`.
 
-**A failed refresh does not clear the cookies.** With two tabs refreshing at once, one gets new cookies and the other fails, because the token both sent was just blacklisted by rotation. If the failure cleared the cookies, it would delete the fresh ones and log the user out. The frontend treats a 401 from refresh as "logged out"; a dead refresh cookie is useless and expires on its own.
+**A failed refresh does not clear the cookies.** With two tabs refreshing at once, one gets new cookies and the other fails, because the token both sent was just blacklisted by rotation. If the failure cleared the cookies, it would delete the fresh ones and log the user out. A dead refresh cookie is useless and expires on its own.
+
+Frontend note: after a 401 from refresh, retry the original request once before showing "logged out". The losing tab's 401 usually means another tab just refreshed, and the browser already holds that tab's new cookies. Only if the retry also gets a 401 is the user really logged out.
+
+**A refresh token rotates only once, even when sent twice at the same moment.** simplejwt checks the blacklist, then a few queries later blacklists the old token and issues a new one, with no lock. Two requests with the same token could both pass the check and both get a new refresh token. That defeats rotation: an attacker with a copied token who refreshes at the same moment as the real user keeps a live token for 14 days. Refresh now runs in one transaction that first locks the token's `OutstandingToken` row (`select_for_update`, by `jti`) and checks the blacklist again after the lock (`lock_refresh_token` in `accounts/services.py`). The second request waits a few milliseconds and then gets a 401. Logout takes the same lock, so a refresh arriving while logout is blacklisting the token can't get a new one out. Only one row is locked, and only for that token, so there's no deadlock risk and no other user waits.
+
+Not done: treating reuse of an old refresh token as theft and revoking all of the user's tokens ("reuse detection"). simplejwt doesn't support it, and on flaky mobile networks, where a request is retried after its response was lost, it would log real users out. Worth revisiting if accounts ever hold something more valuable than order history.
 
 **Logout always succeeds.** It blacklists the refresh token if it can and always clears both cookies, even if the token is missing, expired or already blacklisted.
 

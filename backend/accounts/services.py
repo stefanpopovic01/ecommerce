@@ -10,6 +10,7 @@ from django.utils.http import urlsafe_base64_encode
 from django.contrib.auth.tokens import default_token_generator
 
 from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, OutstandingToken
+from rest_framework_simplejwt.settings import api_settings as jwt_settings
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from .models import OAuthAccount, User
@@ -103,6 +104,22 @@ def reset_password(user, new_password):
 
     for token in OutstandingToken.objects.filter(user=user):
         BlacklistedToken.objects.get_or_create(token=token)
+
+
+
+def lock_refresh_token(refresh):
+    """
+    Lock this refresh token's row until the transaction ends, then check it is still
+    not blacklisted. Call inside transaction.atomic, before rotating or blacklisting.
+
+    Without the lock, two requests with the same token can both pass simplejwt's
+    blacklist check before either writes the blacklist row, and both get a new
+    refresh token. With it, the second waits here until the first commits, then
+    finds the token blacklisted (TokenError -> 401).
+    """
+    refresh.outstand()                                  # login always creates the row; this covers any token without one
+    OutstandingToken.objects.select_for_update().get(jti=refresh[jwt_settings.JTI_CLAIM])
+    refresh.check_blacklist()                           # again, now that nobody else can be halfway through
 
 
 
