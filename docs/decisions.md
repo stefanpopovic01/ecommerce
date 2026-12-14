@@ -81,7 +81,7 @@ Add to it whenever a choice isn't obvious from the code.
 
 **Cart refusals carry a `code`, like checkout's.** `{"code", "detail"}` plus `available` or `max_quantity` where they apply: `unavailable`, `out_of_stock`, `not_enough_stock`, `over_limit` (the same words as a cart line's `issue`, so the frontend has one set of translations) and `cart_not_active` (reload the cart). The frontend translates by `code`; `detail` stays English, for developers. `code` is a required argument of `CartError`, so no refusal can go out without one. Still 400: the frontend acts on the code, not the status. Bad input (a quantity of 0, a missing field) keeps DRF's usual field errors.
 
-**Old carts are cleaned up daily.** `python manage.py cleanup_carts`: guest carts are abandoned after 30 days untouched, customer carts after 90, empty guest carts are deleted after 7 days, abandoned carts after 180. Converted carts are never touched. The age check is inside the UPDATE/DELETE itself, so a cart touched a moment ago is never caught.
+**Old carts are cleaned up daily.** `python manage.py cleanup_carts`: guest carts are abandoned after 30 days untouched, customer carts after 90, empty guest carts are deleted after 7 days, abandoned carts after 180. Converted carts are never touched. An abandoned cart is never reopened: a customer who comes back after 90 days gets a new, empty cart, because prices and stock have moved on by then; the old row stays only for statistics until it's deleted. The age check is inside the UPDATE/DELETE itself, so a cart touched a moment ago is never caught.
 
 ---
 

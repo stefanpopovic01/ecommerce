@@ -21,7 +21,7 @@ class Cart(models.Model):
     class Status(models.TextChoices):
         ACTIVE = "active", "Active"
         CONVERTED = "converted", "Converted"   # merged into a user's cart, or turned into an order
-        ABANDONED = "abandoned", "Abandoned"   # set by a cleanup job after long inactivity (later)
+        ABANDONED = "abandoned", "Abandoned"   # set by cleanup_carts after long inactivity; never reopened
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE,

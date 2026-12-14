@@ -5,10 +5,12 @@ Tidy up carts nobody is using. Run once a day (cron / scheduler on the server):
     python manage.py cleanup_carts --dry-run      # only print what would happen
 
 - guest carts untouched for 30 days      → abandoned
-- customer carts untouched for 90 days   → abandoned (the account may come back for them)
+- customer carts untouched for 90 days   → abandoned
 - empty guest carts older than 7 days    → deleted (someone added and removed everything)
 - abandoned carts older than 180 days    → deleted, with their items
 
+Abandoned carts are never reopened. Everything looks only at active carts, so a customer
+who comes back gets a new, empty cart; the old one stays only for statistics until it's deleted.
 Converted carts are never touched: they belong to orders.
 Carts hold no stock, so none of this frees or changes inventory.
 """
