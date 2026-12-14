@@ -1,7 +1,7 @@
 import pytest
 
 from accounts.models import User
-from accounts.tests.helpers import refresh_works, uid_and_token
+from accounts.tests.helpers import BROKEN_UIDS, refresh_works, uid_and_token
 from conftest import PASSWORD
 
 pytestmark = pytest.mark.django_db
@@ -108,6 +108,17 @@ def test_password_reset_rejects_weak_password(api_client, customer, mailoutbox):
     assert customer.check_password(PASSWORD)
 
 
+@pytest.mark.parametrize("uid", BROKEN_UIDS)
+def test_password_reset_confirm_with_broken_uid_is_400(api_client, customer, uid):
+    response = api_client.post(
+        "/api/auth/password-reset/confirm/", {"uid": uid, "token": "abc", "password": NEW_PASSWORD}, format="json"
+    )
+    assert response.status_code == 400
+    assert response.data == {"non_field_errors": ["Invalid or expired reset link."]}
+    customer.refresh_from_db()
+    assert customer.check_password(PASSWORD)
+
+
 def test_password_reset_not_sent_to_inactive_user(api_client, make_user, mailoutbox):
     user = make_user(is_active=False)
     api_client.post("/api/auth/password-reset/", {"email": user.email}, format="json")
@@ -149,6 +160,16 @@ def test_change_password_same_as_old_is_rejected(client_for, customer):
     )
     assert response.status_code == 400
     assert "new_password" in response.data
+
+
+def test_change_password_rejects_weak_password(client_for, customer):
+    response = client_for(customer).post(
+        "/api/auth/password-change/", {"old_password": PASSWORD, "new_password": "123"}, format="json"
+    )
+    assert response.status_code == 400
+    assert "new_password" in response.data
+    customer.refresh_from_db()
+    assert customer.check_password(PASSWORD)
 
 
 def test_change_password_refused_for_google_only_user(client_for, make_user):

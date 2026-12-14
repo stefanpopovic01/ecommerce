@@ -1,7 +1,7 @@
 import pytest
 
 from accounts.models import User
-from accounts.tests.helpers import refresh_works, uid_and_token
+from accounts.tests.helpers import BROKEN_UIDS, refresh_works, uid_and_token
 from conftest import PASSWORD
 
 pytestmark = pytest.mark.django_db
@@ -62,6 +62,29 @@ def test_deletion_link_rejects_tampered_token(api_client, client_for, google_onl
     uid, token = uid_and_token(mailoutbox[0])
 
     response = api_client.post("/api/auth/me/delete/confirm/", {"uid": uid, "token": token + "x"}, format="json")
+
+    assert response.status_code == 400
+    assert User.objects.filter(pk=google_only_user.pk).exists()
+
+
+@pytest.mark.parametrize("uid", BROKEN_UIDS)
+def test_deletion_link_with_broken_uid_is_400(api_client, google_only_user, uid):
+    response = api_client.post("/api/auth/me/delete/confirm/", {"uid": uid, "token": "abc"}, format="json")
+    assert response.status_code == 400
+    assert response.data == {"non_field_errors": ["Invalid or expired link."]}
+    assert User.objects.filter(pk=google_only_user.pk).exists()
+
+
+def test_deletion_link_stops_working_once_the_user_has_a_password(api_client, client_for, google_only_user,
+                                                                  mailoutbox):
+    """A password user deletes with their password (DELETE /me/), so a link sent while they had
+    none (e.g. before a password reset) no longer counts."""
+    client_for(google_only_user).post("/api/auth/me/delete/request/")
+    uid, token = uid_and_token(mailoutbox[0])
+    google_only_user.set_password(PASSWORD)
+    google_only_user.save()
+
+    response = api_client.post("/api/auth/me/delete/confirm/", {"uid": uid, "token": token}, format="json")
 
     assert response.status_code == 400
     assert User.objects.filter(pk=google_only_user.pk).exists()

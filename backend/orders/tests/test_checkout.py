@@ -10,7 +10,8 @@ from catalog.inventory import adjust_stock
 from catalog.models import Inventory, Product, StockMovement
 from catalog.services import create_product
 from orders.models import Order, OrderEvent, Payment
-from orders.services import CheckoutError, place_order
+from cart.services import merge_guest_cart
+from orders.services import CheckoutError, place_order, preview_totals
 from shipping.models import ShippingMethod
 
 pytestmark = pytest.mark.django_db
@@ -226,6 +227,37 @@ def test_delivery_without_address_refused(shop):
     with pytest.raises(CheckoutError) as e:
         checkout(guest_cart((shop["majica"], 1)), shop["delivery"], "2440.00", shipping_address={})
     assert e.value.code == "address_required"
+
+
+def test_billing_address_required(shop):
+    """The API fills billing from shipping when asked; the service still refuses an order without one."""
+    with pytest.raises(CheckoutError) as e:
+        checkout(guest_cart((shop["majica"], 1)), shop["delivery"], "2440.00", billing_address={})
+    assert e.value.code == "address_required"
+    assert not Order.objects.exists()
+
+
+def test_guest_cart_merged_into_an_account_is_refused(shop, make_user):
+    """Checkout left open in another tab after logging in: the guest cart is converted but has no
+    order. It must be refused, not ordered a second time next to the customer's own cart."""
+    cart = guest_cart((shop["majica"], 1))
+    merge_guest_cart(cart, make_user())
+
+    with pytest.raises(CheckoutError) as e:
+        checkout(cart, shop["delivery"], "2440.00")
+
+    assert e.value.code == "cart_not_active"
+    assert not Order.objects.exists()
+    assert stock(shop["majica"]) == (5, 0)
+
+
+def test_preview_of_a_cart_no_longer_active_is_refused(shop):
+    cart = guest_cart((shop["majica"], 1))
+    checkout(cart, shop["delivery"], "2440.00")                      # ordered in another tab
+
+    with pytest.raises(CheckoutError) as e:
+        preview_totals(cart_id=cart.pk, user=None, cart_token=cart.token, shipping_method_id=shop["delivery"].pk)
+    assert e.value.code == "cart_not_active"
 
 
 def test_abandoned_cart_refused(shop):

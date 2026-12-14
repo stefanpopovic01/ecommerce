@@ -1,8 +1,19 @@
 import re
+import uuid
 
+from django.utils.encoding import force_bytes
+from django.utils.http import urlsafe_base64_encode
 from rest_framework.test import APIClient
 
 LINK_RE = re.compile(r"uid=([^&\s]+)&token=([^\s]+)")
+
+# uids a link can arrive with after being cut, edited or made up. Each must be a 400 with the same
+# message as any other bad link, never a 500 or Django's own "is not a valid UUID".
+BROKEN_UIDS = [
+    "not-base64!!",                                        # doesn't decode
+    urlsafe_base64_encode(force_bytes("123")),             # decodes, but isn't a UUID
+    urlsafe_base64_encode(force_bytes(uuid.uuid4())),      # a UUID nobody has
+]
 
 
 def uid_and_token(message):
