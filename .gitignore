@@ -8,3 +8,7 @@
 
 # API schema: generate it (manage.py spectacular --file schema.yml) or fetch /api/schema/ in development
 backend/schema.yml
+
+# Coverage data and HTML report (pytest --cov)
+backend/.coverage
+backend/htmlcov/

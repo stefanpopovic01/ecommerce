@@ -1,0 +1,17 @@
+# Coverage settings for: pytest --cov
+# Branch coverage also reports an `if` whose other side never ran, not just lines.
+[run]
+branch = True
+source = .
+omit =
+    env/*
+    */migrations/*
+    */tests/*
+    conftest.py
+    manage.py
+    core/wsgi.py
+    core/asgi.py
+
+[report]
+skip_empty = True
+show_missing = True
