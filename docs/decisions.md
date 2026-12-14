@@ -314,7 +314,9 @@ Revisit if the shop ever sells something where being a customer is itself sensit
 
 **The Django admin login is limited too (10/hour per IP).** DRF throttles don't run in the admin, so `SuperuserAdminLoginForm` uses a DRF throttle class directly: same cache, same IP logic. Checked before the password, so a throttled attempt can't test a guess.
 
-**No per-account login lockout, no global limit for visitors.** Locking an account after failed logins would let anyone who knows a customer's email lock them out; with password validators and per-IP limits, slow distributed guessing is an accepted risk. Floods against public pages are the proxy's job (nginx `limit_req` or the host); in Django, CGNAT would hit real customers.
+**Failed logins are limited per account too (10/hour per email, across IPs).** Reverses the earlier "no per-account lockout": per-IP limits alone let someone with many IPs keep guessing one account, and staff accounts are worth that effort. Kept mild on purpose: only failures count; it's a sliding hour, not a permanent lock; it's checked before the password, so a refused attempt tests nothing; and a password reset clears it, which is the way back in for a customer someone locked out on purpose. An attacker who knows the email can still keep a customer locked out hour after hour; the answer to that is Turnstile, if it ever happens. Shared by the API login and the Django admin login form, so the guesses can't be split between them. In the admin, a staff member's right password counts as a failure too, because the form answers it like a wrong one. Unknown emails count the same way (no account enumeration), and the cache key is a hash of the email. The count is approximate under simultaneous requests, like DRF's throttles. (`accounts/login_limits.py`)
+
+**No global limit for visitors.** Floods against public pages are the proxy's job (Cloudflare, nginx `limit_req` or the host); in Django, CGNAT would hit real customers.
 
 ---
 

@@ -1,6 +1,7 @@
 from django.core.exceptions import ValidationError
 from unfold.forms import AuthenticationForm, UserChangeForm, UserCreationForm
 
+from . import login_limits
 from .throttles import AdminLoginThrottle
 
 from .models import User
@@ -32,10 +33,19 @@ class SuperuserAdminLoginForm(AuthenticationForm):
     """
 
     def clean(self):
-        # Before checking the password, so a throttled attempt can't test a guess.
-        if self.request is not None and not AdminLoginThrottle().allow_request(self.request, None):
+        # Both limits before checking the password, so a throttled attempt can't test a guess.
+        # The failed-login count per email is shared with the API login (accounts/login_limits.py).
+        email = self.cleaned_data.get("username")
+        if (self.request is not None and not AdminLoginThrottle().allow_request(self.request, None)) \
+                or login_limits.is_blocked(email):
             raise ValidationError("Too many login attempts. Try again later.", code="throttled")
-        return super().clean()
+        try:
+            return super().clean()
+        except ValidationError:
+            # Every refusal counts, a staff member's right password too: the form gives them the
+            # same error as a wrong password, and counting them differently would let the limit tell.
+            login_limits.record_failure(email)
+            raise
 
     def confirm_login_allowed(self, user):
         super().confirm_login_allowed(user)

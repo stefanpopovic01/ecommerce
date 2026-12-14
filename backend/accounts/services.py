@@ -13,6 +13,7 @@ from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, Ou
 from rest_framework_simplejwt.settings import api_settings as jwt_settings
 from rest_framework_simplejwt.tokens import RefreshToken
 
+from . import login_limits
 from .models import OAuthAccount, User
 from .tokens import email_verification_token, account_deletion_token
 
@@ -104,6 +105,9 @@ def reset_password(user, new_password):
 
     for token in OutstandingToken.objects.filter(user=user):
         BlacklistedToken.objects.get_or_create(token=token)
+
+    # Someone may have used up this email's failed logins on purpose; the reset is the way back in.
+    login_limits.clear(user.email)
 
 
 

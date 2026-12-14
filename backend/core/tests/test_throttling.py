@@ -18,8 +18,8 @@ pytestmark = pytest.mark.django_db
 LOGIN = "/api/auth/login/"
 
 
-def wrong_login(client, **extra):
-    return client.post(LOGIN, {"email": "kupac@example.com", "password": "wrong"}, **extra)
+def wrong_login(client, email="kupac@example.com", **extra):
+    return client.post(LOGIN, {"email": email, "password": "wrong"}, **extra)
 
 
 # --- Who is counted -------------------------------------------------------------
@@ -44,8 +44,9 @@ def test_behind_one_proxy_the_address_it_appended_counts(customer, settings):
         assert response.status_code == 401
 
     assert wrong_login(client, HTTP_X_FORWARDED_FOR="6.6.6.99, 203.0.113.5").status_code == 429
-    # A different real client behind the same proxy has its own count.
-    assert wrong_login(client, HTTP_X_FORWARDED_FOR="198.51.100.7").status_code == 401
+    # A different real client behind the same proxy has its own count. (Another email: kupac@
+    # has used up its failed logins, a separate limit, see accounts/tests/test_login_limits.py.)
+    assert wrong_login(client, "drugi@example.com", HTTP_X_FORWARDED_FOR="198.51.100.7").status_code == 401
 
 
 # --- Where the counts live ---------------------------------------------------------
@@ -60,8 +61,10 @@ def test_throttle_counts_live_in_the_database_cache(customer, settings):
 
     assert wrong_login(client).status_code == 429
     with connection.cursor() as cursor:
-        cursor.execute("SELECT count(*) FROM django_cache WHERE cache_key LIKE %s", ["%throttle_login%"])
-        assert cursor.fetchone()[0] == 1
+        cursor.execute("SELECT cache_key FROM django_cache WHERE cache_key LIKE %s", ["%throttle_login%"])
+        keys = [row[0] for row in cursor.fetchall()]
+    # Two counts: attempts from this IP, and failed logins for this email (accounts/login_limits.py).
+    assert len(keys) == 2 and sum("throttle_login_failures_" in key for key in keys) == 1
 
 
 # --- Endpoints that had no limit ----------------------------------------------------

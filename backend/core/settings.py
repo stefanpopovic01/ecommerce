@@ -239,6 +239,7 @@ REST_FRAMEWORK = {
     # (carrier-grade NAT), and a tight per-IP limit would lock out real buyers.
     "DEFAULT_THROTTLE_RATES": {
         "login": "10/min",                 # password and Google login share it
+        "login_failures": "10/hour",       # per email, across IPs; only failures count (accounts/login_limits.py)
         "token_refresh": "30/min",         # normal use: one refresh per 10 minutes per tab
         "register": "10/hour",
         "password_reset": "5/hour",        # per IP...

@@ -8,6 +8,7 @@ from django.utils import timezone
 from rest_framework.views import APIView
 from rest_framework import generics, status
 from rest_framework.viewsets import ModelViewSet
+from rest_framework.exceptions import AuthenticationFailed, Throttled
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.permissions import AllowAny, IsAuthenticated
@@ -16,6 +17,7 @@ from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 from drf_spectacular.utils import extend_schema
 
+from . import login_limits
 from .authentication import enforce_csrf
 from .cookies import clear_auth_cookies, set_auth_cookies
 from .models import User, Address
@@ -98,6 +100,9 @@ class MyTokenObtainPairView(TokenObtainPairView):
     account (login CSRF), and whatever they then saved would be the attacker's.
     simplejwt's base view already has authentication_classes = (), so a stale
     cookie can't block logging in.
+
+    Two limits: attempts per IP (the "login" throttle) and failed logins per email
+    (login_limits), so many IPs can't keep guessing one account's password.
     """
     serializer_class = MyTokenObtainPairSerializer
     throttle_classes = [ScopedRateThrottle] 
@@ -106,11 +111,18 @@ class MyTokenObtainPairView(TokenObtainPairView):
     @extend_schema(responses=UserResponseSerializer)
     def post(self, request, *args, **kwargs):
         enforce_csrf(request)
+        email = request.data.get("email") if isinstance(request.data, dict) else None
+        if login_limits.is_blocked(email):   # before the password check: a refused attempt tests no guess
+            raise Throttled(detail="Too many failed logins for this email. "
+                                   "Try again later, or reset your password.")
         serializer = self.get_serializer(data=request.data)
         try:
             serializer.is_valid(raise_exception=True)
         except TokenError as e:
             raise InvalidToken(e.args[0]) from e
+        except AuthenticationFailed:
+            login_limits.record_failure(email)   # wrong password, unknown email or inactive account
+            raise
 
         data = serializer.validated_data
         response = Response({"user": data["user"]})
