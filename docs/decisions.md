@@ -71,7 +71,7 @@ Add to it whenever a choice isn't obvious from the code.
 
 **Guest carts use a random token, not a session.** A guest cart is found by the `X-Cart-Token` header (32 random bytes, unguessable). The frontend stores it and sends it back. Logged-in customers don't need a token; their cart is found through their account, so it follows them across devices. CORS must allow the `X-Cart-Token` header.
 
-**Merging after login is an explicit call.** After login the frontend calls `POST /api/cart/merge/` with the guest token. Guest quantities are added to the customer's cart, capped at available stock (the customer's own quantities are never reduced), items no longer for sale are dropped, and the guest cart is marked `converted` so its token stops working. Calling it twice changes nothing. Kept out of the login view so login stays about authentication only.
+**Merging after login is an explicit call.** After login the frontend calls `POST /api/cart/merge/` with the guest token (after register too, which also logs in). Guest quantities are added to the customer's cart, capped at available stock (the customer's own quantities are never reduced), items no longer for sale are dropped, and the guest cart is marked `converted` so its token stops working. Calling it twice changes nothing. Kept out of the login view so login stays about authentication only.
 
 **One active cart per customer, enforced by the database.** A partial unique constraint (`user` where `status = 'active'`) plus a check that every cart has a user or a token. Old carts stay as `converted`/`abandoned` rows instead of being deleted.
 
@@ -250,7 +250,7 @@ What's left: a new email *and* a new phone number still gets through. Closing th
 
 **The frontend gets the CSRF token from `GET /api/auth/csrf/`.** It sets the `csrftoken` cookie and also returns the token in the body, so frontend code on `www.shop.rs` never has to read a cookie belonging to `api.shop.rs`. The frontend keeps it in memory and sends it as `X-CSRFToken`.
 
-**Login checks CSRF too (login CSRF).** Nobody is logged in yet, but without the check a hidden form on another site could log the visitor's browser into the attacker's account, and whatever the visitor saved (addresses, orders) would be readable by the attacker. Same for Google login.
+**Login checks CSRF too (login CSRF).** Nobody is logged in yet, but without the check a hidden form on another site could log the visitor's browser into the attacker's account, and whatever the visitor saved (addresses, orders) would be readable by the attacker. Same for Google login and register, which log the visitor in too.
 
 **Cookies are host-only by default.** Without `COOKIE_DOMAIN` only the API's own host receives them. Set it to `.shop.rs` only if the Next.js server ever needs the login for server-side rendering.
 
@@ -281,6 +281,8 @@ Not done: treating reuse of an old refresh token as theft and revoking all of th
 **Staff accounts can't be deleted by their owner, by any route.** `DELETE /me/` refused staff, but a staff member who signs in only with Google could request the deletion link and confirm it. Both the request and the confirmation now refuse staff (a link sent before they became staff stops working too). An administrator deactivates staff instead, which keeps their name on the orders and stock changes they made.
 
 **Public auth endpoints ignore login cookies.** Register, login, Google login, refresh, logout, email verification, password reset and the deletion link have `authentication_classes = []`, so an expired access cookie can't turn them into a 401.
+
+**Registering logs the customer in.** Register sets the same cookies as login and returns `{"user": ...}`. Login never required a verified email, so making the customer log in again right after registering protected nothing; it cost a second request, counted against the login throttle, and could leave a new account behind an error if that second request failed. Google login already worked this way. The verification email still goes out, and verifying stays optional. Frontend: fetch the CSRF token before register (as before login), then call `POST /api/cart/merge/` with the guest token, as after login.
 
 **Registration says when an email is taken; we accept that.** Anyone can find out whether an email has an account here, because register answers "A user with this email already exists." Hiding it would mean the usual "check your inbox" flow for every signup, with an email to the existing owner instead, which is more code and a worse signup for real customers. For a clothing shop, knowing that someone has an account reveals little. The register throttle (10/hour per IP) keeps it slow to test lists of emails.
 

@@ -11,6 +11,7 @@ from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from accounts.cookies import clear_auth_cookies, set_auth_cookies
+from accounts.models import User
 from accounts.tests.helpers import refresh_works
 from conftest import PASSWORD
 
@@ -259,6 +260,42 @@ def test_google_login_without_csrf_token_is_refused(browser, db, monkeypatch):
     allowed = browser.post("/api/auth/google/", {"credential": "fake"}, format="json", HTTP_X_CSRFTOKEN=csrf)
     assert allowed.status_code == 200
     assert allowed.cookies["access_token"].value
+
+
+# --- Register ---------------------------------------------------------------
+
+REGISTER = "/api/auth/register/"
+NEW_CUSTOMER = {"first_name": "Ana", "last_name": "Anić", "email": "ana@example.com", "password": PASSWORD}
+
+
+def test_register_without_csrf_token_is_refused(browser, db):
+    """Register sets login cookies, so it needs the same login-CSRF defence as login."""
+    response = browser.post(REGISTER, NEW_CUSTOMER, format="json")
+
+    assert response.status_code == 403
+    assert "access_token" not in response.cookies
+    assert not User.objects.filter(email="ana@example.com").exists()
+
+
+def test_register_logs_the_customer_in(browser, db, mailoutbox, django_capture_on_commit_callbacks):
+    csrf = get_csrf_token(browser)
+
+    with django_capture_on_commit_callbacks(execute=True):
+        response = browser.post(REGISTER, NEW_CUSTOMER, format="json", HTTP_X_CSRFTOKEN=csrf)
+
+    assert response.status_code == 201
+    assert set(response.data) == {"user"}
+    assert response.data["user"]["email"] == "ana@example.com"
+    assert response.data["user"]["email_verified_at"] is None
+    assert response.cookies["access_token"]["httponly"]
+    assert response.cookies["refresh_token"]["path"] == "/api/auth/token/"
+    assert len(mailoutbox) == 1  # the verification email still goes out
+
+    # The cookies are a real login: /me works and the refresh token rotates.
+    me = browser.get(ME)
+    assert me.status_code == 200
+    assert me.data["email"] == "ana@example.com"
+    assert browser.post(REFRESH, HTTP_X_CSRFTOKEN=csrf).status_code == 200
 
 
 def test_stale_cookie_does_not_block_public_endpoints(browser, customer):

@@ -50,12 +50,35 @@ class CsrfTokenView(APIView):
 
 
 class RegisterView(generics.CreateAPIView):
+    """Create a customer account and log them in: cookies like login, the body has only the user.
+
+    The customer doesn't have to log in again right after registering; an unverified
+    account can already log in anyway, so a second step would protect nothing.
+    CSRF is checked for the same reason as on login: this endpoint sets login
+    cookies, so another site must not be able to log the visitor's browser into
+    an account the attacker just created (login CSRF).
+    """
     queryset = User.objects.all()
     serializer_class = RegisterSerializer
     authentication_classes = []  # public: a stale login cookie must not turn this into a 401
     permission_classes = [AllowAny]
-    throttle_classes = [ScopedRateThrottle] 
+    throttle_classes = [ScopedRateThrottle]
     throttle_scope = "register"
+
+    @extend_schema(responses={201: UserResponseSerializer})
+    def post(self, request, *args, **kwargs):
+        enforce_csrf(request)
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        self.perform_create(serializer)
+        user = serializer.instance
+
+        refresh = RefreshToken.for_user(user)
+        response = Response(
+            {"user": UserSerializer(user, context={"request": request}).data},
+            status=status.HTTP_201_CREATED,
+        )
+        return set_auth_cookies(response, refresh.access_token, refresh)
 
     def perform_create(self, serializer):
         user = serializer.save()
