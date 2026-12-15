@@ -1,0 +1,17 @@
+# Ruff as a security linter only: the "S" rules, Ruff's version of Bandit's checks
+# (raw SQL from strings, mark_safe, eval/pickle, subprocess, weak hashes, hardcoded
+# secrets, requests without a timeout...). Run: ruff check
+# A finding is fixed, or marked `# noqa: S<number>` with the reason on the same line.
+# Why: docs/decisions.md, "Dependencies".
+
+target-version = "py315"
+extend-exclude = ["env", "*/migrations/*"]
+
+[lint]
+select = ["S"]
+
+# Tests assert, and use made-up passwords and tokens on purpose. Only these four rules
+# are off there; every other security rule still applies to tests.
+[lint.per-file-ignores]
+"**/tests/*" = ["S101", "S105", "S106", "S107"]
+"conftest.py" = ["S101", "S105", "S106", "S107"]

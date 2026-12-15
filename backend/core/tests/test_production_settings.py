@@ -69,7 +69,8 @@ print(json.dumps({
 
 def run(args, **env_overrides):
     env = {**os.environ, "DJANGO_SETTINGS_MODULE": "core.settings", **env_overrides}
-    return subprocess.run([sys.executable, *args], cwd=BACKEND, env=env, capture_output=True, text=True)
+    # This Python, with arguments written in the test: no outside input reaches the command.
+    return subprocess.run([sys.executable, *args], cwd=BACKEND, env=env, capture_output=True, text=True)  # noqa: S603
 
 
 def settings_under(**env_overrides):

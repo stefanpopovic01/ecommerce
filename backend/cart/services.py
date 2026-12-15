@@ -11,7 +11,7 @@ from catalog.models import Product, ProductVariant
 
 from .models import Cart, CartItem, new_cart_token
 
-CART_TOKEN_HEADER = "X-Cart-Token"
+CART_TOKEN_HEADER = "X-Cart-Token"  # noqa: S105 - a header name, not a secret
 
 
 class CartError(Exception):

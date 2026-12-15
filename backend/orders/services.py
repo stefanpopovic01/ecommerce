@@ -338,7 +338,7 @@ def _primary_image(variant):
 
 # --- Guest access -------------------------------------------------------------------
 
-GUEST_TOKEN_SALT = "orders.guest-access"
+GUEST_TOKEN_SALT = "orders.guest-access"  # noqa: S105 - a signing label; the secret is SECRET_KEY
 
 
 def make_guest_token(order):

@@ -165,7 +165,8 @@ def test_scrub_event_redacts_plain_messages_and_drops_extra():
 def test_scrub_event_drops_sql_breadcrumbs_already_in_the_event():
     """before_breadcrumb drops SQL when it's recorded; before_send must drop it too, not pass it on."""
     event = {"breadcrumbs": {"values": [
-        {"category": "query", "message": f"SELECT * FROM accounts_user WHERE email = '{EMAIL}'"},
+        # Never executed: a fake SQL breadcrumb the scrubber must drop.
+        {"category": "query", "message": f"SELECT * FROM accounts_user WHERE email = '{EMAIL}'"},  # noqa: S608
         {"category": "accounts", "message": f"sent to {EMAIL}", "data": {"to": EMAIL}},
     ]}}
 

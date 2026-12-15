@@ -1,0 +1,142 @@
+# Continuous integration: check the backend on a fresh machine, the way we check it by hand.
+# Runs on every push to main and every pull request; the dependency audit also runs weekly.
+# Results: the repository's Actions tab, and a check mark or cross next to each commit.
+# Why and what: docs/decisions.md, "Dependencies".
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "17 6 * * 1"   # Mondays 06:17 UTC: vulnerabilities get published while the code sits still
+  workflow_dispatch:        # a "Run workflow" button in the Actions tab
+
+# The token GitHub gives each job can read the code and nothing else: a compromised
+# step can't push commits or change the repository's settings.
+permissions:
+  contents: read
+
+# A newer push to the same branch cancels the run that's still going for the older one.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: backend
+
+jobs:
+  tests:
+    if: github.event_name != 'schedule'   # the weekly run is only for the audit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+
+    # A real PostgreSQL next to the job, the same major version as in development:
+    # locking and constraints behave differently on anything else.
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: ecom
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+
+    # Development values, as in .env.example. All fake: the tests never contact an
+    # outside service (email goes to Django's test outbox, Google and Cloudinary are
+    # faked), so no real secret is stored in GitHub.
+    env:
+      SECRET_KEY: ci-only-not-a-secret-for-tests
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/ecom
+      CLOUDINARY_URL: cloudinary://000000000000000:ci-fake-secret@ci-fake-cloud
+      GOOGLE_CLIENT_ID: ci-fake.apps.googleusercontent.com
+      DEFAULT_FROM_EMAIL: Prodavnica <prodaja@example.rs>
+      FRONTEND_URL: http://localhost:3000
+      DASHBOARD_URL: http://localhost:3000
+      FRONTEND_ORIGINS: http://localhost:3000
+      EMAIL_BACKEND: console
+      DEBUG: "True"
+      COOKIE_SECURE: "False"
+
+    steps:
+      # Actions are pinned to an exact commit, not a tag: a tag can be moved to other code.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
+        with:
+          persist-credentials: false   # don't leave the token in .git/config for later steps
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0   # v7.1.0
+        with:
+          python-version: "3.15"
+          cache: pip
+          cache-dependency-path: backend/requirements*.txt
+
+      # Hashes only in the production file (docs/decisions.md): pip demands hashes for every
+      # file in a command once one has them, so the two files are installed separately.
+      - name: Install dependencies
+        run: |
+          pip install --require-hashes -r requirements.txt
+          pip install -r requirements-dev.txt
+
+      # Seconds, so it runs first: a finding fails the run before the long test suite.
+      - name: Security linter (Ruff, rules in ruff.toml)
+        run: ruff check --output-format github
+
+      - name: Django system checks
+        run: python manage.py check --fail-level WARNING
+
+      - name: No model change without its migration
+        run: python manage.py makemigrations --check --dry-run
+
+      - name: API schema is valid
+        run: python manage.py spectacular --validate --fail-on-warn --file /dev/null
+
+      # The production settings, so nobody weakens one unnoticed. Fake values again.
+      - name: Production settings pass check --deploy
+        env:
+          DEBUG: "False"
+          COOKIE_SECURE: "True"
+          SECRET_KEY: ci-only-not-a-secret-2KvixLlQVs-O2tHk-mZ8_3-j0FACpEblCAsDa_YExbj2w3o1ABC3YA
+          ALLOWED_HOSTS: api.example.rs
+          FRONTEND_URL: https://www.example.rs
+          DASHBOARD_URL: https://admin.example.rs
+          FRONTEND_ORIGINS: https://www.example.rs,https://admin.example.rs
+          EMAIL_BACKEND: smtp
+          EMAIL_HOST: smtp.example.rs
+          EMAIL_HOST_USER: ci-fake
+          EMAIL_HOST_PASSWORD: ci-fake
+          ADMIN_URL: ci-upravljanje-7k3m/
+          SENTRY_DSN: https://ci-fake@o0.ingest.example.invalid/0   # .invalid never resolves; check sends nothing
+          SENTRY_ENVIRONMENT: ci
+        run: python manage.py check --deploy --fail-level WARNING
+
+      # Random order, as locally. A failure's log starts with "Using --randomly-seed=...":
+      # run pytest with that seed to get the same order.
+      - name: Tests
+        run: pytest --create-db -p no:cacheprovider --cov --cov-report=term
+
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0   # v7.1.0
+        with:
+          python-version: "3.15"
+          cache: pip
+          cache-dependency-path: backend/requirements*.txt
+
+      - name: Install pip-audit
+        run: pip install -r requirements-dev.txt
+
+      # One file at a time, for the same reason as the install above.
+      - name: Known vulnerabilities in production packages
+        run: pip-audit -r requirements.txt
+
+      - name: Known vulnerabilities in development tools
+        run: pip-audit -r requirements-dev.txt

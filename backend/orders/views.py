@@ -153,7 +153,7 @@ class MyOrderDetailView(RetrieveAPIView):
         return Order.objects.filter(user=self.request.user).prefetch_related("items")
 
 
-ORDER_TOKEN_HEADER = "X-Order-Token"
+ORDER_TOKEN_HEADER = "X-Order-Token"  # noqa: S105 - a header name, not a secret
 
 
 class GuestOrderView(APIView):

@@ -388,12 +388,17 @@ Revisit if the shop ever sells something where being a customer is itself sensit
 
 **Upgrading a package:** `pip-compile --generate-hashes --upgrade-package <name> requirements.in`, then `pip-compile requirements-dev.in` and `pip-sync requirements.txt requirements-dev.txt`, then the tests. The diff shows only that package's lines.
 
-**Later, not now.** Dependabot (or Renovate) on GitHub to open a pull request when a pinned package has a security release; `pip-audit` in CI once there is CI. Django 6.1 is not a long-term support release: move to 6.2 LTS when it comes out (April 2027 if Django keeps its schedule) for about three years of security fixes without minor upgrades.
+**CI checks every push on a fresh machine (`.github/workflows/ci.yml`).** GitHub Actions, on every push to `main`, every pull request, and weekly. The tests job runs what we run by hand: install (production file with hashes, then the dev file; separately, because pip demands hashes for every file in a command once one has them), `check`, `makemigrations --check`, the schema validation, `check --deploy` with production-like values, and the whole suite with coverage, on PostgreSQL 18 like development. The audit job runs `pip-audit` on each file; it also runs on Monday mornings, because advisories get published while the code sits still. Every value in the workflow is fake: the tests reach no outside service, so no real secret is stored in GitHub. The job's token can only read the code, and the actions are pinned to a commit, not a tag that could be moved. CI only reports: it doesn't deploy, and with pushes straight to `main` it can't block one. Deploy only commits with a green check.
+
+**A security linter runs on every push: Ruff with only its `S` rules** (`backend/ruff.toml`), Ruff's version of Bandit's checks: SQL built from strings, `mark_safe`, `eval`/`pickle`, `subprocess`, weak hashes, `random` where `secrets` belongs, hardcoded secrets, requests without a timeout. Ruff rather than Bandit: the same checks, faster, and the same tool can later lint style too. The first run (December 2026) found nothing to fix in the app code. Its findings were all false positives, each decided once: tests may `assert` and use made-up passwords and tokens (`S101`, `S105`–`S107` off in test folders only, every other rule still applies there), and five lines carry `# noqa: <rule>` with the reason next to it (two header names and the guest token's signing salt, which aren't secrets; a `subprocess` call and a fake SQL string in tests). A new finding is fixed, or marked the same way with its reason. Pinned `~=0.17.7`: Ruff is pre-1.0, so a new minor version can add rules and is a deliberate upgrade.
+
+**Later, not now.** Dependabot (or Renovate) on GitHub to open a pull request when a pinned package has a security release, and to update the pinned actions. Django 6.1 is not a long-term support release: move to 6.2 LTS when it comes out (April 2027 if Django keeps its schedule) for about three years of security fixes without minor upgrades.
 
 ---
 
 ## Deployment notes
 
+- Deploy only a commit with a green CI check (the repository's Actions tab).
 - Install with `pip install --require-hashes -r requirements.txt` (never `requirements-dev.txt`). Run `pip-audit -r requirements.txt` before each deploy.
 - Generate a new `SECRET_KEY` on the server (`python -c 'import secrets; print(secrets.token_urlsafe(50))'`); rotate with `SECRET_KEY_FALLBACKS` (see Production settings).
 - Run `python manage.py check --deploy` with the server's environment before going live.

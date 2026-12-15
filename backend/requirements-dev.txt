@@ -98,6 +98,8 @@ requests==2.34.2
     #   pip-audit
 rich==15.0.0
     # via pip-audit
+ruff==0.17.7
+    # via -r requirements-dev.in
 sortedcontainers==2.4.0
     # via cyclonedx-python-lib
 tomli==2.5.0
