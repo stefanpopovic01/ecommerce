@@ -20,6 +20,7 @@ from drf_spectacular.utils import extend_schema
 from . import login_limits
 from .authentication import enforce_csrf
 from .cookies import clear_auth_cookies, set_auth_cookies
+from .mail import EMAIL_NOT_SENT_RESPONSE, send_or_503
 from .models import User, Address
 from .throttles import PasswordResetEmailThrottle
 from .services import get_or_create_google_user, send_verification_email, send_password_reset_email, reset_password, change_password, delete_account, send_account_deletion_email
@@ -296,12 +297,12 @@ class ResendVerificationEmailView(APIView):
     throttle_classes = [ScopedRateThrottle] 
     throttle_scope = "email_verification"
 
-    @extend_schema(request=None, responses=DetailResponseSerializer)
+    @extend_schema(request=None, responses={200: DetailResponseSerializer, 503: EMAIL_NOT_SENT_RESPONSE})
     def post(self, request):
         if request.user.email_verified_at is not None:
             return Response({"detail": "Email already verified."}, status=status.HTTP_400_BAD_REQUEST)
 
-        send_verification_email(request.user)
+        send_or_503(send_verification_email, request.user)
         return Response({"detail": "Verification email sent."})
 
 
@@ -376,7 +377,7 @@ class AccountDeletionRequestView(APIView):
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "account_deletion"
 
-    @extend_schema(request=None, responses=DetailResponseSerializer)
+    @extend_schema(request=None, responses={200: DetailResponseSerializer, 503: EMAIL_NOT_SENT_RESPONSE})
     def post(self, request):
         if request.user.is_staff:  # same rule as DELETE /me/: an administrator removes staff accounts
             return Response(
@@ -388,7 +389,7 @@ class AccountDeletionRequestView(APIView):
                 {"detail": "Confirm deletion with your password instead."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
-        send_account_deletion_email(request.user)
+        send_or_503(send_account_deletion_email, request.user)
         return Response({"detail": "A confirmation link was sent to your email."})
 
 

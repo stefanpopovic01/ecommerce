@@ -9,6 +9,7 @@ from core.permissions import StrictModelPermissions
 
 from rest_framework import status
 from rest_framework.decorators import action
+from drf_spectacular.utils import extend_schema
 from rest_framework.response import Response
 
 from core.permissions import require_perm
@@ -22,6 +23,8 @@ from .staff_serializers import (
     SetGroupsSerializer
 )
 
+from .mail import EMAIL_NOT_SENT_RESPONSE, send_or_503
+from .serializers import DetailResponseSerializer
 from .services import invite_staff, blacklist_all_tokens, send_password_reset_email, send_verification_email, set_staff_groups
 
 class StaffMeView(generics.RetrieveAPIView):
@@ -102,20 +105,22 @@ class StaffUserViewSet(viewsets.ModelViewSet):
 
         return Response(StaffUserDetailSerializer(user).data)
 
+    @extend_schema(responses={200: DetailResponseSerializer, 503: EMAIL_NOT_SENT_RESPONSE})
     @action(detail=True, methods=["post"], url_path="send-password-reset", permission_classes=[IsAdminUser, require_perm("accounts.change_user")])
     def send_password_reset(self, request, pk=None):
         user = self.get_object()
         if not user.is_active:
             return Response({"detail": "User is deactivated."}, status=status.HTTP_400_BAD_REQUEST)
 
-        send_password_reset_email(user)
+        send_or_503(send_password_reset_email, user)
 
         return Response({"detail": "Password reset email sent."})
 
+    @extend_schema(responses={200: DetailResponseSerializer, 503: EMAIL_NOT_SENT_RESPONSE})
     @action(detail=True, methods=["post"], url_path="resend-verification", permission_classes=[IsAdminUser, require_perm("accounts.change_user")])
     def resend_verification(self, request, pk=None):
         user = self.get_object()
         if user.email_verified_at is not None:
             return Response({"detail": "Email already verified."}, status=status.HTTP_400_BAD_REQUEST)
-        send_verification_email(user)
+        send_or_503(send_verification_email, user)
         return Response({"detail": "Verification email sent."})

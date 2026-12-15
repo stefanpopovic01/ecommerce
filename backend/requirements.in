@@ -22,3 +22,4 @@ psycopg[binary]~=3.3.6
 cloudinary~=1.46.3
 google-auth[requests]~=2.62.0
 sentry-sdk~=3.1.0
+gunicorn~=27.0.1                # serves the app in production (never runserver)

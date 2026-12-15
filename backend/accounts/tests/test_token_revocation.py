@@ -49,6 +49,18 @@ def test_access_token_refused_after_password_reset(client_for, customer):
     assert refused_because_password_changed(client.get(ME))
 
 
+def test_password_reset_also_blacklists_every_earlier_refresh_token(customer):
+    """A second lock behind the fingerprint. A refresh request can't show it (the fingerprint
+    refuses the old token first), so the blacklist rows are checked directly: if the
+    fingerprint check were ever turned off, the old refresh tokens must still be dead."""
+    phone, laptop = RefreshToken.for_user(customer), RefreshToken.for_user(customer)
+
+    reset_password(customer, NEW_PASSWORD)
+
+    blacklisted = set(BlacklistedToken.objects.values_list("token__jti", flat=True))
+    assert {phone["jti"], laptop["jti"]} <= blacklisted
+
+
 def test_access_cookie_refused_after_password_change(customer):
     browser = APIClient(enforce_csrf_checks=True)
     browser.cookies["access_token"] = str(RefreshToken.for_user(customer).access_token)
