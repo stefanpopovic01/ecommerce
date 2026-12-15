@@ -1,6 +1,6 @@
 # Decisions
 
-Why the backend is built the way it is. One entry per decision: what we chose, and why.
+Why the shop (backend and frontends) is built the way it is. One entry per decision: what we chose, and why.
 Add to it whenever a choice isn't obvious from the code.
 
 ---
@@ -396,6 +396,24 @@ Revisit if the shop ever sells something where being a customer is itself sensit
 
 ---
 
+## Frontend
+
+**Two frontends: the shop in Next.js, the staff dashboard in React with Vite.** The shop needs search engines and link previews (Facebook, Instagram, WhatsApp, Viber) to see products, and those previews never run JavaScript, so its public pages are rendered on the server. The client's WooCommerce pages are already in Google; a JavaScript-only shop would risk those rankings. The dashboard sits behind a login and needs no SEO, so it's a plain single-page app, built with what's quickest. Separate apps also mean a dashboard change can't break the shop's build. (`frontend/storefront`, later `frontend/dashboard`.)
+
+**Public pages are rendered on the server; personal pages run in the browser.** Home, categories, product pages and search are server components that ask Django directly (no CORS, no cookies) and are cached with `revalidate`: a request after the interval gets the cached page and triggers a rebuild in the background, and if Django is down then, the last good page stays. Cart, checkout, login and account run in the browser and call the API with its httpOnly cookies and the CSRF token, exactly as the backend was built for, so the Next server never handles a login (see "Cookies are host-only by default").
+
+**API types are generated from the backend's OpenAPI schema.** `openapi.yaml` (written by `manage.py spectacular`) → `openapi-typescript` → `src/lib/api/schema.d.ts`, used by `openapi-fetch`. After an API change both are regenerated and committed, and TypeScript shows every place in the shop that no longer matches. The types are only as current as the last regeneration.
+
+**Prices stay decimal strings.** The API sends `"1990.00"`, because floats can't hold money exactly. The shop only formats them for display (`Intl.NumberFormat("sr-RS")`); totals always come from the backend.
+
+**Plain CSS with CSS Modules, not Tailwind.** It's what the developer knows and reviews best, it's built into Next and works with server components (unlike CSS-in-JS). Consistency comes from design variables in `globals.css` (spacing, type, colours), which every component uses instead of one-off values.
+
+**ESLint 9, not the template's 10.** `create-next-app` installs ESLint 10, but three plugins in Next's config (import, jsx-a11y, react) declare support only up to 9: it worked, but outside their declared support and with a warning on every install. Next's config accepts 9. Move to 10 when the plugins declare it.
+
+**Node 22, set in `package.json` `engines`,** which Vercel reads to pick the version. `create-next-app` ran with Next's telemetry off; turn it off on a machine with `npx next telemetry disable`.
+
+---
+
 ## Deployment notes
 
 - Deploy only a commit with a green CI check (the repository's Actions tab).
@@ -414,4 +432,5 @@ Revisit if the shop ever sells something where being a customer is itself sensit
 - Use a transactional email provider on the client's domain (Brevo, Postmark, Amazon SES…), not a personal Gmail: set `EMAIL_HOST`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD` and `DEFAULT_FROM_EMAIL`, no code change.
 - Pick a new `ADMIN_URL`; the example one is in the public repository.
 - Schedule `cleanup_carts` to run daily.
+- The shop on Vercel: Root Directory `frontend/storefront`, `NEXT_PUBLIC_API_URL` set to the production API. Use the client's subdomain (`www.`), not `*.vercel.app`: the login cookies are `SameSite=Lax`, and a `vercel.app` address is a different site from the API, so the browser wouldn't send them. The build fetches from the API (cached pages are first built then), so the API must be up when deploying the shop; if it isn't, the build fails and the previous deployment stays live. Vercel's free plan is for non-commercial use: a client's shop needs a paid plan.
 - One Cloudinary account per client, never shared between shops. Attaching an image only checks the `products/` folder, and deleting it deletes the file on Cloudinary, so in a shared account one shop's staff could attach and then delete another shop's images. Separate accounts also keep keys, billing and storage apart.
