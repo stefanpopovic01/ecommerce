@@ -167,6 +167,30 @@ def test_missing_required_value_stops_startup(name):
     assert f"{name} is not set" in result.stderr
 
 
+CLOUDINARY_FROM_DOTENV = """
+import json, os
+# What happens when CLOUDINARY_URL comes from .env: `import cloudinary` runs before
+# settings read the file, so the variable isn't in the environment yet at import.
+os.environ.pop("CLOUDINARY_URL", None)
+settings_module = os.environ.pop("DJANGO_SETTINGS_MODULE")  # cloudinary reads settings at import
+import cloudinary
+os.environ["CLOUDINARY_URL"] = "cloudinary://test-key:test-secret@test-cloud"
+os.environ["DJANGO_SETTINGS_MODULE"] = settings_module
+import django
+django.setup()
+c = cloudinary.config()
+print(json.dumps([c.cloud_name, c.api_key, c.api_secret, c.secure]))
+"""
+
+
+def test_cloudinary_reads_its_url_even_when_imported_first():
+    """Without this, image URLs had no cloud name and upload signatures no secret."""
+    result = run(["-c", CLOUDINARY_FROM_DOTENV])
+
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout.strip().splitlines()[-1]) == ["test-cloud", "test-key", "test-secret", True]
+
+
 def test_console_email_needs_no_smtp_server():
     no_smtp = {"EMAIL_BACKEND": "console", "EMAIL_HOST": "", "EMAIL_HOST_USER": "", "EMAIL_HOST_PASSWORD": ""}
     result = run(["manage.py", "check"], **{**PRODUCTION, **no_smtp})

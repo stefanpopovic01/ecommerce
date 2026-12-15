@@ -49,6 +49,10 @@ Add to it whenever a choice isn't obvious from the code.
 
 **Collection pages keep the order staff chose.** Products in a collection carry a position, and `?collection=` sorts by it by default. The filter uses `Exists()`/`Subquery()` rather than a join, so price and stock totals stay correct.
 
+**The starter catalog can be loaded on production, once.** `seed_catalog` fills a database that has no products and refuses as soon as there is any product, so the first run on a fresh server fills it and every later run, by mistake or not, changes nothing. There's no setting to switch it off afterwards, so nobody can forget to. Only `--reset` deletes, and it refuses whenever `DEBUG` is False. Nothing runs the command automatically; it's typed by hand once. Photos upload before anything is deleted or written, and reset plus seed run in one transaction, so a failed upload or error leaves the old catalog as it was. Each photo gets a fixed Cloudinary `public_id` with `overwrite=False`, so seeding again reuses the file instead of storing copies. When a client's real products arrive, the starter products are archived or removed deliberately, not with `--reset`.
+
+**The catalog data is separate from the command.** `catalog/seed_data.py` holds only data, so a shop in another niche gets its own catalog by replacing that file. Attribute keys are stored the way the shop shows them (`"Zapremina"`, `"Tip kože"`), so the storefront prints them as labels without knowing the niche. Starter photos come from Unsplash (free for commercial use) and must show no real brand: a product page showing someone else's logo is misleading, and the Unsplash license doesn't cover trademarks in a photo.
+
 ---
 
 ## Staff groups
@@ -398,7 +402,7 @@ Revisit if the shop ever sells something where being a customer is itself sensit
 
 ## Frontend
 
-**Two frontends: the shop in Next.js, the staff dashboard in React with Vite.** The shop needs search engines and link previews (Facebook, Instagram, WhatsApp, Viber) to see products, and those previews never run JavaScript, so its public pages are rendered on the server. The client's WooCommerce pages are already in Google; a JavaScript-only shop would risk those rankings. The dashboard sits behind a login and needs no SEO, so it's a plain single-page app, built with what's quickest. Separate apps also mean a dashboard change can't break the shop's build. (`frontend/storefront`, later `frontend/dashboard`.)
+**Two frontends: the shop in Next.js, the staff dashboard in React with Vite.** The shop needs search engines and link previews (Facebook, Instagram, WhatsApp, Viber) to see products, and those previews never run JavaScript, so its public pages are rendered on the server. Google can run JavaScript, but later and less reliably than it reads HTML, and a new shop needs every page indexed. The dashboard sits behind a login and needs no SEO, so it's a plain single-page app, built with what's quickest. Separate apps also mean a dashboard change can't break the shop's build. (`frontend/storefront`, later `frontend/dashboard`.)
 
 **Public pages are rendered on the server; personal pages run in the browser.** Home, categories, product pages and search are server components that ask Django directly (no CORS, no cookies) and are cached with `revalidate`: a request after the interval gets the cached page and triggers a rebuild in the background, and if Django is down then, the last good page stays. Cart, checkout, login and account run in the browser and call the API with its httpOnly cookies and the CSRF token, exactly as the backend was built for, so the Next server never handles a login (see "Cookies are host-only by default").
 

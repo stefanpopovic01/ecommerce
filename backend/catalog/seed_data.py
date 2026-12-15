@@ -1,0 +1,435 @@
+"""
+The starter catalog that `manage.py seed_catalog` loads: a skincare shop.
+
+Plain data, no logic, so another shop gets its own catalog by replacing this file.
+Attribute keys are written as the shop shows them ("Zapremina", "Tip kože"), so the
+storefront can print them as labels without knowing the niche.
+
+Photos are from Unsplash (free for commercial use, no attribution required). Each is
+(unsplash photo id, image path on images.unsplash.com, photographer) and is uploaded to
+Cloudinary on the first seed. Every one was checked to show no real brand.
+"""
+from decimal import Decimal
+
+# (name, slug) -> subcategories. A top-level category with no children is a leaf.
+CATEGORIES = {
+    ("Nega lica", "nega-lica"): [
+        ("Čišćenje", "ciscenje"),
+        ("Serumi i ulja", "serumi-i-ulja"),
+        ("Kreme", "kreme"),
+        ("Maske", "maske"),
+    ],
+    ("Nega tela", "nega-tela"): [],
+    ("Setovi", "setovi"): [],
+}
+
+# slug -> (name, description, product slugs in display order)
+COLLECTIONS = {
+    "najprodavanije": ("Najprodavanije", "Proizvodi kojima se kupci najčešće vraćaju.", [
+        "serum-sa-vitaminom-c", "hijaluronski-serum", "nocna-krema-sa-ceramidima",
+        "nezni-gel-za-umivanje", "serum-sa-niacinamidom",
+    ]),
+    "pokloni": ("Pokloni", "Setovi i omiljeni proizvodi koji se lepo poklanjaju.", [
+        "set-jutarnji-ritual", "set-vecernji-ritual", "ulje-za-lice-od-sipka", "krema-za-ruke",
+    ]),
+}
+
+
+def volume(sku, ml, price, stock, compare_at_price=None):
+    """One variant per bottle size."""
+    return {
+        "sku": sku,
+        "price": Decimal(price),
+        "compare_at_price": Decimal(compare_at_price) if compare_at_price else None,
+        "attributes": {"Zapremina": f"{ml} ml"},
+        "stock": stock,
+    }
+
+
+def single(sku, price, stock, compare_at_price=None):
+    """A product sold in one form only: no options to choose."""
+    return {
+        "sku": sku,
+        "price": Decimal(price),
+        "compare_at_price": Decimal(compare_at_price) if compare_at_price else None,
+        "stock": stock,
+    }
+
+
+PRODUCTS = [
+    dict(
+        name="Hijaluronski serum",
+        slug="hijaluronski-serum",
+        category="serumi-i-ulja",
+        description=(
+            "Lagani serum sa tri veličine molekula hijaluronske kiseline koji vlaži površinu kože "
+            "i dublje slojeve. Brzo se upija, ne ostavlja lepljiv trag i lepo se slaže sa kremom "
+            "i šminkom. Koža je posle nanošenja punija, mekša i sveža tokom celog dana."
+        ),
+        attributes={
+            "Tip kože": "Sve vrste kože, posebno suva i dehidrirana",
+            "Ključni sastojci": "Hijaluronska kiselina 2%, pantenol, aloja vera",
+            "Upotreba": "Ujutru i uveče nanesite 3–4 kapi na blago vlažnu kožu, pa nastavite kremom.",
+        },
+        variants=[volume("HS-30", 30, "2690.00", 24), volume("HS-50", 50, "3790.00", 12)],
+        images=[
+            ("Yt-PlvbOGGs", "photo-1793100123538-396050d9f5c1", "Nataliya Melnychuk",
+             "Hijaluronski serum u bočici od ćilibarnog stakla na kamenu"),
+            ("hjNVMbblw5Q", "photo-1793539267095-5798946eea27", "Nataliya Melnychuk",
+             "Kapaljke sa providnom teksturom seruma"),
+        ],
+    ),
+    dict(
+        name="Serum sa vitaminom C 15%",
+        slug="serum-sa-vitaminom-c",
+        category="serumi-i-ulja",
+        description=(
+            "Stabilan oblik vitamina C u koncentraciji od 15%, uz vitamin E i ferulinsku kiselinu. "
+            "Ujednačava ten, posvetljuje tamne fleke i daje koži zdrav sjaj. Pakovan u tamno staklo "
+            "koje ga štiti od svetlosti."
+        ),
+        attributes={
+            "Tip kože": "Sve vrste kože, posebno umorna koža neujednačenog tena",
+            "Ključni sastojci": "Vitamin C 15%, vitamin E, ferulinska kiselina",
+            "Upotreba": "Ujutru 3–4 kapi na čistu kožu, pre kreme. Obavezno nastavite zaštitom od sunca.",
+        },
+        variants=[single("VC-30", "3490.00", 18, compare_at_price="4190.00")],
+        images=[
+            ("07gLfXI4W08", "photo-1793100123518-03651c9c40d0", "Nataliya Melnychuk",
+             "Serum sa vitaminom C u bočici od ćilibarnog stakla"),
+            ("uXif92ihrKw", "photo-1793539267097-48798960eed1", "Nataliya Melnychuk",
+             "Kap seruma sa kapaljke iznad bočice"),
+        ],
+    ),
+    dict(
+        name="Serum sa niacinamidom 10%",
+        slug="serum-sa-niacinamidom",
+        category="serumi-i-ulja",
+        description=(
+            "Niacinamid i cink za kožu koja se brzo masti. Smiruje crvenilo, sužava izgled pora i "
+            "uravnotežuje sjaj, a pritom ne isušuje. Dobar izbor za svakodnevnu upotrebu, ujutru i uveče."
+        ),
+        attributes={
+            "Tip kože": "Masna, mešovita i koža sklona nepravilnostima",
+            "Ključni sastojci": "Niacinamid 10%, cink PCA 1%",
+            "Upotreba": "Nanesite nekoliko kapi na čistu kožu ujutru i/ili uveče, pre kreme.",
+        },
+        variants=[single("NI-30", "2490.00", 30)],
+        images=[
+            ("j7AuEdr36W8", "photo-1793100123514-0396f06a0474", "Nataliya Melnychuk",
+             "Serum sa niacinamidom u ćilibarnoj bočici na sunčevoj svetlosti"),
+        ],
+    ),
+    dict(
+        name="Noćni serum sa retinolom 0,3%",
+        slug="nocni-serum-sa-retinolom",
+        category="serumi-i-ulja",
+        description=(
+            "Blaga koncentracija retinola za one koji tek počinju. Podstiče obnavljanje kože tokom "
+            "noći, ublažava sitne bore i čini teksturu glađom. Skvalan i ceramidi umanjuju suvoću "
+            "koja ume da prati retinol."
+        ),
+        attributes={
+            "Tip kože": "Normalna, mešovita i zrela koža",
+            "Ključni sastojci": "Retinol 0,3%, skvalan, ceramidi",
+            "Upotreba": "Uveče, 2–3 puta nedeljno na početku. Tokom dana koristite zaštitu od sunca.",
+        },
+        variants=[single("RT-30", "3890.00", 3)],  # low stock on purpose
+        images=[
+            ("GDSNp1RJyLE", "photo-1608571424237-381e6b43a2a7", "Kadarius Seegars",
+             "Noćni serum u visokoj ćilibarnoj bočici sa kapaljkom"),
+        ],
+    ),
+    dict(
+        name="Peptidni serum za čvrstinu",
+        slug="peptidni-serum",
+        category="serumi-i-ulja",
+        description=(
+            "Kompleks peptida i hijaluronske kiseline koji pomaže koži da izgleda čvršće i "
+            "elastičnije. Svilenkasta tekstura, bez mirisa, nežan i za osetljivu kožu."
+        ),
+        attributes={
+            "Tip kože": "Sve vrste kože, posebno zrela koža",
+            "Ključni sastojci": "Matriksil peptidi, hijaluronska kiselina, glicerin",
+            "Upotreba": "Ujutru i uveče, posle čišćenja, a pre kreme.",
+        },
+        variants=[single("PP-30", "3990.00", 14)],
+        images=[
+            ("GjJZ5HBl2qQ", "photo-1713768704571-6aeb0d0e5105", "Point Normal",
+             "Peptidni serum u bočici sa kapaljkom na toploj pozadini"),
+        ],
+    ),
+    dict(
+        name="Ulje za lice od šipka",
+        slug="ulje-za-lice-od-sipka",
+        category="serumi-i-ulja",
+        description=(
+            "Hladno ceđeno ulje semenki šipka, prirodno bogato vitaminom A i masnim kiselinama. "
+            "Hrani suvu kožu, vraća joj mekoću i ujednačava ten. Nekoliko kapi je dovoljno."
+        ),
+        attributes={
+            "Tip kože": "Suva i zrela koža",
+            "Ključni sastojci": "Organsko ulje šipka 100%",
+            "Upotreba": "Uveče 2–3 kapi zagrejte među dlanovima i utisnite u kožu, kao poslednji korak.",
+        },
+        variants=[single("US-30", "2890.00", 16)],
+        images=[
+            ("io6vt4rAFo0", "photo-1707539160277-e39464517645", "George Dagerotip",
+             "Ulje za lice u staklenoj bočici pored suvih vlati trave"),
+        ],
+    ),
+    dict(
+        name="Hidratantna esencija",
+        slug="hidratantna-esencija",
+        category="serumi-i-ulja",
+        description=(
+            "Vodenasta esencija koja priprema kožu za serum i kremu. Odmah osvežava, vraća vlagu i "
+            "pomaže da sledeći koraci nege bolje deluju."
+        ),
+        attributes={
+            "Tip kože": "Sve vrste kože",
+            "Ključni sastojci": "Fermentisani ekstrakt pirinča, beta-glukan, pantenol",
+            "Upotreba": "Posle čišćenja utapkajte nekoliko kapi dlanovima u kožu.",
+        },
+        variants=[single("HE-100", "2290.00", 20)],
+        images=[
+            ("GAL50cPHhBs", "photo-1743309026555-97f545a08490", "East Graphic",
+             "Bočica esencije položena u pesak"),
+        ],
+    ),
+    dict(
+        name="Nežni gel za umivanje",
+        slug="nezni-gel-za-umivanje",
+        category="ciscenje",
+        description=(
+            "Blagi gel koji uklanja nečistoće i višak sebuma, a ne narušava zaštitnu barijeru kože. "
+            "Bez sulfata, sa pH vrednošću prilagođenom koži. Posle umivanja koža je čista, ali ne zateže."
+        ),
+        attributes={
+            "Tip kože": "Sve vrste kože, uključujući osetljivu",
+            "Ključni sastojci": "Blagi surfaktanti iz kokosa, alantoin, ekstrakt kamilice",
+            "Upotreba": "Ujutru i uveče umasirajte u vlažnu kožu, pa isperite mlakom vodom.",
+        },
+        variants=[volume("GU-150", 150, "1490.00", 40), volume("GU-300", 300, "2390.00", 22)],
+        images=[
+            ("IuFv48CsWxk", "photo-1707539159841-40a0db23ddc6", "George Dagerotip",
+             "Gel za umivanje u bočici sa pumpicom na terakota pozadini"),
+        ],
+    ),
+    dict(
+        name="Balzam za skidanje šminke",
+        slug="balzam-za-skidanje-sminke",
+        category="ciscenje",
+        description=(
+            "Čvrst balzam koji se u dodiru sa kožom topi u ulje i lako skida šminku, i onu vodootpornu. "
+            "Sa vodom prelazi u mleko i ispira se bez masnog traga. Idealan prvi korak večernjeg čišćenja."
+        ),
+        attributes={
+            "Tip kože": "Sve vrste kože",
+            "Ključni sastojci": "Ulje jojobe, ulje semenki suncokreta, vitamin E",
+            "Upotreba": "Umasirajte u suvu kožu, dodajte malo vode, pa isperite. Nastavite gelom za umivanje.",
+        },
+        variants=[single("BS-100", "2190.00", 15)],
+        images=[
+            ("T3QEVAjPDnU", "photo-1737007516314-27508948ab4e", "Bharath Kumar",
+             "Tuba i teglica balzama od recikliranog kartona na belom postamentu"),
+        ],
+    ),
+    dict(
+        name="Lagani dnevni fluid",
+        slug="lagani-dnevni-fluid",
+        category="kreme",
+        description=(
+            "Lagana dnevna hidratacija u obliku fluida. Upija se za nekoliko sekundi, ostavlja mat "
+            "završnicu i odlična je podloga za šminku."
+        ),
+        attributes={
+            "Tip kože": "Normalna, mešovita i masna koža",
+            "Ključni sastojci": "Skvalan, niacinamid, hijaluronska kiselina",
+            "Upotreba": "Ujutru na čistu kožu, posle seruma.",
+        },
+        variants=[single("DF-50", "2990.00", 20)],
+        images=[
+            ("-M8j8jxrhvU", "photo-1621770522713-8b47c60a6227", "montatip lilitsanong",
+             "Dnevni fluid u bočici sa pumpicom u igri senki"),
+        ],
+    ),
+    dict(
+        name="Noćna krema sa ceramidima",
+        slug="nocna-krema-sa-ceramidima",
+        category="kreme",
+        description=(
+            "Bogata, a ne teška noćna krema koja obnavlja zaštitnu barijeru kože dok spavate. "
+            "Ujutru je koža mekša, smirenija i vidno odmornija."
+        ),
+        attributes={
+            "Tip kože": "Normalna, suva i osetljiva koža",
+            "Ključni sastojci": "Ceramidi, šea puter, holesterol, pantenol",
+            "Upotreba": "Uveče nanesite na lice i vrat kao poslednji korak nege.",
+        },
+        variants=[single("NK-50", "3490.00", 17)],
+        images=[
+            ("JX-WwUTCOWQ", "photo-1654967102743-53295f5a7142", "CRYSTALWEED cannabis",
+             "Ruke drže otvorenu teglicu bele kreme"),
+        ],
+    ),
+    dict(
+        name="Krema za predeo oko očiju",
+        slug="krema-za-oci",
+        category="kreme",
+        description=(
+            "Nežna krema za tanku kožu oko očiju. Kofein ublažava podočnjake, a peptidi i "
+            "hijaluronska kiselina zaglađuju sitne linije."
+        ),
+        attributes={
+            "Tip kože": "Sve vrste kože",
+            "Ključni sastojci": "Kofein, peptidi, hijaluronska kiselina",
+            "Upotreba": "Ujutru i uveče domalim prstom utapkajte malu količinu oko očiju.",
+        },
+        variants=[single("KO-15", "2690.00", 0)],  # sold out on purpose
+        images=[
+            ("Xp0bTCLD07k", "photo-1712168044214-f5a272c23a5b", "Point Normal",
+             "Dve bele tube kreme na postamentu boje breskve"),
+        ],
+    ),
+    dict(
+        name="Hidratantna maska za spavanje",
+        slug="maska-za-spavanje",
+        category="maske",
+        description=(
+            "Kremasti gel koji se nanosi pre spavanja i radi celu noć. Ujutru je koža puna vlage, "
+            "glatka i blistava, kao posle dobrog sna."
+        ),
+        attributes={
+            "Tip kože": "Sve vrste kože, posebno suva i dehidrirana",
+            "Ključni sastojci": "Hijaluronska kiselina, ekstrakt lubenice, pantenol",
+            "Upotreba": "2–3 puta nedeljno uveče nanesite tanak sloj umesto kreme. Ujutru isperite.",
+        },
+        variants=[single("MS-75", "2590.00", 12)],
+        images=[
+            ("4uN0JxJGRQE", "photo-1638609927040-8a7e97cd9d6a", "Birgith Roosipuu",
+             "Bela tuba maske na razmazanoj kremastoj teksturi"),
+        ],
+    ),
+    dict(
+        name="Glinena maska sa kaolinom",
+        slug="glinena-maska",
+        category="maske",
+        description=(
+            "Maska od kaolina i zelene gline koja upija višak sebuma i dubinski čisti pore, "
+            "a ne isušuje kožu. Posle deset minuta koža je sveža, mat i ujednačena."
+        ),
+        attributes={
+            "Tip kože": "Masna i mešovita koža",
+            "Ključni sastojci": "Kaolin, zelena glina, ekstrakt čajnog drveta",
+            "Upotreba": "1–2 puta nedeljno nanesite na čistu kožu, ostavite 10 minuta i isperite.",
+        },
+        variants=[single("GM-75", "1990.00", 25)],
+        images=[
+            ("fl4xra3RgkM", "photo-1675016340494-2612c5f2599f", "Jennie Razumnaya",
+             "Tamna staklena tegla maske na peškiru"),
+            ("VoptJHM7tVQ", "photo-1676829369502-b53e28b64bdd", "bader photographer",
+             "Tekstura zelene glinene maske izbliza"),
+        ],
+    ),
+    dict(
+        name="Krema za ruke sa šea puterom",
+        slug="krema-za-ruke",
+        category="nega-tela",
+        description=(
+            "Hranljiva krema za ruke koja se brzo upija i ne ostavlja masan trag. Šea puter i "
+            "glicerin čuvaju ruke mekim i kad su često u vodi."
+        ),
+        attributes={
+            "Tip kože": "Suva koža ruku",
+            "Ključni sastojci": "Šea puter, glicerin, alantoin",
+            "Upotreba": "Nanesite koliko god puta je potrebno tokom dana.",
+        },
+        variants=[single("KR-50", "990.00", 60)],
+        images=[
+            ("paN-5NCLxvQ", "photo-1638609927252-9982beed7af8", "Birgith Roosipuu",
+             "Bela tuba kreme za ruke pored pampas trave"),
+        ],
+    ),
+    dict(
+        name="Losion za telo",
+        slug="losion-za-telo",
+        category="nega-tela",
+        description=(
+            "Lagan losion za svakodnevnu negu celog tela. Neguje i omekšava kožu, brzo se upija "
+            "i ostavlja diskretan, topao miris."
+        ),
+        attributes={
+            "Tip kože": "Sve vrste kože",
+            "Ključni sastojci": "Šea puter, ulje slatkog badema, vitamin E",
+            "Upotreba": "Posle tuširanja nanesite na čistu kožu kružnim pokretima.",
+        },
+        variants=[volume("LT-250", 250, "1890.00", 30), volume("LT-500", 500, "2990.00", 10)],
+        images=[
+            ("LtGwgq7r_mc", "photo-1597931752949-98c74b5b159f", "Sincerely Media",
+             "Bela bočica losiona sa pumpicom na lanenoj tkanini"),
+        ],
+    ),
+    dict(
+        name="Suvo ulje za telo",
+        slug="suvo-ulje-za-telo",
+        category="nega-tela",
+        description=(
+            "Ulje u spreju koje se upija gotovo trenutno i ostavlja kožu satenski mekom, bez masnog "
+            "traga. Može i na kosu, za sjaj krajeva."
+        ),
+        attributes={
+            "Tip kože": "Sve vrste kože",
+            "Ključni sastojci": "Ulje kamelije, skvalan, ulje jojobe",
+            "Upotreba": "Raspršite po vlažnoj ili suvoj koži i umasirajte.",
+        },
+        variants=[single("SU-100", "2790.00", 14)],
+        images=[
+            ("-0HOlq0IdEU", "photo-1794159574145-ae32afe2d2d6", "Anna Khromova",
+             "Ćilibarna bočica ulja sa sprejom u kupatilu"),
+        ],
+    ),
+    dict(
+        name="Set Jutarnji ritual",
+        slug="set-jutarnji-ritual",
+        category="setovi",
+        description=(
+            "Sve što vam treba za jutro: Nežni gel za umivanje (150 ml), Serum sa vitaminom C 15% "
+            "i Lagani dnevni fluid. U setu jeftinije nego pojedinačno."
+        ),
+        attributes={"Sadržaj": "Gel za umivanje 150 ml, serum sa vitaminom C 30 ml, dnevni fluid 50 ml"},
+        variants=[single("SET-JR", "6990.00", 8, compare_at_price="7970.00")],
+        images=[
+            ("LKfL-XZnoOg", "photo-1793539267230-fb7484cb5806", "Nataliya Melnychuk",
+             "Nekoliko ćilibarnih bočica u toploj jutarnjoj svetlosti"),
+        ],
+    ),
+    dict(
+        name="Set Večernji ritual",
+        slug="set-vecernji-ritual",
+        category="setovi",
+        description=(
+            "Tri koraka za veče: Balzam za skidanje šminke, Noćni serum sa retinolom 0,3% i Noćna "
+            "krema sa ceramidima. U setu jeftinije nego pojedinačno."
+        ),
+        attributes={"Sadržaj": "Balzam za skidanje šminke 100 ml, retinol serum 30 ml, noćna krema 50 ml"},
+        variants=[single("SET-VR", "8490.00", 6, compare_at_price="9570.00")],
+        images=[
+            ("2WKkEgGBKRk", "photo-1631389930295-7a266ef8df35", "pmv chamara",
+             "Kolekcija tamnih staklenih bočica i grančica"),
+        ],
+    ),
+    dict(
+        name="Fluid sa zaštitom SPF 50",
+        slug="fluid-spf-50",
+        category="kreme",
+        status="draft",  # coming soon: must never appear in the shop
+        description="Lagana dnevna zaštita od sunca, bez belog traga. Uskoro u ponudi.",
+        attributes={"Tip kože": "Sve vrste kože"},
+        variants=[single("SPF-50", "2790.00", 0)],
+        images=[
+            ("iRmS3Q5Qvbg", "photo-1638609927043-3eed02fdd24b", "Birgith Roosipuu",
+             "Bela tuba pored pampas trave na svetloj pozadini"),
+        ],
+    ),
+]

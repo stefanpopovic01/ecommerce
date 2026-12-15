@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 from datetime import timedelta
 
@@ -47,7 +48,12 @@ DEBUG = env.bool("DEBUG", default=False)
 # list, Django allows localhost by itself.
 ALLOWED_HOSTS = env.list("ALLOWED_HOSTS", default=[])
 
-cloudinary.config(cloudinary_url=required("CLOUDINARY_URL"), secure=True)
+# The Cloudinary SDK reads CLOUDINARY_URL from the environment once, at `import cloudinary`,
+# which runs above, before .env is read. config(cloudinary_url=...) doesn't parse the URL
+# (it would just store it under that name), so put it in the environment and re-read.
+os.environ["CLOUDINARY_URL"] = required("CLOUDINARY_URL")
+cloudinary.reset_config()
+cloudinary.config(secure=True)
 
 # Application definition
 
