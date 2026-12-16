@@ -19,14 +19,32 @@ import styles from "./page.module.css";
 // page of the API holds, so it decides how many page links there are.
 const PAGE_SIZE = 25;
 
-export async function generateMetadata({ params }: PageProps<"/kategorija/[slug]">): Promise<Metadata> {
+export async function generateMetadata({ params, searchParams }: PageProps<"/kategorija/[slug]">): Promise<Metadata> {
   const { slug } = await params;
   const category = await getCategory(slug);
   if (!category) return {};
+
+  const metadata: Metadata = {
+    title: category.name,
+    alternates: { canonical: canonicalPath(slug, await searchParams) },
+  };
   // No description in the admin: leave the key out, so the shop's own description from the
   // layout is kept. (Setting it to undefined would remove the description altogether.)
-  if (!category.description) return { title: category.name };
-  return { title: category.name, description: category.description };
+  if (category.description) metadata.description = category.description;
+  return metadata;
+}
+
+/**
+ * The address search engines should list for this view. Sorted and filtered views only
+ * rearrange or narrow the category's products, so they all point to the plain category,
+ * and Google doesn't count every combination as a copy. Page 2, 3... hold other products,
+ * so they keep their own address.
+ */
+function canonicalPath(slug: string, query: Record<string, string | string[] | undefined>): string {
+  const page = pageNumber(query.page) ?? 1;
+  const rearranged = findSort(query.sort) !== DEFAULT_SORT || hasFilters(readFilters(query));
+  if (rearranged || page === 1) return categoryHref(slug);
+  return withQuery(categoryHref(slug), { page: String(page) });
 }
 
 /**

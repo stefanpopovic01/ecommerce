@@ -4,6 +4,7 @@ import { Manrope } from "next/font/google";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { shop } from "@/config/shop";
+import { SITE_URL } from "@/lib/site";
 
 import "./theme.css";
 import "./globals.css";
@@ -18,6 +19,8 @@ const manrope = Manrope({
 });
 
 export const metadata: Metadata = {
+  // Lets pages give paths where a full address is needed (canonical: "/kategorija/kreme").
+  metadataBase: SITE_URL,
   // A page sets only its own title ("Serumi"); the template adds the shop's name.
   title: { default: shop.name, template: `%s | ${shop.name}` },
   description: shop.description,
