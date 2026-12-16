@@ -1,3 +1,5 @@
+/* A product listing page (category, collection): heading, filters, grid, empty states. */
+
 .page {
   padding-block: var(--space-8) var(--space-9);
 }

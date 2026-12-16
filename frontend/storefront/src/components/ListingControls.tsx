@@ -3,13 +3,14 @@
 import { useRouter } from "next/navigation";
 
 import type { Filters } from "@/lib/filters";
-import { DEFAULT_SORT, SORT_OPTIONS } from "@/lib/sorting";
+import type { SortOption } from "@/lib/sorting";
 import { withQuery } from "@/lib/url";
 
 import styles from "./ListingControls.module.css";
 
 type Props = {
   action: string; // the listing's address, e.g. "/kategorija/nega-lica"
+  sortOptions: readonly SortOption[]; // this listing's sorts; the first is its default
   sort: string; // the sort being shown, e.g. "cena-rastuce"
   filters: Filters; // the filters being shown
 };
@@ -23,7 +24,7 @@ type Props = {
  *
  * Without JavaScript it's still a plain GET form that works, just with a button press.
  */
-export function ListingControls({ action, sort, filters }: Props) {
+export function ListingControls({ action, sortOptions, sort, filters }: Props) {
   const router = useRouter();
 
   function submit(form: HTMLFormElement) {
@@ -32,7 +33,7 @@ export function ListingControls({ action, sort, filters }: Props) {
     const params: Record<string, string> = {};
     for (const [name, value] of new FormData(form)) {
       if (typeof value !== "string" || value === "") continue;
-      if (name === "sort" && value === DEFAULT_SORT.value) continue;
+      if (name === "sort" && value === sortOptions[0].value) continue;
       params[name] = value;
     }
     router.push(withQuery(action, params), { scroll: false });
@@ -94,7 +95,7 @@ export function ListingControls({ action, sort, filters }: Props) {
       <label className={styles.sort}>
         Sortiraj
         <select name="sort" defaultValue={sort} className={styles.select}>
-          {SORT_OPTIONS.map((option) => (
+          {sortOptions.map((option) => (
             <option key={option.value} value={option.value}>
               {option.label}
             </option>

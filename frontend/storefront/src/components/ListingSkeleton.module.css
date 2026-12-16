@@ -18,6 +18,13 @@
   height: calc(var(--text-2xl) * 1.1);
 }
 
+/* As in Listing.module.css: one line of text under the heading. */
+.description {
+  width: min(28rem, 85%);
+  height: var(--text-base);
+  margin-top: calc(var(--space-3) + (var(--leading-body) - 1) * var(--text-base) / 2);
+}
+
 .pills {
   display: flex;
   flex-wrap: wrap;

@@ -63,9 +63,26 @@ export const getCategory = cache(async (slug: string) => {
   return data;
 });
 
+/**
+ * One collection's name and description, for its page. Like getCategory: cache() shares
+ * the request between the title and the page, an unknown slug gives null, any other
+ * failure throws.
+ */
+export const getCollection = cache(async (slug: string) => {
+  const { data, response } = await api.GET("/api/collections/{slug}/", { params: { path: { slug } } });
+  if (response.status === 404) return null;
+  if (!data) throw new Error(`GET /api/collections/${slug}/ failed with ${response.status}`);
+  return data;
+});
+
 /** Where a category's products are listed. One place, so every link agrees. */
 export function categoryHref(slug: string): string {
   return `/kategorija/${slug}`;
+}
+
+/** Where a collection's products are listed. */
+export function collectionHref(slug: string): string {
+  return `/kolekcija/${slug}`;
 }
 
 /** A product's page. */
