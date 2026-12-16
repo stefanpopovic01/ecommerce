@@ -5077,6 +5077,7 @@ components:
           format: decimal
           pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
           readOnly: true
+          nullable: true
         in_stock:
           type: boolean
           readOnly: true

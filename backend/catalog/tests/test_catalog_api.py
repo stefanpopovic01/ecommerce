@@ -7,6 +7,7 @@ The query-count tests lock in performance: if a later change adds an N+1 query
 from decimal import Decimal
 
 import pytest
+from drf_spectacular.generators import SchemaGenerator
 from rest_framework.test import APIClient
 
 from catalog.inventory import reserve_stock
@@ -107,8 +108,17 @@ def test_list_prices_stock_and_image(client, catalog):
     assert majica["image"]["public_id"] == "products/majica-1"   # sort_order 0, not created first
 
     assert results["duks"]["in_stock"] is False
+    assert results["duks"]["compare_at_price"] is None   # not on sale
     assert (results["haljina"]["min_price"], results["haljina"]["max_price"]) == ("3990.00", "4290.00")
     assert results["vaucer"]["category"] is None
+
+
+def test_list_schema_says_compare_at_price_can_be_null():
+    # The frontend's types are generated from this schema: if it said "always a string",
+    # TypeScript wouldn't make the shop check for products that aren't on sale.
+    schema = SchemaGenerator().get_schema(request=None, public=True)
+    field = schema["components"]["schemas"]["ProductList"]["properties"]["compare_at_price"]
+    assert field["nullable"] is True
 
 
 def test_list_reserved_stock_counts_as_unavailable(client, catalog):

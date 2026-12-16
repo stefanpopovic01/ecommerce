@@ -2606,7 +2606,7 @@ export interface components {
             /** Format: decimal */
             readonly max_price: string;
             /** Format: decimal */
-            readonly compare_at_price: string;
+            readonly compare_at_price: string | null;
             readonly in_stock: boolean;
             readonly image: components["schemas"]["ProductImage"] | null;
         };

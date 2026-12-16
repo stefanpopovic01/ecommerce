@@ -14,7 +14,9 @@ type Product = components["schemas"]["ProductList"];
  * page. Used on the home page now, and later on category and search pages.
  */
 export function ProductCard({ product }: { product: Product }) {
-  const onSale = Boolean(product.compare_at_price);
+  // The price before the sale, or null when the product isn't on sale.
+  const oldPrice = product.compare_at_price;
+  const onSale = oldPrice !== null;
   // Products with sizes (30 ml / 50 ml) cost different amounts: show the lowest, with "od".
   const hasPriceRange = product.min_price !== product.max_price;
   const photo = product.image?.public_id;
@@ -47,10 +49,10 @@ export function ProductCard({ product }: { product: Product }) {
           {hasPriceRange && "od "}
           {formatPrice(product.min_price)}
         </span>
-        {onSale && (
+        {oldPrice && (
           <s className={styles.oldPrice}>
             <span className="visually-hidden">Stara cena: </span>
-            {formatPrice(product.compare_at_price)}
+            {formatPrice(oldPrice)}
           </s>
         )}
       </p>
