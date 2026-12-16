@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useId } from "react";
 
 import { useCart } from "./CartProvider";
@@ -15,17 +14,20 @@ function fillLevel(count: number) {
 /**
  * The cart, drawn as a small bottle that fills up as products are added, with the item
  * count beside it. Nothing changes until the cart has loaded, so it never flashes a 0.
+ * It opens the cart drawer; there's no cart page.
  */
 export function CartLink() {
-  const { cart } = useCart();
+  const { cart, openDrawer } = useCart();
   const count = cart?.item_count ?? 0;
   const clipId = useId(); // one bottle per page, but ids in SVG must still be unique
 
   return (
-    <Link
-      href="/korpa"
+    <button
+      type="button"
       className={styles.cart}
+      aria-haspopup="dialog"
       aria-label={count > 0 ? `Korpa, broj proizvoda: ${count}` : "Korpa"}
+      onClick={openDrawer}
     >
       <svg className={styles.bottle} viewBox="0 0 22 30" aria-hidden="true" focusable="false">
         <clipPath id={clipId}>
@@ -56,6 +58,6 @@ export function CartLink() {
           {count}
         </span>
       )}
-    </Link>
+    </button>
   );
 }

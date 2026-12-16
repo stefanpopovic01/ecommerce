@@ -13,9 +13,14 @@ type CartState = {
   ready: boolean; // false until we know: the header waits, so it never shows a wrong 0
 };
 
+// The changes below return null when they worked, else what to tell the customer.
 type CartContextValue = CartState & {
-  /** Add one unit of a variant. Returns null when it worked, else what to tell the customer. */
   add: (variantId: string) => Promise<string | null>;
+  setQuantity: (itemId: string, quantity: number) => Promise<string | null>;
+  remove: (itemId: string) => Promise<string | null>;
+  drawerOpen: boolean;
+  openDrawer: () => void;
+  closeDrawer: () => void;
 };
 
 const CartContext = createContext<CartContextValue | null>(null);
@@ -39,6 +44,18 @@ function cartHeaders() {
   return token ? { "X-Cart-Token": token } : {};
 }
 
+/** The cart from the API; null when there's no token. Throws when the API can't be reached. */
+async function fetchCart() {
+  if (!localStorage.getItem(TOKEN_KEY)) return null;
+  const { data } = await browserApi.GET("/api/cart/", { params: { header: cartHeaders() } });
+  if (!data) throw new Error("The cart could not be loaded.");
+  rememberToken(data); // an old token (cart ordered or cleaned up) comes back as null
+  return data;
+}
+
+// What every openapi-fetch call returns, as far as a cart change needs it.
+type Answer = { data?: Cart; error?: unknown; response: Response };
+
 /**
  * Holds the visitor's cart for every page. It sits in the root layout, which stays
  * mounted while the visitor moves between pages, so the cart is loaded once per visit,
@@ -46,52 +63,85 @@ function cartHeaders() {
  */
 export function CartProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<CartState>({ cart: null, ready: false });
+  const [drawerOpen, setDrawerOpen] = useState(false);
 
   useEffect(() => {
     let cancelled = false; // the page went away before the answer came
-
-    async function load() {
-      if (!localStorage.getItem(TOKEN_KEY)) {
-        setState({ cart: null, ready: true });
-        return;
-      }
-      const { data } = await browserApi.GET("/api/cart/", { params: { header: cartHeaders() } });
-      if (cancelled) return;
-      if (data) {
-        rememberToken(data); // an old token (cart ordered or cleaned up) comes back as null
-      }
-      // The API down: no count rather than an error. The token stays for the next visit.
-      setState({ cart: data ?? null, ready: true });
-    }
-
-    load().catch(() => {
-      if (!cancelled) setState({ cart: null, ready: true });
-    });
+    fetchCart()
+      .then((cart) => {
+        if (!cancelled) setState({ cart, ready: true });
+      })
+      .catch(() => {
+        // The API down: no count rather than an error. The token stays for the next visit.
+        if (!cancelled) setState({ cart: null, ready: true });
+      });
     return () => {
       cancelled = true;
     };
   }, []);
 
-  async function add(variantId: string) {
+  /** Send one change. Every cart endpoint answers with the whole cart, which replaces ours. */
+  async function change(send: () => Promise<Answer>) {
     try {
-      const { data, error } = await browserApi.POST("/api/cart/items/", {
-        params: { header: cartHeaders() },
-        body: { variant: variantId, quantity: 1 },
-      });
+      const { data, error, response } = await send();
       if (data) {
-        // The first add creates the cart: its token comes back here and is kept.
-        rememberToken(data);
+        rememberToken(data); // the first add creates the cart and brings its token
         setState({ cart: data, ready: true });
         return null;
       }
       // The schema doesn't describe the refusal's body, so we say what it is.
-      return cartErrorMessage(error as CartRefusal | undefined);
+      const refusal = error as CartRefusal | undefined;
+      // The cart changed somewhere else (ordered, or a line removed, in another tab):
+      // load it again, so the customer sees what's really in it.
+      if (refusal?.code === "cart_not_active" || response.status === 404) {
+        fetchCart()
+          .then((cart) => setState({ cart, ready: true }))
+          .catch(() => {});
+      }
+      return cartErrorMessage(refusal);
     } catch {
       return cartErrorMessage(undefined); // the request never reached the API
     }
   }
 
-  return <CartContext value={{ ...state, add }}>{children}</CartContext>;
+  const add = (variantId: string) =>
+    change(() =>
+      browserApi.POST("/api/cart/items/", {
+        params: { header: cartHeaders() },
+        body: { variant: variantId, quantity: 1 },
+      }),
+    );
+
+  const setQuantity = (itemId: string, quantity: number) =>
+    change(() =>
+      browserApi.PATCH("/api/cart/items/{item_id}/", {
+        params: { header: cartHeaders(), path: { item_id: itemId } },
+        body: { quantity },
+      }),
+    );
+
+  const remove = (itemId: string) =>
+    change(() =>
+      browserApi.DELETE("/api/cart/items/{item_id}/", {
+        params: { header: cartHeaders(), path: { item_id: itemId } },
+      }),
+    );
+
+  return (
+    <CartContext
+      value={{
+        ...state,
+        add,
+        setQuantity,
+        remove,
+        drawerOpen,
+        openDrawer: () => setDrawerOpen(true),
+        closeDrawer: () => setDrawerOpen(false),
+      }}
+    >
+      {children}
+    </CartContext>
+  );
 }
 
 export function useCart() {

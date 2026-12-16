@@ -209,11 +209,11 @@
     scale 0.15s var(--ease);
 }
 
-.add:hover:not(:disabled) {
+.add:hover:not(:disabled, [aria-disabled="true"]) {
   background: var(--color-accent);
 }
 
-.add:active:not(:disabled) {
+.add:active:not(:disabled, [aria-disabled="true"]) {
   scale: 0.98;
 }
 
@@ -222,30 +222,23 @@
   outline-offset: 3px;
 }
 
-/* Sold out. While adding it's disabled too, but stays dark: busy, not unavailable. */
-.add:disabled:not([aria-busy="true"]) {
+/* Sold out. */
+.add:disabled {
   background: var(--color-border);
   color: var(--color-muted);
   cursor: not-allowed;
 }
 
-.add[aria-busy="true"] {
+/* Adding: stays dark, because it's busy, not unavailable. */
+.add[aria-disabled="true"] {
   cursor: progress;
 }
 
 /* Always there (empty), so the text appearing doesn't push the page down. */
-.addDone,
 .addError {
   min-height: 1.5em;
   margin-top: var(--space-3);
   font-size: var(--text-sm);
-}
-
-.addDone {
-  color: var(--color-muted);
-}
-
-.addError {
   color: var(--color-accent);
 }
 

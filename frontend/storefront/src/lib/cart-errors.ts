@@ -21,7 +21,23 @@ export function cartErrorMessage(refusal: CartRefusal | undefined) {
     case "cart_not_active":
       return "Korpa se upravo promenila. Pokušaj ponovo.";
     default:
-      // No code: too many requests (429), the API unreachable, or a bug on our side.
-      return "Dodavanje u korpu nije uspelo. Pokušaj ponovo.";
+      // No code: too many requests (429), the line already gone (404), the API unreachable.
+      return "Promena korpe nije uspela. Pokušaj ponovo.";
+  }
+}
+
+/** What's wrong with a line already in the cart (its `issue`): stock and availability change. */
+export function lineIssueMessage(issue: string | null, available: number) {
+  switch (issue) {
+    case "unavailable":
+      return "Više nije u prodaji.";
+    case "out_of_stock":
+      return "Rasprodato.";
+    case "not_enough_stock":
+      return `Na stanju je samo ${available} kom.`;
+    case "over_limit":
+      return "Više komada nego što je dozvoljeno po porudžbini.";
+    default:
+      return null;
   }
 }

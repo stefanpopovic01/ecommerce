@@ -29,22 +29,27 @@ export function ProductShowcase({ product, intro, children }: Props) {
     () => variants.find((option) => option.in_stock) ?? variants[0],
   );
   const [photoIndex, setPhotoIndex] = useState(0);
-  const { add } = useCart();
+  const { add, openDrawer } = useCart();
   const [adding, setAdding] = useState(false);
-  const [message, setMessage] = useState<{ text: string; failed: boolean } | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   async function addToCart() {
     if (!variant || adding) return;
     setAdding(true);
-    setMessage(null);
-    const error = await add(variant.id);
+    setError(null);
+    const refusal = await add(variant.id);
     setAdding(false);
-    setMessage(error ? { text: error, failed: true } : { text: "Dodato u korpu.", failed: false });
+    // Added: the drawer shows it in the cart. Refused: say why, under the button.
+    if (refusal) {
+      setError(refusal);
+    } else {
+      openDrawer();
+    }
   }
 
   function chooseVariant(next: Variant) {
     setVariant(next);
-    setMessage(null); // a message about the other size would now be misleading
+    setError(null); // a message about the other size would now be misleading
     // A photo the shop attached to this size (variant_id), if there is one.
     const ownPhoto = images.findIndex((image) => image.variant_id === next.id);
     if (ownPhoto !== -1) setPhotoIndex(ownPhoto);
@@ -152,19 +157,21 @@ export function ProductShowcase({ product, intro, children }: Props) {
 
         {variant && (
           <>
-            {/* disabled while the request runs, so a double click adds one, not two. */}
+            {/* While the request runs, addToCart ignores clicks, so a double click adds one,
+                not two. Not `disabled`: a disabled button loses keyboard focus, and the drawer
+                would have nowhere to return it when it closes. */}
             <button
               type="button"
               className={styles.add}
-              disabled={!variant.in_stock || adding}
-              aria-busy={adding}
+              disabled={!variant.in_stock}
+              aria-disabled={adding}
               onClick={addToCart}
             >
               {adding ? "Dodajem…" : "Dodaj u korpu"}
             </button>
-            {/* role="status": a screen reader reads the result without moving focus. */}
-            <p role="status" className={message?.failed ? styles.addError : styles.addDone}>
-              {message?.text}
+            {/* role="status": a screen reader reads the refusal without moving focus. */}
+            <p role="status" className={styles.addError}>
+              {error}
             </p>
           </>
         )}
