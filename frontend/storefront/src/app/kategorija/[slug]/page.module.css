@@ -35,18 +35,26 @@
   margin-top: var(--space-6);
 }
 
-/* The product count on the left, the sort dropdown on the right. */
+/* Filters and sort, then the product count under them. */
 .toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
+  display: grid;
   gap: var(--space-4);
   margin-block: var(--space-7) var(--space-5);
 }
 
-.count {
+.summary {
+  display: flex;
+  gap: var(--space-4);
   font-size: var(--text-sm);
+  color: var(--color-muted);
+}
+
+.summary a {
+  color: var(--color-text);
+}
+
+.noResults {
+  margin-top: var(--space-6);
   color: var(--color-muted);
 }
 

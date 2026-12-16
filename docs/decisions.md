@@ -436,6 +436,8 @@ Revisit if the shop ever sells something where being a customer is itself sensit
 
 **The mobile menu is a native `<dialog>`.** `showModal()` gives what's easy to get wrong by hand: focus moves into the menu and stays there, Escape closes it, the page behind can't be reached, and on close focus returns to the button. Only that menu is a client component; the header and footer are server components, so their links are in the HTML before any JavaScript runs.
 
+**Sorting and filters live in the address.** A product listing reads everything from its URL (`?na-stanju=1&od=2000&sort=cena-rastuce&page=2`), so a filtered page can be shared, bookmarked and reached with the back button, and the page stays a server component that fetches from Django. The parameters are Serbian and the shop's own, not Django's: each one is read and checked in the storefront (`lib/sorting.ts`, `lib/filters.ts`) and turned into Django's names, so nothing from the address reaches the API as it is, and an odd value is ignored instead of breaking the page. The form is a plain GET form, so it works without JavaScript; with it, boxes and the sort apply at once, the price boxes on "Primeni", and empty fields and the default sort are left out of the address. Changing a filter starts again at page 1; page links keep the filters.
+
 ---
 
 ## Deployment notes

@@ -1,0 +1,111 @@
+/* Filters on the left, the sort on the right; on narrow screens they wrap under each other. */
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* The fields share the subcategory pills' outline. */
+.toggle,
+.priceInput,
+.select,
+.apply {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  font: inherit;
+  font-size: var(--text-sm);
+  color: var(--color-text);
+}
+
+/* A checkbox in a pill; the pill turns dark when it's ticked. */
+.toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4);
+  cursor: pointer;
+  transition: background 0.2s var(--ease);
+}
+
+.toggle:hover {
+  background: var(--color-surface-soft);
+}
+
+.toggle:has(input:checked) {
+  border-color: var(--color-text);
+  background: var(--color-text);
+  color: var(--color-background);
+}
+
+.toggle input {
+  margin: 0;
+  accent-color: var(--color-background);
+}
+
+.toggle:has(input:focus-visible) {
+  outline: 2px solid var(--color-text);
+  outline-offset: 2px;
+}
+
+.price {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-muted);
+}
+
+.priceInput {
+  width: 7.5rem;
+  padding: var(--space-2) var(--space-4);
+  background: var(--color-background);
+}
+
+.apply {
+  padding: var(--space-2) var(--space-4);
+  background: var(--color-background);
+  cursor: pointer;
+  transition: background 0.2s var(--ease);
+}
+
+.apply:hover {
+  background: var(--color-surface-soft);
+}
+
+.sort {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+}
+
+/* A small arrow drawn in the background, since the browser's own is hidden. */
+.select {
+  appearance: none;
+  padding: var(--space-2) var(--space-7) var(--space-2) var(--space-4);
+  background: var(--color-background)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' fill='none' stroke='%23888' stroke-width='1.5'%3E%3Cpath d='M1 1l4 4 4-4'/%3E%3C/svg%3E")
+    no-repeat right var(--space-4) center;
+  cursor: pointer;
+}
+
+.select:hover {
+  background-color: var(--color-surface-soft);
+}
+
+/* iPhone Safari zooms the page into any form field with text under 16px. */
+@media (max-width: 48rem) {
+  .priceInput,
+  .select {
+    font-size: 1rem;
+  }
+}

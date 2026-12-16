@@ -1,16 +1,17 @@
 import type { Metadata } from "next";
-import Form from "next/form";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { ListingControls } from "@/components/ListingControls";
 import { Pagination } from "@/components/Pagination";
 import { ProductGrid } from "@/components/ProductGrid";
-import { SortSelect } from "@/components/SortSelect";
 import { SubcategoryLinks } from "@/components/SubcategoryLinks";
 import { api } from "@/lib/api/server";
 import { categoryHref, findCategory, getCategory, getCategoryTree } from "@/lib/catalog";
 import { formatProductCount } from "@/lib/format";
+import { filtersForApi, filtersForUrl, hasFilters, readFilters } from "@/lib/filters";
 import { DEFAULT_SORT, findSort } from "@/lib/sorting";
+import { withQuery } from "@/lib/url";
 
 import styles from "./page.module.css";
 
@@ -30,8 +31,9 @@ export async function generateMetadata({ params }: PageProps<"/kategorija/[slug]
 
 /**
  * A category's products: the category and all its subcategories, 25 a page, newest first
- * unless ?sort says otherwise. Reading ?page and ?sort makes Next render this page on
- * every request (not cached like the home page), so prices and stock are always current.
+ * unless ?sort says otherwise, narrowed by any filters in the address (lib/filters.ts).
+ * Reading the address makes Next render this page on every request (not cached like the
+ * home page), so prices and stock are always current.
  */
 export default async function CategoryPage({ params, searchParams }: PageProps<"/kategorija/[slug]">) {
   const { slug } = await params;
@@ -39,10 +41,13 @@ export default async function CategoryPage({ params, searchParams }: PageProps<"
   const page = pageNumber(query.page);
   if (page === null) notFound();
   const sort = findSort(query.sort);
+  const filters = readFilters(query);
 
   const [category, products, tree] = await Promise.all([
     getCategory(slug),
-    api.GET("/api/products/", { params: { query: { category: slug, page, ordering: sort.ordering } } }),
+    api.GET("/api/products/", {
+      params: { query: { category: slug, page, ordering: sort.ordering, ...filtersForApi(filters) } },
+    }),
     getCategoryTree(),
   ]);
 
@@ -58,6 +63,11 @@ export default async function CategoryPage({ params, searchParams }: PageProps<"
   // siblings (its parent's subcategories). A category with neither shows none.
   const self = findCategory(tree, slug);
   const group = self && self.children.length > 0 ? self : category.parent && findCategory(tree, category.parent.slug);
+
+  // What page links keep from the address; clearing the filters keeps only the sort.
+  const sortParam: Record<string, string> = sort === DEFAULT_SORT ? {} : { sort: sort.value };
+  const keep = { ...sortParam, ...filtersForUrl(filters) };
+  const clearFiltersHref = withQuery(categoryHref(slug), sortParam);
 
   return (
     <main className={`page-width ${styles.page}`}>
@@ -78,7 +88,7 @@ export default async function CategoryPage({ params, searchParams }: PageProps<"
         </div>
       )}
 
-      {count === 0 ? (
+      {count === 0 && !hasFilters(filters) ? (
         <div className={styles.empty}>
           <p>U ovoj kategoriji još nema proizvoda.</p>
           <Link href="/">Nazad na početnu</Link>
@@ -86,20 +96,28 @@ export default async function CategoryPage({ params, searchParams }: PageProps<"
       ) : (
         <>
           <div className={styles.toolbar}>
-            <p className={styles.count}>{formatProductCount(count)}</p>
-            {/* A GET form: choosing a sort goes to this page with ?sort=..., back on page 1. */}
-            <Form action={categoryHref(slug)} scroll={false}>
-              {/* key: when the address changes (the back button), start from its sort again. */}
-              <SortSelect key={sort.value} value={sort.value} />
-            </Form>
+            {/* key: the fields start from the address, so when it changes (the back
+                button, "Poništi filtere") they're drawn again from the new one. */}
+            <ListingControls
+              key={withQuery("", keep)}
+              action={categoryHref(slug)}
+              sort={sort.value}
+              filters={filters}
+            />
+            <div className={styles.summary}>
+              <p>{formatProductCount(count)}</p>
+              {hasFilters(filters) && <Link href={clearFiltersHref}>Poništi filtere</Link>}
+            </div>
           </div>
-          <ProductGrid products={results} />
-          <Pagination
-            page={page}
-            pageCount={Math.ceil(count / PAGE_SIZE)}
-            basePath={categoryHref(slug)}
-            keep={sort === DEFAULT_SORT ? {} : { sort: sort.value }}
-          />
+
+          {count === 0 ? (
+            <p className={styles.noResults}>Nijedan proizvod ne odgovara izabranim filterima.</p>
+          ) : (
+            <>
+              <ProductGrid products={results} />
+              <Pagination page={page} pageCount={Math.ceil(count / PAGE_SIZE)} basePath={categoryHref(slug)} keep={keep} />
+            </>
+          )}
         </>
       )}
     </main>

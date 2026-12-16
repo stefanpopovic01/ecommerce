@@ -1,30 +1,28 @@
 import Link from "next/link";
 
+import { withQuery } from "@/lib/url";
+
 import styles from "./Pagination.module.css";
 
 type Props = {
   page: number; // the page being shown, starting at 1
   pageCount: number;
   basePath: string; // the listing's address without ?page, e.g. "/kategorija/nega-lica"
-  keep?: Record<string, string>; // other parts of the address every link keeps, e.g. { sort: "cena-rastuce" }
+  keep?: Record<string, string>; // the rest of the address every link keeps: sort and filters
 };
 
 /**
  * Page links under a product listing: previous, numbers, next. Plain links (?page=2), so
  * they work without JavaScript and search engines can follow them. Page 1 is the
  * address without ?page, so the same page doesn't exist under two addresses.
- * `keep` carries the sort along, so page 2 is page 2 of the same order.
+ * `keep` carries the sort and filters along, so page 2 is page 2 of the same results.
  */
 export function Pagination({ page, pageCount, basePath, keep = {} }: Props) {
   if (pageCount <= 1) {
     return null;
   }
 
-  const href = (n: number) => {
-    const query = new URLSearchParams(keep);
-    if (n > 1) query.set("page", String(n));
-    return query.size > 0 ? `${basePath}?${query}` : basePath;
-  };
+  const href = (n: number) => withQuery(basePath, n === 1 ? keep : { ...keep, page: String(n) });
 
   return (
     <nav className={styles.pagination} aria-label="Stranice">
