@@ -19,12 +19,28 @@ from .serializers import (
 )
 
 
+class StableOrderingFilter(OrderingFilter):
+    """
+    OrderingFilter that always ends with newest first, then id.
+
+    Sorting by price alone leaves products with the same price in no fixed order:
+    Postgres may return them differently on each query, so across pages one product
+    can appear twice and another never. The extra fields make every position fixed.
+    """
+
+    tie_breakers = ["-created_at", "pk"]
+
+    def get_ordering(self, request, queryset, view):
+        ordering = super().get_ordering(request, queryset, view) or []
+        return [*ordering, *(field for field in self.tie_breakers if field not in ordering)]
+
+
 class ProductListView(ListAPIView):
     authentication_classes = []
     permission_classes = [AllowAny]
     serializer_class = ProductListSerializer
 
-    filter_backends = [DjangoFilterBackend, SearchFilter, OrderingFilter]
+    filter_backends = [DjangoFilterBackend, SearchFilter, StableOrderingFilter]
     filterset_class = ProductFilter
     search_fields = ["name", "description"]
     ordering_fields = ["created_at", "min_price", "name"]

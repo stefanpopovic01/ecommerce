@@ -4,9 +4,11 @@ Public catalog endpoints: what shoppers see.
 The query-count tests lock in performance: if a later change adds an N+1 query
 (for example a serializer touching a relation that wasn't prefetched), they fail.
 """
+from datetime import timedelta
 from decimal import Decimal
 
 import pytest
+from django.utils import timezone
 from drf_spectacular.generators import SchemaGenerator
 from rest_framework.test import APIClient
 
@@ -187,6 +189,20 @@ def test_filters(client, catalog, query, expected):
 def test_ordering_by_price(client, catalog):
     assert slugs(client.get("/api/products/?ordering=min_price")) == ["majica", "haljina", "duks", "vaucer"]
     assert slugs(client.get("/api/products/?ordering=-min_price")) == ["vaucer", "duks", "haljina", "majica"]
+
+
+def test_same_price_is_ordered_newest_first(client):
+    # Six products with the same price, p1 the oldest and p6 the newest. Without a
+    # tie-breaker Postgres returns them in no fixed order (it depends on the random
+    # ids), so a page could repeat or skip products. With it: newest first, every time.
+    for number in range(1, 7):
+        product = create_product(name=f"P{number}", slug=f"p{number}", status=ACTIVE,
+                                 variants=[variant(f"P-{number}", "1000.00", 1)])
+        Product.objects.filter(pk=product.pk).update(created_at=timezone.now() - timedelta(days=10 - number))
+
+    newest_first = ["p6", "p5", "p4", "p3", "p2", "p1"]
+    assert slugs(client.get("/api/products/?ordering=min_price")) == newest_first
+    assert slugs(client.get("/api/products/?ordering=-min_price")) == newest_first
 
 
 def test_default_ordering_is_newest_first(client, catalog):
