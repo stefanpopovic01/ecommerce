@@ -2,21 +2,42 @@
   padding-block: var(--space-9);
 }
 
+/* The heading on the left, the slider buttons (when there's more to see) on the right. */
+.head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
 .title {
   font-size: var(--text-2xl);
   font-weight: 400;
   letter-spacing: -0.03em;
 }
 
-/* As many tiles per row as fit at 16rem or wider: three categories share the width evenly,
-   more of them wrap onto a second row. */
+/* One row that slides sideways: three tiles visible on desktop, the rest a slide away,
+   so any number of categories looks tidy. Tiles snap into place. */
 .row {
+  --visible: 3;
+  --gap: var(--space-5);
+  --focus-room: 0.375rem; /* the focus ring is drawn outside the tile; a scrolling row would cut it off */
+
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
-  gap: var(--space-5);
-  margin-top: var(--space-7);
+  grid-auto-flow: column;
+  grid-auto-columns: calc((100% - (var(--visible) - 1) * var(--gap)) / var(--visible));
+  gap: var(--gap);
+  margin: var(--space-7) calc(-1 * var(--focus-room)) 0;
+  padding: var(--focus-room);
+  scroll-padding-inline: var(--focus-room);
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
   list-style: none;
-  padding: 0;
+}
+
+.row li {
+  scroll-snap-align: start;
 }
 
 .tile {
@@ -47,21 +68,20 @@
   font-size: var(--text-md);
 }
 
-/* On phones: the same sideways swipe as the product rows. */
+/* Tablets: two at a time. */
+@media (max-width: 60rem) {
+  .row {
+    --visible: 2;
+  }
+}
+
+/* Phones: like the product rows, each tile 70% wide with the next one peeking in, and the
+   row running to the screen's edge while the first tile stays aligned with the page. */
 @media (max-width: 48rem) {
   .row {
-    grid-template-columns: none;
-    grid-auto-flow: column;
     grid-auto-columns: 70%;
-    overflow-x: auto;
-    scroll-snap-type: x mandatory;
-    scrollbar-width: none;
     margin-inline: calc(-1 * var(--page-gutter));
     padding-inline: var(--page-gutter);
     scroll-padding-inline: var(--page-gutter);
-  }
-
-  .row li {
-    scroll-snap-align: start;
   }
 }

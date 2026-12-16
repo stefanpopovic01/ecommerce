@@ -1,0 +1,36 @@
+.buttons {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.button {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-background);
+  color: var(--color-text);
+  cursor: pointer;
+  transition:
+    background 0.2s var(--ease),
+    opacity 0.2s var(--ease);
+}
+
+.button:hover:not(:disabled) {
+  background: var(--color-surface);
+}
+
+/* At the end of the row: still there (the layout doesn't jump), but clearly inactive. */
+.button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+/* Phones swipe; the buttons would only take space. */
+@media (max-width: 48rem) {
+  .buttons {
+    display: none;
+  }
+}

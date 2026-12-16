@@ -4,6 +4,7 @@ import Link from "next/link";
 import { categoryHref, getCategoryTree } from "@/lib/catalog";
 
 import styles from "./HomeCategories.module.css";
+import { SliderButtons } from "./SliderButtons";
 
 // A shop with many categories would otherwise get a wall of tiles. The first six follow the
 // sort_order set in the admin, so the shop decides which ones show.
@@ -23,11 +24,15 @@ export async function HomeCategories() {
 
   return (
     <section className={`page-width ${styles.section}`} aria-labelledby="home-categories">
-      <h2 id="home-categories" className={styles.title}>
-        Kupuj po kategoriji
-      </h2>
+      <div className={styles.head}>
+        <h2 id="home-categories" className={styles.title}>
+          Kupuj po kategoriji
+        </h2>
+        <SliderButtons listId="home-categories-list" prevLabel="Prethodne kategorije" nextLabel="Sledeće kategorije" />
+      </div>
 
-      <ul className={styles.row}>
+      {/* A row that slides sideways: three tiles at a time on desktop, swiping on phones. */}
+      <ul id="home-categories-list" className={styles.row}>
         {categories.slice(0, MAX_TILES).map((category) => (
           <li key={category.slug}>
             <Link href={categoryHref(category.slug)} className={styles.tile}>
