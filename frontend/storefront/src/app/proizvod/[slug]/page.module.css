@@ -1,5 +1,6 @@
+/* No bottom padding: the related row underneath brings its own (or, without it, the footer's gap is enough). */
 .page {
-  padding-block: var(--space-7) var(--space-9);
+  padding-top: var(--space-7);
 }
 
 /* "Nega lica / Serumi i ulja" above the name, as on a subcategory's page. */

@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Suspense } from "react";
 
 import { Disclosure } from "@/components/Disclosure";
 import { ProductShowcase } from "@/components/ProductShowcase";
+import { RelatedProducts } from "@/components/RelatedProducts";
 import { shop } from "@/config/shop";
 import { categoryHref, getProduct, type Product, productHref, readAttributes } from "@/lib/catalog";
 import { cloudinaryImage } from "@/lib/cloudinary";
@@ -45,9 +47,9 @@ export async function generateMetadata({ params }: PageProps<"/proizvod/[slug]">
 
 /**
  * One product: photos and sizes at the top (ProductShowcase, which reacts to the chosen
- * size), the description and the details the shop entered below the price. Rendered on
- * every request, so price and stock are always current. The layout has already checked
- * that the product exists.
+ * size), the description and the details the shop entered below the price, and a row of
+ * other products from its category underneath. Rendered on every request, so price and
+ * stock are always current. The layout has already checked that the product exists.
  */
 export default async function ProductPage({ params }: PageProps<"/proizvod/[slug]">) {
   const { slug } = await params;
@@ -59,7 +61,9 @@ export default async function ProductPage({ params }: PageProps<"/proizvod/[slug
   const details = readAttributes(product.attributes);
 
   return (
-    <main className={`page-width ${styles.page}`}>
+    // No page-width on <main>: the related row below brings its own, and two would double
+    // the side margins. The top part gets its own instead.
+    <main className={styles.page}>
       <script
         type="application/ld+json"
         // Product data for Google (price, stock). "<" is escaped so that text from the
@@ -67,41 +71,52 @@ export default async function ProductPage({ params }: PageProps<"/proizvod/[slug
         dangerouslySetInnerHTML={{ __html: JSON.stringify(productJsonLd(product)).replace(/</g, "\\u003c") }}
       />
 
-      <ProductShowcase
-        product={product}
-        intro={
-          <>
-            <nav aria-label="Putanja" className={styles.trail}>
-              {category.parent && (
-                <>
-                  <Link href={categoryHref(category.parent.slug)}>{category.parent.name}</Link>
-                  <span aria-hidden="true">/</span>
-                </>
-              )}
-              <Link href={categoryHref(category.slug)}>{category.name}</Link>
-            </nav>
-            <h1 className={styles.name}>{product.name}</h1>
-          </>
-        }
-      >
-        {paragraphs.length > 0 && (
-          <div className={styles.description}>
-            {paragraphs.map((paragraph) => (
-              <p key={paragraph}>{paragraph}</p>
-            ))}
-          </div>
-        )}
+      <div className="page-width">
+        <ProductShowcase
+          product={product}
+          intro={
+            <>
+              <nav aria-label="Putanja" className={styles.trail}>
+                {category.parent && (
+                  <>
+                    <Link href={categoryHref(category.parent.slug)}>{category.parent.name}</Link>
+                    <span aria-hidden="true">/</span>
+                  </>
+                )}
+                <Link href={categoryHref(category.slug)}>{category.name}</Link>
+              </nav>
+              <h1 className={styles.name}>{product.name}</h1>
+            </>
+          }
+        >
+          {paragraphs.length > 0 && (
+            <div className={styles.description}>
+              {paragraphs.map((paragraph) => (
+                <p key={paragraph}>{paragraph}</p>
+              ))}
+            </div>
+          )}
 
-        {details.length > 0 && (
-          <div className={styles.details}>
-            {details.map(([name, value]) => (
-              <Disclosure key={name} title={name}>
-                <p>{value}</p>
-              </Disclosure>
-            ))}
-          </div>
-        )}
-      </ProductShowcase>
+          {details.length > 0 && (
+            <div className={styles.details}>
+              {details.map(([name, value]) => (
+                <Disclosure key={name} title={name}>
+                  <p>{value}</p>
+                </Disclosure>
+              ))}
+            </div>
+          )}
+        </ProductShowcase>
+      </div>
+
+      {/* Streams in after the product: it waits for its own request, not the other way round. */}
+      <Suspense fallback={null}>
+        <RelatedProducts
+          categorySlug={category.slug}
+          parentSlug={category.parent?.slug}
+          currentSlug={product.slug}
+        />
+      </Suspense>
     </main>
   );
 }
