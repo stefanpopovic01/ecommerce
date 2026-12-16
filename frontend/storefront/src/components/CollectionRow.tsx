@@ -1,5 +1,6 @@
 import { api } from "@/lib/api/server";
 import type { components } from "@/lib/api/schema";
+import { collectionHref } from "@/lib/catalog";
 
 import { ProductRow } from "./ProductRow";
 
@@ -25,6 +26,8 @@ export async function CollectionRow({ collection }: { collection: Collection }) 
       title={collection.name}
       description={collection.description}
       products={data.results}
+      href={collectionHref(collection.slug)}
+      total={data.count}
     />
   );
 }

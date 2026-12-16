@@ -1,5 +1,39 @@
+/*
+ * Title and description on the left, "Pogledaj sve" (if any) on the right at the height of
+ * their last line, the cards across the full width below. Without the link, the right
+ * column takes no space.
+ */
 .section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: var(--space-5);
   padding-block: var(--space-9);
+}
+
+.title,
+.description {
+  grid-column: 1;
+}
+
+.more {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-self: end;
+  padding: 0.75rem 1.5rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  white-space: nowrap;
+  text-decoration: none;
+  transition:
+    background 0.25s var(--ease),
+    border-color 0.25s var(--ease);
+}
+
+.more:hover {
+  border-color: var(--color-surface);
+  background: var(--color-surface);
 }
 
 .title {
@@ -16,6 +50,7 @@
 
 /* Four cards side by side on wide screens. */
 .row {
+  grid-column: 1 / -1;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: var(--space-5);
@@ -56,6 +91,14 @@
 /* On phones: one row you swipe sideways, each card snapping into place, the next one
    peeking in from the edge so it's clear there's more. */
 @media (max-width: 48rem) {
+  /* Phones: the link moves under the cards, where a visitor ends up after swiping. */
+  .more {
+    grid-column: 1 / -1;
+    grid-row: 4;
+    justify-self: start;
+    margin-top: var(--space-6);
+  }
+
   .row {
     grid-template-columns: none;
     grid-auto-flow: column;
