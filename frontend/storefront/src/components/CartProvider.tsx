@@ -4,6 +4,7 @@ import { createContext, useContext, useEffect, useState } from "react";
 
 import { browserApi } from "@/lib/api/browser";
 import type { components } from "@/lib/api/schema";
+import { type CartRefusal, cartErrorMessage } from "@/lib/cart-errors";
 
 export type Cart = components["schemas"]["Cart"];
 
@@ -12,7 +13,12 @@ type CartState = {
   ready: boolean; // false until we know: the header waits, so it never shows a wrong 0
 };
 
-const CartContext = createContext<CartState>({ cart: null, ready: false });
+type CartContextValue = CartState & {
+  /** Add one unit of a variant. Returns null when it worked, else what to tell the customer. */
+  add: (variantId: string) => Promise<string | null>;
+};
+
+const CartContext = createContext<CartContextValue | null>(null);
 
 // A guest's cart is found by a random token that the API gives with the first "add".
 // We keep it in localStorage and send it back as the X-Cart-Token header.
@@ -66,9 +72,32 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  return <CartContext value={state}>{children}</CartContext>;
+  async function add(variantId: string) {
+    try {
+      const { data, error } = await browserApi.POST("/api/cart/items/", {
+        params: { header: cartHeaders() },
+        body: { variant: variantId, quantity: 1 },
+      });
+      if (data) {
+        // The first add creates the cart: its token comes back here and is kept.
+        rememberToken(data);
+        setState({ cart: data, ready: true });
+        return null;
+      }
+      // The schema doesn't describe the refusal's body, so we say what it is.
+      return cartErrorMessage(error as CartRefusal | undefined);
+    } catch {
+      return cartErrorMessage(undefined); // the request never reached the API
+    }
+  }
+
+  return <CartContext value={{ ...state, add }}>{children}</CartContext>;
 }
 
 export function useCart() {
-  return useContext(CartContext);
+  const value = useContext(CartContext);
+  if (!value) {
+    throw new Error("useCart() needs a <CartProvider> above it (it's in the root layout).");
+  }
+  return value;
 }

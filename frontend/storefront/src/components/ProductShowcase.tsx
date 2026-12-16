@@ -6,6 +6,7 @@ import { type ReactNode, useState } from "react";
 import { type Product, readAttributes, type Variant } from "@/lib/catalog";
 import { formatPrice } from "@/lib/format";
 
+import { useCart } from "./CartProvider";
 import styles from "./ProductShowcase.module.css";
 
 type Props = {
@@ -28,9 +29,22 @@ export function ProductShowcase({ product, intro, children }: Props) {
     () => variants.find((option) => option.in_stock) ?? variants[0],
   );
   const [photoIndex, setPhotoIndex] = useState(0);
+  const { add } = useCart();
+  const [adding, setAdding] = useState(false);
+  const [message, setMessage] = useState<{ text: string; failed: boolean } | null>(null);
+
+  async function addToCart() {
+    if (!variant || adding) return;
+    setAdding(true);
+    setMessage(null);
+    const error = await add(variant.id);
+    setAdding(false);
+    setMessage(error ? { text: error, failed: true } : { text: "Dodato u korpu.", failed: false });
+  }
 
   function chooseVariant(next: Variant) {
     setVariant(next);
+    setMessage(null); // a message about the other size would now be misleading
     // A photo the shop attached to this size (variant_id), if there is one.
     const ownPhoto = images.findIndex((image) => image.variant_id === next.id);
     if (ownPhoto !== -1) setPhotoIndex(ownPhoto);
@@ -134,6 +148,25 @@ export function ProductShowcase({ product, intro, children }: Props) {
           <p className={styles.stock}>
             {!variant.in_stock ? "Rasprodato" : variant.low_stock ? "Još samo nekoliko komada" : "Na stanju"}
           </p>
+        )}
+
+        {variant && (
+          <>
+            {/* disabled while the request runs, so a double click adds one, not two. */}
+            <button
+              type="button"
+              className={styles.add}
+              disabled={!variant.in_stock || adding}
+              aria-busy={adding}
+              onClick={addToCart}
+            >
+              {adding ? "Dodajem…" : "Dodaj u korpu"}
+            </button>
+            {/* role="status": a screen reader reads the result without moving focus. */}
+            <p role="status" className={message?.failed ? styles.addError : styles.addDone}>
+              {message?.text}
+            </p>
+          </>
         )}
 
         {children}
