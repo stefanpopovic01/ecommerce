@@ -1,0 +1,54 @@
+/*
+ * Fades in only after a short wait: when the server answers quickly, the real page is
+ * there first and the skeleton never flashes.
+ */
+.loading {
+  animation: appear 0.4s var(--ease) 0.15s both;
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+/* The shapes, at the real elements' sizes. */
+.title {
+  width: min(18rem, 70%);
+  height: calc(var(--text-2xl) * 1.1);
+}
+
+.pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* Like SubcategoryLinks: one line that doesn't wrap, with room around it for the focus ring. */
+.subcategoryPills {
+  flex-wrap: nowrap;
+  overflow: hidden;
+  padding-block: 0.375rem;
+}
+
+.pill {
+  flex-shrink: 0;
+  height: 2.5rem;
+  border-radius: var(--radius-pill);
+}
+
+/* As in ListingControls: filters on the left, sort pushed to the right. */
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+/* A line of text: the bar is as tall as the letters, with half the line spacing above and
+   below it, so it takes up as much room as the real line. */
+.count {
+  width: 6rem;
+  height: var(--text-sm);
+  margin-block: calc((var(--leading-body) - 1) * var(--text-sm) / 2);
+}

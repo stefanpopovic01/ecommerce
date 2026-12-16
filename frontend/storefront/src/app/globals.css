@@ -168,8 +168,30 @@ html:has(dialog[open]) {
   }
 }
 
+/*
+ * A skeleton: the grey shape of something still loading, with the glint passing over it
+ * again and again until the real content arrives. Size it where it's used.
+ */
+.skeleton {
+  position: relative;
+  overflow: hidden;
+  display: block;
+  border-radius: var(--radius-sm);
+  background: var(--color-tile);
+}
+
+.skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 35%, var(--color-glint) 48%, transparent 64%);
+  translate: -120% 0;
+  animation: glint 1.6s var(--ease) infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .glint::after {
+  .glint::after,
+  .skeleton::after {
     display: none;
   }
 

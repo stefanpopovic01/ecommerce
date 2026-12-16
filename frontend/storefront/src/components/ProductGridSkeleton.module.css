@@ -1,0 +1,36 @@
+/*
+ * The same sizes and spacing as ProductCard. Each text line is a bar as tall as its
+ * letters, with half the line spacing above and below it (--half), so the bars take up
+ * as much room as the real lines.
+ */
+.photo {
+  aspect-ratio: 4 / 5;
+  border-radius: var(--radius-lg);
+}
+
+.category,
+.name,
+.price {
+  --half: calc((var(--leading, var(--leading-body)) - 1) * var(--size) / 2);
+  height: var(--size);
+  margin-bottom: var(--half);
+}
+
+.category {
+  --size: var(--text-xs);
+  width: 35%;
+  margin-top: calc(var(--space-4) + var(--half));
+}
+
+.name {
+  --size: var(--text-base);
+  --leading: var(--leading-tight); /* the name is a heading, and headings sit tighter */
+  width: 75%;
+  margin-top: calc(var(--space-1) + var(--half));
+}
+
+.price {
+  --size: var(--text-sm);
+  width: 30%;
+  margin-top: calc(var(--space-2) + var(--half));
+}
