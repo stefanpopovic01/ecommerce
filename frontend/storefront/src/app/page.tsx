@@ -1,4 +1,4 @@
-import { BestSellers } from "@/components/BestSellers";
+import { HomeCollections } from "@/components/HomeCollections";
 import { HomeHero } from "@/components/HomeHero";
 
 // The page is built once and cached; a request after 60 seconds gets the cached page and
@@ -11,7 +11,7 @@ export default function HomePage() {
   return (
     <main>
       <HomeHero />
-      <BestSellers />
+      <HomeCollections />
     </main>
   );
 }
