@@ -2,7 +2,9 @@
   padding-block: var(--space-9);
 }
 
+/* Centred, over the diagram below: the home page headings go left, right, then centre. */
 .title {
+  text-align: center;
   font-size: var(--text-2xl);
   font-weight: 400;
   letter-spacing: -0.03em;
@@ -10,6 +12,7 @@
 
 .intro {
   max-width: 46ch;
-  margin-top: var(--space-4);
+  margin: var(--space-4) auto 0; /* auto: the narrow box itself sits in the middle */
+  text-align: center;
   color: var(--color-muted);
 }

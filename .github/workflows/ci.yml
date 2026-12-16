@@ -1,13 +1,24 @@
 # Continuous integration: check the backend on a fresh machine, the way we check it by hand.
-# Runs on every push to main and every pull request; the dependency audit also runs weekly.
+# Runs on every push to main and every pull request that touches the backend; the dependency
+# audit also runs weekly.
 # Results: the repository's Actions tab, and a check mark or cross next to each commit.
 # Why and what: docs/decisions.md, "Dependencies".
 name: CI
 
+# Only backend changes start a run: these jobs check nothing else, so a frontend-only push
+# would spend minutes re-testing unchanged code.
+# TODO: remove both `paths` lists once the frontend gets its own CI job, so every push is
+# checked again.
 on:
   push:
     branches: [main]
+    paths:
+      - "backend/**"
+      - ".github/workflows/ci.yml"
   pull_request:
+    paths:
+      - "backend/**"
+      - ".github/workflows/ci.yml"
   schedule:
     - cron: "17 6 * * 1"   # Mondays 06:17 UTC: vulnerabilities get published while the code sits still
   workflow_dispatch:        # a "Run workflow" button in the Actions tab
