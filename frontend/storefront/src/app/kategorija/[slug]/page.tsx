@@ -1,13 +1,16 @@
 import type { Metadata } from "next";
+import Form from "next/form";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { Pagination } from "@/components/Pagination";
 import { ProductGrid } from "@/components/ProductGrid";
+import { SortSelect } from "@/components/SortSelect";
 import { SubcategoryLinks } from "@/components/SubcategoryLinks";
 import { api } from "@/lib/api/server";
 import { categoryHref, findCategory, getCategory, getCategoryTree } from "@/lib/catalog";
 import { formatProductCount } from "@/lib/format";
+import { DEFAULT_SORT, findSort } from "@/lib/sorting";
 
 import styles from "./page.module.css";
 
@@ -26,18 +29,20 @@ export async function generateMetadata({ params }: PageProps<"/kategorija/[slug]
 }
 
 /**
- * A category's products: the category and all its subcategories, newest first, 25 a page.
- * Reading ?page makes Next render this page on every request (not cached like the home
- * page), so prices and stock are always current.
+ * A category's products: the category and all its subcategories, 25 a page, newest first
+ * unless ?sort says otherwise. Reading ?page and ?sort makes Next render this page on
+ * every request (not cached like the home page), so prices and stock are always current.
  */
 export default async function CategoryPage({ params, searchParams }: PageProps<"/kategorija/[slug]">) {
   const { slug } = await params;
-  const page = pageNumber((await searchParams).page);
+  const query = await searchParams;
+  const page = pageNumber(query.page);
   if (page === null) notFound();
+  const sort = findSort(query.sort);
 
   const [category, products, tree] = await Promise.all([
     getCategory(slug),
-    api.GET("/api/products/", { params: { query: { category: slug, page } } }),
+    api.GET("/api/products/", { params: { query: { category: slug, page, ordering: sort.ordering } } }),
     getCategoryTree(),
   ]);
 
@@ -80,9 +85,21 @@ export default async function CategoryPage({ params, searchParams }: PageProps<"
         </div>
       ) : (
         <>
-          <p className={styles.count}>{formatProductCount(count)}</p>
+          <div className={styles.toolbar}>
+            <p className={styles.count}>{formatProductCount(count)}</p>
+            {/* A GET form: choosing a sort goes to this page with ?sort=..., back on page 1. */}
+            <Form action={categoryHref(slug)} scroll={false}>
+              {/* key: when the address changes (the back button), start from its sort again. */}
+              <SortSelect key={sort.value} value={sort.value} />
+            </Form>
+          </div>
           <ProductGrid products={results} />
-          <Pagination page={page} pageCount={Math.ceil(count / PAGE_SIZE)} basePath={categoryHref(slug)} />
+          <Pagination
+            page={page}
+            pageCount={Math.ceil(count / PAGE_SIZE)}
+            basePath={categoryHref(slug)}
+            keep={sort === DEFAULT_SORT ? {} : { sort: sort.value }}
+          />
         </>
       )}
     </main>

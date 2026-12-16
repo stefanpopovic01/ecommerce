@@ -35,8 +35,17 @@
   margin-top: var(--space-6);
 }
 
-.count {
+/* The product count on the left, the sort dropdown on the right. */
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
   margin-block: var(--space-7) var(--space-5);
+}
+
+.count {
   font-size: var(--text-sm);
   color: var(--color-muted);
 }
