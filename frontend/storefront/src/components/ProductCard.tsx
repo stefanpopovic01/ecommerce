@@ -32,7 +32,7 @@ export function ProductCard({ product }: { product: Product }) {
             alt={product.image?.alt_text ?? ""}
             fill
             // How wide the photo is on screen, so the browser downloads the right size:
-            // most of the screen on phones (70%, as in CollectionRow), a quarter of the page on desktop.
+            // most of the screen on phones (70%, as in ProductRow), a quarter of the page on desktop.
             sizes="(max-width: 48rem) 70vw, 20rem"
           />
         )}

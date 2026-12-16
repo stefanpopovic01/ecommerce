@@ -1,8 +1,7 @@
 import { api } from "@/lib/api/server";
 import type { components } from "@/lib/api/schema";
 
-import styles from "./CollectionRow.module.css";
-import { ProductCard } from "./ProductCard";
+import { ProductRow } from "./ProductRow";
 
 type Collection = components["schemas"]["Collection"];
 
@@ -20,22 +19,12 @@ export async function CollectionRow({ collection }: { collection: Collection }) 
     return null;
   }
 
-  const headingId = `collection-${collection.slug}`;
-
   return (
-    <section className={`page-width ${styles.section}`} aria-labelledby={headingId}>
-      <h2 id={headingId} className={styles.title}>
-        {collection.name}
-      </h2>
-      {collection.description && <p className={styles.description}>{collection.description}</p>}
-
-      <ul className={styles.row}>
-        {data.results.slice(0, 4).map((product) => (
-          <li key={product.id}>
-            <ProductCard product={product} />
-          </li>
-        ))}
-      </ul>
-    </section>
+    <ProductRow
+      id={`collection-${collection.slug}`}
+      title={collection.name}
+      description={collection.description}
+      products={data.results}
+    />
   );
 }

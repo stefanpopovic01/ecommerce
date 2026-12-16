@@ -1,0 +1,4 @@
+/* A full-width blossom band, so the sale stands apart from the white sections around it. */
+.band {
+  background: var(--color-surface-soft);
+}
