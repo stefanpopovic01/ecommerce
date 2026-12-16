@@ -75,7 +75,10 @@ export const getCollection = cache(async (slug: string) => {
   return data;
 });
 
-/** Where a category's products are listed. One place, so every link agrees. */
+/** The page with every product. One place, so every link agrees. */
+export const ALL_PRODUCTS_HREF = "/proizvodi";
+
+/** Where a category's products are listed. */
 export function categoryHref(slug: string): string {
   return `/kategorija/${slug}`;
 }

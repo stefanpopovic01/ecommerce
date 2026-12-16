@@ -6,7 +6,7 @@ import styles from "@/components/Listing.module.css";
 import { ListingControls } from "@/components/ListingControls";
 import { Pagination } from "@/components/Pagination";
 import { ProductGrid } from "@/components/ProductGrid";
-import { SubcategoryLinks } from "@/components/SubcategoryLinks";
+import { CategoryLinks } from "@/components/CategoryLinks";
 import { api } from "@/lib/api/server";
 import { categoryHref, findCategory, getCategory, getCategoryTree } from "@/lib/catalog";
 import { formatProductCount } from "@/lib/format";
@@ -87,7 +87,14 @@ export default async function CategoryPage({ params, searchParams }: PageProps<"
 
       {group && (
         <div className={styles.subcategories}>
-          <SubcategoryLinks group={group} currentSlug={slug} />
+          <CategoryLinks
+            label="Potkategorije"
+            links={[
+              { name: "Sve", href: categoryHref(group.slug) },
+              ...group.children.map((child) => ({ name: child.name, href: categoryHref(child.slug) })),
+            ]}
+            currentHref={categoryHref(slug)}
+          />
         </div>
       )}
 

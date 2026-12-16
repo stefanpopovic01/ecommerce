@@ -34,6 +34,7 @@
 .more:hover {
   border-color: var(--color-surface);
   background: var(--color-surface);
+  color: var(--color-text); /* ink on blossom, also on the plum band where the text is white */
 }
 
 .title {
@@ -71,7 +72,7 @@
   .side {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 3fr);
-    grid-template-rows: auto 1fr;
+    grid-template-rows: auto auto 1fr; /* title, description, then the link */
     column-gap: var(--space-7);
     align-items: start;
   }
@@ -81,9 +82,17 @@
     grid-column: 1;
   }
 
+  .side .more {
+    grid-column: 1;
+    grid-row: 3;
+    align-self: start;
+    justify-self: start;
+    margin-top: var(--space-6);
+  }
+
   .side .row {
     grid-column: 2;
-    grid-row: 1 / span 2;
+    grid-row: 1 / span 3;
     margin-top: 0;
   }
 }

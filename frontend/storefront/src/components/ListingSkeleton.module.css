@@ -31,7 +31,7 @@
   gap: var(--space-2);
 }
 
-/* Like SubcategoryLinks: one line that doesn't wrap, with room around it for the focus ring. */
+/* Like CategoryLinks: one line that doesn't wrap, with room around it for the focus ring. */
 .subcategoryPills {
   flex-wrap: nowrap;
   overflow: hidden;

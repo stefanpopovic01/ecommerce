@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 import { shop } from "@/config/shop";
-import { categoryHref, getCategoryTree } from "@/lib/catalog";
+import { ALL_PRODUCTS_HREF, categoryHref, getCategoryTree } from "@/lib/catalog";
 
 import { FooterWordmark } from "./FooterWordmark";
 import { Logo } from "./Logo";
@@ -39,6 +39,9 @@ export async function SiteFooter() {
               Kupovina
             </h2>
             <ul className={styles.list}>
+              <li>
+                <Link href={ALL_PRODUCTS_HREF}>Svi proizvodi</Link>
+              </li>
               {categories.map((category) => (
                 <li key={category.slug}>
                   <Link href={categoryHref(category.slug)}>{category.name}</Link>

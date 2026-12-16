@@ -25,7 +25,7 @@ export const shop = {
     video: "site/hero-serum",
     title: "Nega koja vraća koži njen prirodni odsjaj",
     text: "Serumi, kreme i ulja sa sastojcima koje razumeš. Malo proizvoda, svaki sa jasnom svrhom.",
-    primary: { label: "Pogledaj negu lica", href: "/kategorija/nega-lica" },
+    primary: { label: "Pogledaj proizvode", href: "/proizvodi" },
     secondary: { label: "Nega tela", href: "/kategorija/nega-tela" },
   },
 
@@ -167,7 +167,18 @@ export const shop = {
     imagePosition: "60% center",
     title: "Počni sa jednim serumom",
     text: "Ne treba ti deset proizvoda. Izaberi jedan za ono što ti je najvažnije, a ostalo dodaj kad ti koža zatraži.",
-    button: { label: "Pogledaj serume", href: "/kategorija/serumi-i-ulja" },
+    button: { label: "Pogledaj proizvode", href: "/proizvodi" },
+  },
+
+  /**
+   * The page with every product (/proizvodi). With "Na akciji" ticked (where the home
+   * page's sale row leads) it takes the sale heading instead.
+   */
+  allProducts: {
+    title: "Svi proizvodi",
+    text: "Cela ponuda na jednom mestu. Suzi izbor po kategoriji ili ceni.",
+    saleTitle: "Na akciji",
+    saleText: "Snižene cene, dok traju zalihe.",
   },
 
   contact: {
