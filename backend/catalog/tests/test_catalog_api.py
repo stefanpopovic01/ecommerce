@@ -77,6 +77,15 @@ def test_category_tree_is_nested_and_one_query(client, catalog, django_assert_nu
     assert [c["slug"] for c in response.data[0]["children"]] == ["muske-majice"]
 
 
+def test_category_tree_includes_each_picture_or_null(client, catalog):
+    Category.objects.filter(slug="muskarci").update(image="products/muskarci")
+
+    men = client.get("/api/categories/").data[0]
+
+    assert men["image"] == "products/muskarci"
+    assert men["children"][0]["image"] is None
+
+
 def test_category_detail_with_parent(client, catalog):
     response = client.get("/api/categories/muske-majice/")
 

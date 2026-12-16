@@ -114,17 +114,18 @@ class CategoryTreeView(APIView):
 
     @extend_schema(responses=CategoryTreeNodeSerializer(many=True), operation_id="categories_tree")
     def get(self, request):
-        rows = list(Category.objects.values("id", "name", "slug", "parent_id"))
+        categories = list(Category.objects.all())
         nodes = {}
-        for r in rows:
-            nodes[r["id"]] = {"id": r["id"], "name": r["name"], "slug": r["slug"], "children": []}
+        for c in categories:
+            nodes[c.id] = {"id": c.id, "name": c.name, "slug": c.slug,
+                           "image": c.image.public_id if c.image else None, "children": []}
         roots = []
-        for r in rows:
-            node = nodes[r["id"]]
-            if r["parent_id"] is None:
+        for c in categories:
+            node = nodes[c.id]
+            if c.parent_id is None:
                 roots.append(node)
             else:
-                nodes[r["parent_id"]]["children"].append(node)
+                nodes[c.parent_id]["children"].append(node)
         return Response(roots)
 
 

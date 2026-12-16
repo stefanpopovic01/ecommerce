@@ -3018,6 +3018,10 @@ components:
           type: string
         slug:
           type: string
+        image:
+          type: string
+          nullable: true
+          description: Cloudinary public_id, or null when there's no picture.
         children:
           type: array
           items:
@@ -3027,6 +3031,7 @@ components:
       required:
       - children
       - id
+      - image
       - name
       - slug
     CategoryWithParent:
@@ -4554,6 +4559,10 @@ components:
           type: string
           format: uuid
           nullable: true
+        image:
+          type: string
+          nullable: true
+          maxLength: 255
         sort_order:
           type: integer
           maximum: 2147483647
@@ -5385,6 +5394,10 @@ components:
           type: string
           format: uuid
           nullable: true
+        image:
+          type: string
+          nullable: true
+          maxLength: 255
         sort_order:
           type: integer
           maximum: 2147483647

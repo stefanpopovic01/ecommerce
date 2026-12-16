@@ -15,6 +15,9 @@ class Category(models.Model):
     name = models.CharField(max_length=128) 
     slug = models.SlugField(max_length=128, unique=True)
     description = models.TextField(blank=True)
+    # Optional picture for the category tiles on the homepage. No alt text: the tile's link
+    # text is the category name, so the picture is decoration (alt="").
+    image = CloudinaryField("image", folder="products", blank=True, null=True)
     sort_order = models.IntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

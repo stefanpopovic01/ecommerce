@@ -21,10 +21,14 @@ from .models import (
 
 @admin.register(Category)
 class CategoryAdmin(ModelAdmin):
-    list_display = ("name", "parent", "slug", "sort_order")
+    list_display = ("name", "parent", "slug", "has_image", "sort_order")
     list_select_related = ("parent",)
     search_fields = ("name", "slug")
     prepopulated_fields = {"slug": ("name",)}
+
+    @admin.display(boolean=True, description="Slika")
+    def has_image(self, category):
+        return bool(category.image)
 
 
 # --- Products, variants, images ---------------------------------------------

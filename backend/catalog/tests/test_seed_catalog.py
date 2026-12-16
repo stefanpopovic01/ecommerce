@@ -43,9 +43,18 @@ def test_seeds_an_empty_shop(uploads):
     seed()
 
     assert Product.objects.count() == len(seed_data.PRODUCTS)
-    assert ProductImage.objects.count() == PHOTO_COUNT == len(uploads)
+    assert ProductImage.objects.count() == PHOTO_COUNT
+    assert len(uploads) == PHOTO_COUNT + len(seed_data.CATEGORY_IMAGES)
     assert Collection.objects.count() == len(seed_data.COLLECTIONS)
     assert list(Collection.objects.filter(show_on_home=True).values_list("slug", flat=True)) == ["najprodavanije"]
+
+    # The top-level categories have a picture for the homepage tiles; subcategories don't.
+    with_image = {c.slug: c.image.public_id for c in Category.objects.all() if c.image}
+    assert with_image == {
+        "nega-lica": "products/seed-pexels-8101533",
+        "nega-tela": "products/seed-pexels-8101520",
+        "setovi": "products/seed-pexels-8101148",
+    }
     assert ShippingMethod.objects.count() == 2
 
     serum = Product.objects.get(slug="hijaluronski-serum")

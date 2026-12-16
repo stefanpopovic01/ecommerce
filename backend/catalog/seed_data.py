@@ -73,6 +73,15 @@ def unsplash(path):
     return f"https://images.unsplash.com/{path}?w=2000&q=85&fm=jpg"
 
 
+# Pictures for the homepage category tiles: category slug -> (photo id, URL, photographer).
+# Photos no product uses, so the tiles don't repeat the product cards. Subcategories have none.
+CATEGORY_IMAGES = {
+    "nega-lica": ("pexels-8101533", pexels(8101533), "Polina Tankilevitch"),
+    "nega-tela": ("pexels-8101520", pexels(8101520), "Polina Tankilevitch"),
+    "setovi": ("pexels-8101148", pexels(8101148), "Polina Tankilevitch"),
+}
+
+
 PRODUCTS = [
     dict(
         name="Hijaluronski serum",

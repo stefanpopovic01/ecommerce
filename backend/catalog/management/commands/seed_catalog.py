@@ -48,7 +48,7 @@ class Command(BaseCommand):
             if reset:
                 self.reset()
             self.create_shipping_methods()
-            categories = self.create_categories()
+            categories = self.create_categories(images)
             for data in seed_data.PRODUCTS:
                 self.create_product(data, categories, images)
             self.create_collections()
@@ -59,20 +59,23 @@ class Command(BaseCommand):
         ))
 
     def upload_images(self):
-        """Upload every photo to Cloudinary; returns {photo id: Cloudinary public_id}."""
+        """Upload every photo (products and categories) to Cloudinary; returns {photo id: Cloudinary public_id}."""
+        photos = [(photo_id, url) for product in seed_data.PRODUCTS
+                  for photo_id, url, _author, _alt in product["images"]]
+        photos += [(photo_id, url) for photo_id, url, _author in seed_data.CATEGORY_IMAGES.values()]
+
         uploaded = {}
-        for product in seed_data.PRODUCTS:
-            for photo_id, url, _author, _alt in product["images"]:
-                try:
-                    # A fixed public_id plus overwrite=False: running the seed again (after --reset,
-                    # or on another database) reuses the file instead of uploading a copy.
-                    result = cloudinary.uploader.upload(
-                        url, folder=IMAGE_FOLDER, public_id=f"seed-{photo_id}",
-                        overwrite=False, unique_filename=False,
-                    )
-                except Exception as exc:  # the SDK raises its own errors and plain network ones
-                    raise CommandError(f"Uploading photo {photo_id} failed, nothing was added: {exc}") from exc
-                uploaded[photo_id] = result["public_id"]
+        for photo_id, url in photos:
+            try:
+                # A fixed public_id plus overwrite=False: running the seed again (after --reset,
+                # or on another database) reuses the file instead of uploading a copy.
+                result = cloudinary.uploader.upload(
+                    url, folder=IMAGE_FOLDER, public_id=f"seed-{photo_id}",
+                    overwrite=False, unique_filename=False,
+                )
+            except Exception as exc:  # the SDK raises its own errors and plain network ones
+                raise CommandError(f"Uploading photo {photo_id} failed, nothing was added: {exc}") from exc
+            uploaded[photo_id] = result["public_id"]
         self.stdout.write(f"Uploaded {len(uploaded)} photos to Cloudinary.")
         return uploaded
 
@@ -87,10 +90,14 @@ class Command(BaseCommand):
             ProductImage.objects.create(product=product, image=images[photo_id],
                                         alt_text=alt, sort_order=position)
 
-    def create_categories(self):
+    def create_categories(self, images):
         by_slug = {}
         for sort, ((name, slug), children) in enumerate(seed_data.CATEGORIES.items()):
-            parent = Category.objects.create(name=name, slug=slug, sort_order=sort * 10)
+            image = None
+            if slug in seed_data.CATEGORY_IMAGES:
+                photo_id, _url, _author = seed_data.CATEGORY_IMAGES[slug]
+                image = images[photo_id]
+            parent = Category.objects.create(name=name, slug=slug, sort_order=sort * 10, image=image)
             by_slug[slug] = parent
             for child_sort, (child_name, child_slug) in enumerate(children):
                 by_slug[child_slug] = Category.objects.create(

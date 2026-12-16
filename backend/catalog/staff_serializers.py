@@ -21,16 +21,34 @@ class StaffCategorySerializer(serializers.ModelSerializer):
         queryset=Category.objects.all(), allow_null=True, required=False
     )
     product_count = serializers.SerializerMethodField()
+    # The public_id from the signed upload (same flow as product photos); null removes the picture.
+    # Removing or replacing it doesn't delete the file: it may be a product photo in use elsewhere.
+    image = serializers.CharField(max_length=255, allow_null=True, required=False)
 
     class Meta:
         model = Category
-        fields = ["id", "name", "slug", "description", "parent", "sort_order",
+        fields = ["id", "name", "slug", "description", "parent", "image", "sort_order",
                   "product_count", "created_at", "updated_at"]
         read_only_fields = ["id", "created_at", "updated_at"]
 
     def get_product_count(self, obj) -> int:
         # Annotated on the viewset's queryset; a category created just now has none yet.
         return getattr(obj, "product_count", 0)
+
+    def to_representation(self, obj):
+        data = super().to_representation(obj)
+        data["image"] = obj.image.public_id if obj.image else None
+        return data
+
+    def validate_image(self, value):
+        if value is not None:
+            check_uploaded_through_us(value)
+        return value
+
+    def save(self, **kwargs):
+        category = super().save(**kwargs)
+        category.refresh_from_db(fields=["image"])  # turn the stored text back into a Cloudinary image
+        return category
 
     def validate(self, attrs):
         # On PATCH, fields not sent keep their current value.
@@ -303,6 +321,12 @@ IMAGE_FOLDER = "products"  # where signed uploads go in Cloudinary
 IMAGE_FORMATS = "jpg,png,webp"  # the only files Cloudinary accepts with our signature (.jpeg counts as jpg)
 
 
+def check_uploaded_through_us(public_id):
+    """Only files uploaded through our signed upload (they land in this folder), not any file in the account."""
+    if not public_id.startswith(f"{IMAGE_FOLDER}/"):
+        raise serializers.ValidationError(f"Images must be uploaded to the '{IMAGE_FOLDER}' folder.")
+
+
 class UploadSignatureSerializer(serializers.Serializer):
     """What the browser needs to upload one file straight to Cloudinary."""
     upload_url = serializers.URLField()
@@ -344,9 +368,7 @@ class StaffImageSerializer(serializers.ModelSerializer):
         return data
 
     def validate_public_id(self, value):
-        # Only files uploaded through our signed upload (they land in this folder).
-        if not value.startswith(f"{IMAGE_FOLDER}/"):
-            raise serializers.ValidationError(f"Images must be uploaded to the '{IMAGE_FOLDER}' folder.")
+        check_uploaded_through_us(value)
         return value
 
     def validate(self, attrs):

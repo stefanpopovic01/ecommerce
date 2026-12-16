@@ -182,6 +182,24 @@ def test_move_into_parent_with_same_named_child_is_400(manager, tree):
 
 # --- Delete ---------------------------------------------------------------
 
+def test_set_and_remove_picture(manager, tree):
+    response = manager.patch(detail(tree["men"]), {"image": "products/muskarci"}, format="json")
+    assert response.status_code == 200
+    assert response.data["image"] == "products/muskarci"
+
+    response = manager.patch(detail(tree["men"]), {"image": None}, format="json")
+    assert response.status_code == 200
+    assert response.data["image"] is None
+    tree["men"].refresh_from_db()
+    assert not tree["men"].image
+
+
+def test_picture_from_outside_our_upload_folder_is_400(manager, tree):
+    response = manager.patch(detail(tree["men"]), {"image": "someone-else/photo"}, format="json")
+    assert response.status_code == 400
+    assert "image" in response.data
+
+
 def test_delete_empty_category(manager, tree):
     assert manager.delete(detail(tree["women"])).status_code == 204
     assert not Category.objects.filter(slug="zene").exists()

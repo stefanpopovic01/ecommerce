@@ -1620,6 +1620,8 @@ export interface components {
             id: string;
             name: string;
             slug: string;
+            /** @description Cloudinary public_id, or null when there's no picture. */
+            image: string | null;
             /** @description Nested categories, same shape. */
             children: {
                 [key: string]: unknown;
@@ -2370,6 +2372,7 @@ export interface components {
             description?: string;
             /** Format: uuid */
             parent?: string | null;
+            image?: string | null;
             sort_order?: number;
             readonly product_count?: number;
             /** Format: date-time */
@@ -2738,6 +2741,7 @@ export interface components {
             description?: string;
             /** Format: uuid */
             parent?: string | null;
+            image?: string | null;
             sort_order?: number;
             readonly product_count: number;
             /** Format: date-time */

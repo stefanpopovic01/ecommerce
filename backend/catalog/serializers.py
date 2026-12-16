@@ -120,6 +120,7 @@ class CategoryTreeNodeSerializer(serializers.Serializer):
     id = serializers.UUIDField()
     name = serializers.CharField()
     slug = serializers.CharField()
+    image = serializers.CharField(allow_null=True, help_text="Cloudinary public_id, or null when there's no picture.")
     children = serializers.ListField(child=serializers.DictField(), help_text="Nested categories, same shape.")
 
 
