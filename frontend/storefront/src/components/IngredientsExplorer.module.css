@@ -1,0 +1,256 @@
+/* Desktop: the list and the text on the left, the diagram on the right. */
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  grid-template-areas:
+    "tabs diagram"
+    "panel diagram";
+  grid-template-rows: auto 1fr;
+  column-gap: var(--space-8);
+  margin-top: var(--space-7);
+}
+
+/* The ingredient list: one row each, the chosen one marked with a filled drop. */
+.tabs {
+  grid-area: tabs;
+  display: grid;
+  border-top: 1px solid var(--color-border);
+}
+
+.tab {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-4) 0;
+  border: 0;
+  border-bottom: 1px solid var(--color-border);
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.tabDrop {
+  flex: none;
+  width: 0.75rem;
+  height: 1rem;
+  color: var(--color-border);
+  transition: color 0.3s var(--ease);
+}
+
+.tabName {
+  font-size: var(--text-md);
+  letter-spacing: -0.01em;
+}
+
+.tabJob {
+  margin-left: auto;
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+}
+
+.tab:hover .tabDrop {
+  color: var(--color-decor);
+}
+
+.tab[aria-selected="true"] .tabDrop {
+  color: var(--color-accent);
+}
+
+.tab[aria-selected="true"] .tabName {
+  font-weight: 600;
+}
+
+/* What the chosen ingredient does, and the product that has it. */
+.panel {
+  grid-area: panel;
+  padding-top: var(--space-6);
+}
+
+.text {
+  max-width: 44ch;
+}
+
+.facts {
+  display: flex;
+  gap: var(--space-6);
+  margin-top: var(--space-5);
+  font-size: var(--text-sm);
+}
+
+.facts dt {
+  color: var(--color-muted);
+}
+
+.facts dd {
+  font-weight: 600;
+}
+
+.product {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  width: fit-content;
+  max-width: 100%;
+  margin-top: var(--space-6);
+  padding: var(--space-3) var(--space-5) var(--space-3) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  text-decoration: none;
+  transition: background 0.2s var(--ease);
+}
+
+.product:hover {
+  background: var(--color-surface-soft);
+}
+
+.productPhoto {
+  position: relative;
+  flex: none;
+  width: 4rem;
+  height: 5rem;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  background: var(--color-tile);
+}
+
+.productPhoto img {
+  object-fit: cover;
+}
+
+.productName {
+  display: block;
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+.productPrice {
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+}
+
+/* The diagram: the drawing, with the moving parts and the labels laid over it. */
+.diagram {
+  grid-area: diagram;
+  align-self: start;
+}
+
+.slice {
+  position: relative;
+}
+
+.drawing {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.overlay * {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+/* The drop and the splash only show while they're animating. */
+.drop {
+  opacity: 0;
+}
+
+/* Before the diagram is first seen: the glow and particles wait to appear. */
+.waiting [data-part="glow"],
+.waiting [data-part="trail"],
+.waiting [data-part="particle"] {
+  opacity: 0;
+}
+
+.layerLabel {
+  position: absolute;
+  left: 5.5%;
+  translate: 0 -50%;
+  padding: 0.125rem 0.625rem;
+  border-radius: var(--radius-pill);
+  background: rgb(255 255 255 / 0.7);
+  backdrop-filter: blur(4px);
+  font-size: var(--text-xs);
+  color: var(--color-muted);
+  transition:
+    color 0.3s var(--ease),
+    background 0.3s var(--ease);
+}
+
+.layerOn {
+  background: var(--color-background);
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+.caption {
+  margin-top: var(--space-3);
+  font-size: var(--text-xs);
+  color: var(--color-muted);
+}
+
+/* Phones: the ingredients become a row of pills above the picture, the text below it. */
+@media (max-width: 48rem) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "tabs"
+      "diagram"
+      "panel";
+    grid-template-rows: auto;
+    margin-top: var(--space-6);
+  }
+
+  .tabs {
+    display: flex;
+    gap: var(--space-2);
+    margin-inline: calc(-1 * var(--page-gutter));
+    padding: 0.375rem var(--page-gutter) var(--space-5);
+    border: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .tab {
+    flex: none;
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-4);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-pill);
+  }
+
+  .tabName {
+    font-size: var(--text-sm);
+  }
+
+  .tabJob {
+    display: none;
+  }
+
+  .tab[aria-selected="true"] {
+    border-color: var(--color-text);
+    background: var(--color-text);
+    color: var(--color-background);
+  }
+
+  .tab[aria-selected="true"] .tabDrop {
+    color: var(--color-surface);
+  }
+
+  .tab[aria-selected="true"] .tabName {
+    font-weight: 500;
+  }
+
+  .panel {
+    padding-top: var(--space-5);
+  }
+}

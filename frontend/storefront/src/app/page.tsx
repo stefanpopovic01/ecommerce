@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { HomeCategories } from "@/components/HomeCategories";
 import { HomeCollections } from "@/components/HomeCollections";
 import { HomeHero } from "@/components/HomeHero";
+import { HomeIngredients } from "@/components/HomeIngredients";
 
 // The page is built once and cached; a request after 60 seconds gets the cached page and
 // triggers a rebuild in the background, so a changed price shows within about a minute.
@@ -22,6 +23,7 @@ export default function HomePage() {
       <HomeHero />
       <HomeCollections />
       <HomeCategories />
+      <HomeIngredients />
     </main>
   );
 }

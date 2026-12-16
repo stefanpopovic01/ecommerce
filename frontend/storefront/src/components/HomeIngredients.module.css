@@ -1,0 +1,15 @@
+.section {
+  padding-block: var(--space-9);
+}
+
+.title {
+  font-size: var(--text-2xl);
+  font-weight: 400;
+  letter-spacing: -0.03em;
+}
+
+.intro {
+  max-width: 46ch;
+  margin-top: var(--space-4);
+  color: var(--color-muted);
+}
