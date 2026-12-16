@@ -40,6 +40,29 @@ function toNode(node: components["schemas"]["CategoryTreeNode"]): CategoryNode {
   return { name: node.name, slug: node.slug, image: node.image, children: children.map(toNode) };
 }
 
+/** A category anywhere in the tree (any depth), or undefined if there's none with that slug. */
+export function findCategory(tree: CategoryNode[], slug: string): CategoryNode | undefined {
+  for (const node of tree) {
+    if (node.slug === slug) return node;
+    const found = findCategory(node.children, slug);
+    if (found) return found;
+  }
+  return undefined;
+}
+
+/**
+ * One category's name, description and parent, for its page.
+ * cache(): the page's title (generateMetadata) and the page itself both need it; this
+ * makes that one request. Returns null for an unknown slug; any other failure throws,
+ * so the visitor gets an error page instead of a misleading "not found".
+ */
+export const getCategory = cache(async (slug: string) => {
+  const { data, response } = await api.GET("/api/categories/{slug}/", { params: { path: { slug } } });
+  if (response.status === 404) return null;
+  if (!data) throw new Error(`GET /api/categories/${slug}/ failed with ${response.status}`);
+  return data;
+});
+
 /** Where a category's products are listed. One place, so every link agrees. */
 export function categoryHref(slug: string): string {
   return `/kategorija/${slug}`;

@@ -1,0 +1,54 @@
+.page {
+  padding-block: var(--space-8) var(--space-9);
+}
+
+/* "Nega lica / Kreme" above a subcategory's heading. */
+.trail {
+  display: flex;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+}
+
+.trail a {
+  color: inherit;
+}
+
+.trail a:hover {
+  color: var(--color-text);
+}
+
+.title {
+  font-size: var(--text-2xl);
+  font-weight: 400;
+  letter-spacing: -0.03em;
+}
+
+.description {
+  margin-top: var(--space-3);
+  max-width: 55ch;
+  color: var(--color-muted);
+}
+
+.subcategories {
+  margin-top: var(--space-6);
+}
+
+.count {
+  margin-block: var(--space-7) var(--space-5);
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+}
+
+.empty {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-3);
+  margin-top: var(--space-8);
+  color: var(--color-muted);
+}
+
+.empty a {
+  color: var(--color-text);
+}

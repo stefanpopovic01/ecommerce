@@ -1,0 +1,54 @@
+/* Previous on the left, numbers in the middle, next on the right. */
+.pagination {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: var(--space-4);
+  margin-top: var(--space-8);
+}
+
+.step {
+  font-size: var(--text-sm);
+  text-decoration: none;
+}
+
+.step:last-child {
+  justify-self: end;
+}
+
+.step:hover {
+  color: var(--color-accent);
+}
+
+.numbers {
+  display: flex;
+  gap: var(--space-1);
+  list-style: none;
+  padding: 0;
+}
+
+.number {
+  display: grid;
+  place-items: center;
+  min-width: 2.5rem;
+  height: 2.5rem;
+  border-radius: var(--radius-pill);
+  font-size: var(--text-sm);
+  text-decoration: none;
+}
+
+.number:hover {
+  background: var(--color-surface-soft);
+}
+
+.number[aria-current="page"] {
+  background: var(--color-text);
+  color: var(--color-background);
+}
+
+.gap {
+  display: grid;
+  place-items: center;
+  min-width: 1.5rem;
+  color: var(--color-muted);
+}
