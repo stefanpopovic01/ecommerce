@@ -26,6 +26,7 @@
   padding: var(--space-1) var(--space-3);
   border-radius: var(--radius-pill);
   background: var(--color-background);
+  color: var(--color-text); /* set here, not inherited: on a dark section the text around it is white */
   font-size: var(--text-xs);
   font-weight: 600;
 }

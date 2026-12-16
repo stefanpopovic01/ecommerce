@@ -27,8 +27,8 @@ export default function HomePage() {
       <HomeHero />
       <HomeCollections />
       <HomeCategories />
-      <HomeIngredients />
       <HomeSale />
+      <HomeIngredients />
       <HomeAbout />
       <HomeFaq />
       <HomeCta />

@@ -8,7 +8,8 @@ const MIN_PRODUCTS = 2;
 
 /**
  * "Na akciji": products with a crossed-out price that can be bought now, newest first, on a
- * light blossom band. Nothing to fill it, or the API down: the section isn't shown.
+ * plum band, with the heading beside the cards. Nothing to fill it, or the API down: the
+ * section isn't shown.
  */
 export async function HomeSale() {
   const { data } = await api.GET("/api/products/", {
@@ -26,6 +27,7 @@ export async function HomeSale() {
         title="Na akciji"
         description="Snižene cene, dok traju zalihe."
         products={data.results}
+        layout="side"
       />
     </div>
   );

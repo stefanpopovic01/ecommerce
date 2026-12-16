@@ -1,4 +1,61 @@
-/* A full-width blossom band, so the sale stands apart from the white sections around it. */
+/*
+ * A full-width plum band, so the sale stands out from the white sections around it.
+ * The cards read the theme's variables, so inside the band three of them are swapped for
+ * their light versions: soft white for secondary text, rose for the sale price and the
+ * focus ring (berry, made for white, is too dark to see on plum).
+ */
 .band {
-  background: var(--color-surface-soft);
+  position: relative;
+  isolation: isolate; /* keeps the light and the drop (z-index -1) inside the band */
+  overflow: hidden;
+  background: var(--color-footer);
+  color: var(--color-on-footer);
+  --color-muted: var(--color-on-footer-muted);
+  --color-accent: var(--color-decor);
+  --color-focus: var(--color-decor);
+}
+
+/*
+ * The light: a fine grain on top, so the plum reads as a surface and the gradients don't
+ * show steps, and two soft rose glows, as if from a window: a large one at the top left,
+ * behind the heading, and a fainter one at the bottom right.
+ */
+.band::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.07'/%3E%3C/svg%3E"),
+    radial-gradient(
+      ellipse 55% 80% at 5% 0%,
+      color-mix(in srgb, var(--color-decor) 30%, transparent),
+      transparent 70%
+    ),
+    radial-gradient(
+      ellipse 50% 70% at 100% 100%,
+      color-mix(in srgb, var(--color-decor) 14%, transparent),
+      transparent 70%
+    );
+}
+
+/*
+ * The logo's drop, drawn large as a thin rose outline under the heading and cut off by the
+ * band's bottom edge. The SVG is used as a mask, so its colour comes from the theme.
+ * Only beside the cards on wide screens; on narrower ones it would sit behind them.
+ */
+@media (width > 60rem) {
+  .band::after {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    bottom: -9rem;
+    /* lines up with the heading: the page's side margin, plus the gutter */
+    left: calc(max(0px, (100% - var(--page-max)) / 2) + var(--page-gutter) - 2rem);
+    width: 20rem;
+    aspect-ratio: 20 / 28;
+    background: color-mix(in srgb, var(--color-decor) 35%, transparent);
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 28'%3E%3Cpath d='M10 1.5C10 1.5 2 11.6 2 18a8 8 0 0 0 16 0C18 11.6 10 1.5 10 1.5Z' fill='none' stroke='black' stroke-width='0.08'/%3E%3C/svg%3E")
+      center / contain no-repeat;
+  }
 }
