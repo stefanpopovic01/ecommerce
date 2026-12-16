@@ -448,6 +448,8 @@ Revisit if the shop ever sells something where being a customer is itself sensit
 
 ---
 
+**The cart lives in the browser, and the guest token in `localStorage`.** Pages are rendered on the Next server, but the cart is loaded by the browser (`lib/api/browser.ts`, calling Django directly through CORS). It's different for every visitor, so rendering it on the server would make every page dynamic, all to show one number. The Next server also never sees the login cookies, which belong to the API's host. `CartProvider` sits in the root layout, which stays mounted while the visitor moves between pages, so the cart is loaded once per visit. A visitor without a token sends no request at all. The guest token goes in `localStorage`, not a cookie: a cookie the Next server could read would again make every page dynamic. The cost is that a script injected into the page could read the token, but it only opens a cart, never an account or an address (see "Guest cart tokens and guest order links stay as they are"). When the API answers a guest's request with `token: null` (the cart was ordered or cleaned up), the stored token is deleted. If the API can't be reached, it's kept for the next visit, and the header shows no count instead of an error.
+
 ## Deployment notes
 
 - Deploy only a commit with a green CI check (the repository's Actions tab).

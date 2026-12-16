@@ -1,4 +1,5 @@
 .cart {
+  position: relative;
   display: block;
   padding: var(--space-1);
   transition: translate 0.3s var(--ease);
@@ -9,6 +10,50 @@
 }
 
 .bottle {
+  display: block;
   width: 22px;
   height: 30px;
+}
+
+.liquid {
+  fill: var(--color-decor);
+  transform: scaleY(var(--fill));
+  transform-box: fill-box; /* scale from the rectangle's own bottom, not the SVG's */
+  transform-origin: bottom;
+  transition: transform 0.6s var(--ease);
+}
+
+/* The count sits on the bottle's shoulder. */
+.count {
+  position: absolute;
+  top: -2px;
+  right: -8px;
+  min-width: 1.125rem;
+  padding: 0 0.25rem;
+  border-radius: 999px;
+  background: var(--color-accent);
+  color: var(--color-on-hero);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  line-height: 1.125rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  animation: pop 0.35s var(--ease);
+}
+
+@keyframes pop {
+  from {
+    scale: 0.4;
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .liquid {
+    transition: none;
+  }
+
+  .count {
+    animation: none;
+  }
 }

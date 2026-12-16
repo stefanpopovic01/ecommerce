@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Manrope } from "next/font/google";
 
+import { CartProvider } from "@/components/CartProvider";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { shop } from "@/config/shop";
@@ -35,11 +36,14 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <a href="#sadrzaj" className="skip-link">
           Preskoči na sadržaj
         </a>
-        <SiteHeader />
-        <div id="sadrzaj" className="site-content">
-          {children}
-        </div>
-        <SiteFooter />
+        {/* Every page can read and change the cart: the header's count now, "add to cart" next. */}
+        <CartProvider>
+          <SiteHeader />
+          <div id="sadrzaj" className="site-content">
+            {children}
+          </div>
+          <SiteFooter />
+        </CartProvider>
       </body>
     </html>
   );
