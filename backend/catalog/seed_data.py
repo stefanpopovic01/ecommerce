@@ -5,9 +5,10 @@ Plain data, no logic, so another shop gets its own catalog by replacing this fil
 Attribute keys are written as the shop shows them ("Zapremina", "Tip kože"), so the
 storefront can print them as labels without knowing the niche.
 
-Photos are from Unsplash (free for commercial use, no attribution required). Each is
-(unsplash photo id, image path on images.unsplash.com, photographer) and is uploaded to
-Cloudinary on the first seed. Every one was checked to show no real brand.
+Photos are free stock photos (Pexels and Unsplash: free for commercial use, no attribution
+required), mostly from one photographer so the shop looks like one brand. Each is
+(photo id, full image URL, photographer, alt text) and is uploaded to Cloudinary on the
+first seed. Every one was checked to show no real brand.
 """
 from decimal import Decimal
 
@@ -27,7 +28,7 @@ CATEGORIES = {
 COLLECTIONS = {
     "najprodavanije": ("Najprodavanije", "Proizvodi kojima se kupci najčešće vraćaju.", [
         "serum-sa-vitaminom-c", "hijaluronski-serum", "nocna-krema-sa-ceramidima",
-        "nezni-gel-za-umivanje", "serum-sa-niacinamidom",
+        "nocni-serum-sa-retinolom", "serum-sa-niacinamidom",
     ]),
     "pokloni": ("Pokloni", "Setovi i omiljeni proizvodi koji se lepo poklanjaju.", [
         "set-jutarnji-ritual", "set-vecernji-ritual", "ulje-za-lice-od-sipka", "krema-za-ruke",
@@ -56,6 +57,15 @@ def single(sku, price, stock, compare_at_price=None):
     }
 
 
+# Photo URLs: 2000 px wide is enough for any screen; Cloudinary resizes on delivery.
+def pexels(photo_id):
+    return f"https://images.pexels.com/photos/{photo_id}/pexels-photo-{photo_id}.jpeg?auto=compress&w=2000"
+
+
+def unsplash(path):
+    return f"https://images.unsplash.com/{path}?w=2000&q=85&fm=jpg"
+
+
 PRODUCTS = [
     dict(
         name="Hijaluronski serum",
@@ -73,10 +83,10 @@ PRODUCTS = [
         },
         variants=[volume("HS-30", 30, "2690.00", 24), volume("HS-50", 50, "3790.00", 12)],
         images=[
-            ("Yt-PlvbOGGs", "photo-1793100123538-396050d9f5c1", "Nataliya Melnychuk",
-             "Hijaluronski serum u bočici od ćilibarnog stakla na kamenu"),
-            ("hjNVMbblw5Q", "photo-1793539267095-5798946eea27", "Nataliya Melnychuk",
-             "Kapaljke sa providnom teksturom seruma"),
+            ("pexels-8101511", pexels(8101511), "Polina Tankilevitch",
+             "Tri bočice seruma sa kapaljkom na lanenom stolnjaku"),
+            ("pexels-8101523", pexels(8101523), "Polina Tankilevitch",
+             "Bočice seruma u senci grančica na beloj tkanini"),
         ],
     ),
     dict(
@@ -95,10 +105,10 @@ PRODUCTS = [
         },
         variants=[single("VC-30", "3490.00", 18, compare_at_price="4190.00")],
         images=[
-            ("07gLfXI4W08", "photo-1793100123518-03651c9c40d0", "Nataliya Melnychuk",
-             "Serum sa vitaminom C u bočici od ćilibarnog stakla"),
-            ("uXif92ihrKw", "photo-1793539267097-48798960eed1", "Nataliya Melnychuk",
-             "Kap seruma sa kapaljke iznad bočice"),
+            ("pexels-8101530", pexels(8101530), "Polina Tankilevitch",
+             "Bočica od tamnog stakla pored teglice sa bambusovim poklopcem"),
+            ("pexels-8101521", pexels(8101521), "Polina Tankilevitch",
+             "Bočice seruma i teglice na beloj tkanini"),
         ],
     ),
     dict(
@@ -116,8 +126,8 @@ PRODUCTS = [
         },
         variants=[single("NI-30", "2490.00", 30)],
         images=[
-            ("j7AuEdr36W8", "photo-1793100123514-0396f06a0474", "Nataliya Melnychuk",
-             "Serum sa niacinamidom u ćilibarnoj bočici na sunčevoj svetlosti"),
+            ("pexels-8101524", pexels(8101524), "Polina Tankilevitch",
+             "Bočica seruma na teglici u jutarnjoj svetlosti"),
         ],
     ),
     dict(
@@ -136,8 +146,10 @@ PRODUCTS = [
         },
         variants=[single("RT-30", "3890.00", 3)],  # low stock on purpose
         images=[
-            ("GDSNp1RJyLE", "photo-1608571424237-381e6b43a2a7", "Kadarius Seegars",
-             "Noćni serum u visokoj ćilibarnoj bočici sa kapaljkom"),
+            ("pexels-8101534", pexels(8101534), "Polina Tankilevitch",
+             "Bočica seruma boje bobice sa kapaljkom na teglici"),
+            ("pexels-8101529", pexels(8101529), "Polina Tankilevitch",
+             "Kapaljka sa serumom na bočici iznad dve teglice"),
         ],
     ),
     dict(
@@ -155,8 +167,8 @@ PRODUCTS = [
         },
         variants=[single("PP-30", "3990.00", 14)],
         images=[
-            ("GjJZ5HBl2qQ", "photo-1713768704571-6aeb0d0e5105", "Point Normal",
-             "Peptidni serum u bočici sa kapaljkom na toploj pozadini"),
+            ("pexels-8101532", pexels(8101532), "Polina Tankilevitch",
+             "Bočice seruma i teglice sa bambusovim poklopcem u senci lišća"),
         ],
     ),
     dict(
@@ -174,8 +186,8 @@ PRODUCTS = [
         },
         variants=[single("US-30", "2890.00", 16)],
         images=[
-            ("io6vt4rAFo0", "photo-1707539160277-e39464517645", "George Dagerotip",
-             "Ulje za lice u staklenoj bočici pored suvih vlati trave"),
+            ("pexels-8101531", pexels(8101531), "Polina Tankilevitch",
+             "Bočica crvenkastog ulja pored teglica i sapuna"),
         ],
     ),
     dict(
@@ -193,8 +205,8 @@ PRODUCTS = [
         },
         variants=[single("HE-100", "2290.00", 20)],
         images=[
-            ("GAL50cPHhBs", "photo-1743309026555-97f545a08490", "East Graphic",
-             "Bočica esencije položena u pesak"),
+            ("pexels-8101150", pexels(8101150), "Polina Tankilevitch",
+             "Bočica esencije na teglicama, na ružičastoj tkanini"),
         ],
     ),
     dict(
@@ -212,7 +224,7 @@ PRODUCTS = [
         },
         variants=[volume("GU-150", 150, "1490.00", 40), volume("GU-300", 300, "2390.00", 22)],
         images=[
-            ("IuFv48CsWxk", "photo-1707539159841-40a0db23ddc6", "George Dagerotip",
+            ("IuFv48CsWxk", unsplash("photo-1707539159841-40a0db23ddc6"), "George Dagerotip",
              "Gel za umivanje u bočici sa pumpicom na terakota pozadini"),
         ],
     ),
@@ -231,8 +243,8 @@ PRODUCTS = [
         },
         variants=[single("BS-100", "2190.00", 15)],
         images=[
-            ("T3QEVAjPDnU", "photo-1737007516314-27508948ab4e", "Bharath Kumar",
-             "Tuba i teglica balzama od recikliranog kartona na belom postamentu"),
+            ("pexels-8101522", pexels(8101522), "Polina Tankilevitch",
+             "Teglice sa bambusovim poklopcem i bočica, odozgo"),
         ],
     ),
     dict(
@@ -250,8 +262,8 @@ PRODUCTS = [
         },
         variants=[single("DF-50", "2990.00", 20)],
         images=[
-            ("-M8j8jxrhvU", "photo-1621770522713-8b47c60a6227", "montatip lilitsanong",
-             "Dnevni fluid u bočici sa pumpicom u igri senki"),
+            ("pexels-8101525", pexels(8101525), "Polina Tankilevitch",
+             "Bočica fluida na teglici, na svetlom stolnjaku"),
         ],
     ),
     dict(
@@ -269,8 +281,8 @@ PRODUCTS = [
         },
         variants=[single("NK-50", "3490.00", 17)],
         images=[
-            ("JX-WwUTCOWQ", "photo-1654967102743-53295f5a7142", "CRYSTALWEED cannabis",
-             "Ruke drže otvorenu teglicu bele kreme"),
+            ("pexels-8101587", pexels(8101587), "Polina Tankilevitch",
+             "Teglica kreme pored grančice masline u vazi"),
         ],
     ),
     dict(
@@ -288,8 +300,8 @@ PRODUCTS = [
         },
         variants=[single("KO-15", "2690.00", 0)],  # sold out on purpose
         images=[
-            ("Xp0bTCLD07k", "photo-1712168044214-f5a272c23a5b", "Point Normal",
-             "Dve bele tube kreme na postamentu boje breskve"),
+            ("pexels-8101596", pexels(8101596), "Polina Tankilevitch",
+             "Mala teglica kreme pored grančice masline"),
         ],
     ),
     dict(
@@ -307,8 +319,8 @@ PRODUCTS = [
         },
         variants=[single("MS-75", "2590.00", 12)],
         images=[
-            ("4uN0JxJGRQE", "photo-1638609927040-8a7e97cd9d6a", "Birgith Roosipuu",
-             "Bela tuba maske na razmazanoj kremastoj teksturi"),
+            ("pexels-8101674", pexels(8101674), "Polina Tankilevitch",
+             "Teglice maske i bočica na beloj i ružičastoj tkanini"),
         ],
     ),
     dict(
@@ -326,10 +338,8 @@ PRODUCTS = [
         },
         variants=[single("GM-75", "1990.00", 25)],
         images=[
-            ("fl4xra3RgkM", "photo-1675016340494-2612c5f2599f", "Jennie Razumnaya",
-             "Tamna staklena tegla maske na peškiru"),
-            ("VoptJHM7tVQ", "photo-1676829369502-b53e28b64bdd", "bader photographer",
-             "Tekstura zelene glinene maske izbliza"),
+            ("pexels-8101669", pexels(8101669), "Polina Tankilevitch",
+             "Teglice sa bambusovim poklopcem na ružičastoj tkanini"),
         ],
     ),
     dict(
@@ -347,8 +357,8 @@ PRODUCTS = [
         },
         variants=[single("KR-50", "990.00", 60)],
         images=[
-            ("paN-5NCLxvQ", "photo-1638609927252-9982beed7af8", "Birgith Roosipuu",
-             "Bela tuba kreme za ruke pored pampas trave"),
+            ("pexels-8101510", pexels(8101510), "Polina Tankilevitch",
+             "Teglica kreme za ruke u sunčevoj svetlosti"),
         ],
     ),
     dict(
@@ -366,7 +376,7 @@ PRODUCTS = [
         },
         variants=[volume("LT-250", 250, "1890.00", 30), volume("LT-500", 500, "2990.00", 10)],
         images=[
-            ("LtGwgq7r_mc", "photo-1597931752949-98c74b5b159f", "Sincerely Media",
+            ("LtGwgq7r_mc", unsplash("photo-1597931752949-98c74b5b159f"), "Sincerely Media",
              "Bela bočica losiona sa pumpicom na lanenoj tkanini"),
         ],
     ),
@@ -385,8 +395,8 @@ PRODUCTS = [
         },
         variants=[single("SU-100", "2790.00", 14)],
         images=[
-            ("-0HOlq0IdEU", "photo-1794159574145-ae32afe2d2d6", "Anna Khromova",
-             "Ćilibarna bočica ulja sa sprejom u kupatilu"),
+            ("pexels-8101673", pexels(8101673), "Polina Tankilevitch",
+             "Bočice ulja i teglice na tkanini, sa suvom travom"),
         ],
     ),
     dict(
@@ -400,8 +410,8 @@ PRODUCTS = [
         attributes={"Sadržaj": "Gel za umivanje 150 ml, serum sa vitaminom C 30 ml, dnevni fluid 50 ml"},
         variants=[single("SET-JR", "6990.00", 8, compare_at_price="7970.00")],
         images=[
-            ("LKfL-XZnoOg", "photo-1793539267230-fb7484cb5806", "Nataliya Melnychuk",
-             "Nekoliko ćilibarnih bočica u toploj jutarnjoj svetlosti"),
+            ("pexels-8101147", pexels(8101147), "Polina Tankilevitch",
+             "Bočice, teglice i malo ogledalo na lanenom stolnjaku"),
         ],
     ),
     dict(
@@ -415,8 +425,8 @@ PRODUCTS = [
         attributes={"Sadržaj": "Balzam za skidanje šminke 100 ml, retinol serum 30 ml, noćna krema 50 ml"},
         variants=[single("SET-VR", "8490.00", 6, compare_at_price="9570.00")],
         images=[
-            ("2WKkEgGBKRk", "photo-1631389930295-7a266ef8df35", "pmv chamara",
-             "Kolekcija tamnih staklenih bočica i grančica"),
+            ("pexels-8101672", pexels(8101672), "Polina Tankilevitch",
+             "Tri bočice seruma i grančica masline na ružičastoj tkanini"),
         ],
     ),
     dict(
@@ -428,7 +438,7 @@ PRODUCTS = [
         attributes={"Tip kože": "Sve vrste kože"},
         variants=[single("SPF-50", "2790.00", 0)],
         images=[
-            ("iRmS3Q5Qvbg", "photo-1638609927043-3eed02fdd24b", "Birgith Roosipuu",
+            ("iRmS3Q5Qvbg", unsplash("photo-1638609927043-3eed02fdd24b"), "Birgith Roosipuu",
              "Bela tuba pored pampas trave na svetloj pozadini"),
         ],
     ),

@@ -51,7 +51,7 @@ def test_seeds_an_empty_shop(uploads):
     assert serum.category.slug == "serumi-i-ulja"
     assert serum.category.parent.slug == "nega-lica"
     assert [v.attributes for v in serum.variants.order_by("price")] == [{"Zapremina": "30 ml"}, {"Zapremina": "50 ml"}]
-    assert [str(i.image) for i in serum.images.all()] == ["products/seed-Yt-PlvbOGGs", "products/seed-hjNVMbblw5Q"]
+    assert [str(i.image) for i in serum.images.all()] == ["products/seed-pexels-8101511", "products/seed-pexels-8101523"]
 
     # Stock goes in through the inventory service, so each variant starts with its history.
     variant = ProductVariant.objects.get(sku="HS-30")
@@ -64,7 +64,7 @@ def test_uploads_reuse_the_same_file_on_every_run(uploads):
     seed()
 
     first = uploads[0]
-    assert first["url"].startswith("https://images.unsplash.com/photo-")
+    assert first["url"] == seed_data.PRODUCTS[0]["images"][0][1]
     assert first["public_id"] == "seed-" + seed_data.PRODUCTS[0]["images"][0][0]
     assert first["overwrite"] is False
     assert first["unique_filename"] is False

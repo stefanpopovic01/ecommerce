@@ -20,8 +20,6 @@ from catalog.models import Category, Collection, CollectionProduct, Product, Pro
 from catalog.services import create_product
 from catalog.staff_serializers import IMAGE_FOLDER
 
-UNSPLASH_SIZE = "?w=2000&q=85&fm=jpg"  # big enough for any screen; Cloudinary resizes on delivery
-
 
 class Command(BaseCommand):
     help = "Fill an empty database with the starter catalog."
@@ -61,21 +59,20 @@ class Command(BaseCommand):
         ))
 
     def upload_images(self):
-        """Upload every photo to Cloudinary; returns {unsplash id: Cloudinary public_id}."""
+        """Upload every photo to Cloudinary; returns {photo id: Cloudinary public_id}."""
         uploaded = {}
         for product in seed_data.PRODUCTS:
-            for unsplash_id, path, _author, _alt in product["images"]:
+            for photo_id, url, _author, _alt in product["images"]:
                 try:
                     # A fixed public_id plus overwrite=False: running the seed again (after --reset,
                     # or on another database) reuses the file instead of uploading a copy.
                     result = cloudinary.uploader.upload(
-                        f"https://images.unsplash.com/{path}{UNSPLASH_SIZE}",
-                        folder=IMAGE_FOLDER, public_id=f"seed-{unsplash_id}",
+                        url, folder=IMAGE_FOLDER, public_id=f"seed-{photo_id}",
                         overwrite=False, unique_filename=False,
                     )
                 except Exception as exc:  # the SDK raises its own errors and plain network ones
-                    raise CommandError(f"Uploading photo {unsplash_id} failed, nothing was added: {exc}") from exc
-                uploaded[unsplash_id] = result["public_id"]
+                    raise CommandError(f"Uploading photo {photo_id} failed, nothing was added: {exc}") from exc
+                uploaded[photo_id] = result["public_id"]
         self.stdout.write(f"Uploaded {len(uploaded)} photos to Cloudinary.")
         return uploaded
 
@@ -86,8 +83,8 @@ class Command(BaseCommand):
             status=data.get("status", Product.Status.ACTIVE),
             attributes=data["attributes"], variants=data["variants"],
         )
-        for position, (unsplash_id, _path, _author, alt) in enumerate(data["images"]):
-            ProductImage.objects.create(product=product, image=images[unsplash_id],
+        for position, (photo_id, _url, _author, alt) in enumerate(data["images"]):
+            ProductImage.objects.create(product=product, image=images[photo_id],
                                         alt_text=alt, sort_order=position)
 
     def create_categories(self):
