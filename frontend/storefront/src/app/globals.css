@@ -137,8 +137,9 @@ html:has(dialog[open]) {
 
 /*
  * The glint: a band of light that passes over a surface once. "Odsjaj" means exactly
- * this, so it's the shop's signature motion. Add the class "glint" to the surface, then
- * the class "glint-on" when it should play (on load, on hover, when scrolled into view).
+ * this, so it's the shop's signature motion. Add the class "glint" to the surface, plus
+ * "glint-on" when it should play (added by a script), or "glint-on-hover" to play it
+ * whenever the pointer moves onto the surface (CSS only).
  * The surface needs no other setup; overflow is hidden so the band stays inside it.
  */
 .glint {
@@ -155,7 +156,9 @@ html:has(dialog[open]) {
   translate: -120% 0;
 }
 
-.glint-on::after {
+/* Plays when the class is added, or every time the pointer moves onto the element. */
+.glint-on::after,
+.glint-on-hover:hover::after {
   animation: glint 1.5s var(--ease) forwards;
 }
 

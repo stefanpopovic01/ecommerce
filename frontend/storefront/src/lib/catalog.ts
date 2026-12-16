@@ -43,3 +43,8 @@ function toNode(node: components["schemas"]["CategoryTreeNode"]): CategoryNode {
 export function categoryHref(slug: string): string {
   return `/kategorija/${slug}`;
 }
+
+/** A product's page. */
+export function productHref(slug: string): string {
+  return `/proizvod/${slug}`;
+}

@@ -1,0 +1,46 @@
+.section {
+  padding-block: var(--space-9);
+}
+
+.title {
+  font-size: var(--text-2xl);
+  font-weight: 400;
+  letter-spacing: -0.03em;
+}
+
+.description {
+  margin-top: var(--space-3);
+  max-width: 40ch;
+  color: var(--color-muted);
+}
+
+/* Four cards side by side on wide screens. */
+.row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-5);
+  margin-top: var(--space-7);
+  list-style: none;
+  padding: 0;
+}
+
+/* On phones: one row you swipe sideways, each card snapping into place, the next one
+   peeking in from the edge so it's clear there's more. */
+@media (max-width: 48rem) {
+  .row {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: 70%;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+    /* Lets the row run to the screen's edge while the first card stays aligned. */
+    margin-inline: calc(-1 * var(--page-gutter));
+    padding-inline: var(--page-gutter);
+    scroll-padding-inline: var(--page-gutter);
+  }
+
+  .row li {
+    scroll-snap-align: start;
+  }
+}
