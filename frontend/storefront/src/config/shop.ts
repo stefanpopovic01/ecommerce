@@ -157,6 +157,19 @@ export const shop = {
     ],
   },
 
+  /**
+   * The last section of the home page, just above the footer: a photo under a plum veil,
+   * a short line and one button. The text sits on the left, so pick a photo whose subject
+   * is on the right; imagePosition works as in `about`.
+   */
+  cta: {
+    image: "site/cta",
+    imagePosition: "60% center",
+    title: "Počni sa jednim serumom",
+    text: "Ne treba ti deset proizvoda. Izaberi jedan za ono što ti je najvažnije, a ostalo dodaj kad ti koža zatraži.",
+    button: { label: "Pogledaj serume", href: "/kategorija/serumi-i-ulja" },
+  },
+
   contact: {
     email: "kontakt@odsjaj.rs",
   },

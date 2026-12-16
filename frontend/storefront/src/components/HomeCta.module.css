@@ -1,0 +1,83 @@
+.section {
+  position: relative;
+  isolation: isolate; /* keeps the photo and veil (z-index below 0) inside this section */
+  display: flex;
+  align-items: center;
+  min-height: clamp(30rem, 75vh, 44rem);
+  padding-block: var(--space-9);
+  /* The footer keeps a gap above it on every page (SiteFooter.module.css); this section
+     cancels it so its plum bottom runs straight into the footer. */
+  margin-bottom: calc(-1 * var(--space-9));
+  background: var(--color-footer);
+  color: var(--color-on-hero);
+}
+
+.photo {
+  z-index: -2;
+  object-fit: cover; /* which part stays in view is set per photo: imagePosition in shop.ts */
+}
+
+/*
+ * The plum veil: strongest on the left, behind the text, lighter on the right where the
+ * photo's subject is, and fully plum at the bottom edge, where the footer begins.
+ */
+.section::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(to bottom, transparent 55%, var(--color-footer)),
+    linear-gradient(
+      to right,
+      color-mix(in srgb, var(--color-footer) 82%, transparent),
+      color-mix(in srgb, var(--color-footer) 55%, transparent) 55%,
+      color-mix(in srgb, var(--color-footer) 30%, transparent)
+    );
+}
+
+.content {
+  width: 100%;
+}
+
+.title {
+  max-width: 14ch;
+  font-size: clamp(2.5rem, 5.5vw, 4.5rem);
+  font-weight: 400;
+  line-height: 1.04;
+  letter-spacing: -0.035em;
+}
+
+.text {
+  max-width: 38ch;
+  margin-top: var(--space-5);
+  font-size: var(--text-md);
+  line-height: 1.5;
+  opacity: 0.9;
+}
+
+/* The same main button as the hero's. */
+.button {
+  display: inline-flex;
+  margin-top: var(--space-6);
+  padding: 0.95rem 1.75rem;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-weight: 500;
+  text-decoration: none;
+  transition: background 0.25s;
+}
+
+.button:hover {
+  background: var(--color-background);
+}
+
+/* Phones: a stronger veil overall, since the text covers most of the narrow photo. */
+@media (max-width: 48rem) {
+  .section::after {
+    background:
+      linear-gradient(to bottom, transparent 55%, var(--color-footer)),
+      color-mix(in srgb, var(--color-footer) 65%, transparent);
+  }
+}
