@@ -86,6 +86,25 @@ export const shop = {
     ],
   },
 
+  /**
+   * The home page's "about us" section: a full-width photo (a Cloudinary public_id) with
+   * the shop's short story on a card. Placeholder text until the client writes her own;
+   * it doesn't say the shop makes its products, since that's for the client to claim.
+   *
+   * imagePosition: which part of the photo stays in view when the band crops it, as in CSS
+   * object-position ("center 70%" keeps the lower part). Depends on where the subject is.
+   */
+  about: {
+    image: "site/about-bottles",
+    imageAlt: "Bočice seruma i teglice sa bambusovim poklopcem na lanenom stolnjaku",
+    imagePosition: "60% 72%",
+    title: "O nama",
+    text: [
+      "Odsjaj je nastao iz jednostavne ideje: nega kože ne mora da bude komplikovana. Zato biramo nekoliko proverenih sastojaka i proizvode sa jasnim sastavom, bez suvišnih koraka i velikih obećanja.",
+      "Svaki proizvod u ponudi smo prvo sami isprobali, a uz svaki piše šta radi i kada se koristi. Ako ti nešto nije jasno, piši nam i odgovorićemo lično.",
+    ],
+  },
+
   contact: {
     email: "kontakt@odsjaj.rs",
   },
