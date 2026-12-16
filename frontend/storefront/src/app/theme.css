@@ -1,0 +1,64 @@
+/*
+ * The shop's look: colours, type and sizes. A new client means editing this file and
+ * src/config/shop.ts. Components use these variables, never their own values.
+ *
+ * Odsjaj: white like a clean bathroom shelf, cherry blossom pink for surfaces, rose for
+ * large decorative type, berry where small text needs colour, and near-black ink.
+ */
+
+:root {
+  /* Colours */
+  --belo: #ffffff; /* white: page background */
+  --cvet: #f7dde1; /* blossom: buttons and panels */
+  --cvet-svetli: #fcf0f2; /* light blossom: hover and soft section backgrounds */
+  --plocica: #f5f3f4; /* tile grey: behind product photos */
+  --ruza: #e08a97; /* rose: large type and decoration only (2.5:1 on white, too pale for small text) */
+  --bobica: #a3364f; /* berry: small coloured text, links, sale prices (6.6:1 on white) */
+  --tinta: #1f1a1c; /* ink: text */
+  --sljiva: #2b1b24; /* plum: the footer, and the veil over the hero video */
+
+  --color-background: var(--belo);
+  --color-surface: var(--cvet);
+  --color-surface-soft: var(--cvet-svetli);
+  --color-tile: var(--plocica);
+  --color-text: var(--tinta);
+  --color-muted: #6e6468; /* secondary text, 5.7:1 on white */
+  --color-border: #eadde0;
+  --color-accent: var(--bobica);
+  --color-decor: var(--ruza);
+  --color-focus: var(--bobica);
+  --color-glint: rgb(255 255 255 / 0.6); /* the band of light that passes over surfaces */
+  --color-hero: var(--sljiva);
+  --color-on-hero: var(--belo);
+  --color-footer: var(--sljiva);
+  --color-on-footer: var(--belo);
+  --color-on-footer-muted: rgb(255 255 255 / 0.68); /* 8.3:1 on plum */
+
+  /* Type: one family, Manrope (loaded in layout.tsx), a variable font from 200 to 800. */
+  --font-sans: var(--font-manrope), system-ui, sans-serif;
+
+  /* Scale: ratio 1.25 from a 16px base. */
+  --text-xs: 0.8125rem;
+  --text-sm: 0.875rem;
+  --text-base: 1rem;
+  --text-md: 1.25rem;
+  --text-lg: 1.5625rem;
+  --text-xl: 1.9375rem;
+  --text-2xl: clamp(2.25rem, 5vw, 3.5rem);
+  --text-display: clamp(5rem, 27vw, 31rem); /* the footer wordmark */
+
+  --leading-body: 1.6;
+  --leading-tight: 1.1;
+
+  /* Layout */
+  --page-max: 80rem;
+  --page-gutter: clamp(1.25rem, 4vw, 3rem);
+  --header-height: 4.375rem;
+  --radius-sm: 0.5rem; /* small buttons */
+  --radius-md: 1.25rem; /* small cards */
+  --radius-lg: 1.75rem; /* photos and panels */
+  --radius-pill: 999px; /* main buttons */
+
+  /* Motion: one easing for the whole shop, quick to start and soft to land. */
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+}

@@ -1,0 +1,35 @@
+/*
+ * The letters are painted with a background clipped to the text: a rose layer, and on top
+ * of it a wide gradient with a white band in the middle, parked off to the right. The
+ * glint moves that band across the letters.
+ */
+.wordmark {
+  font-size: var(--text-display);
+  font-weight: 200;
+  letter-spacing: -0.045em;
+  line-height: 1;
+  white-space: nowrap;
+  user-select: none;
+  /* Room below the baseline, so the j's descenders aren't cut off by the clipping. */
+  padding-bottom: 0.24em;
+  margin-bottom: -0.14em;
+  color: transparent;
+  background:
+    linear-gradient(105deg, transparent 40%, var(--color-glint) 48%, transparent 56%) 120% 0 / 260% 100% no-repeat,
+    var(--color-decor);
+  background-clip: text;
+  /* Fades out toward the bottom, so the name sinks into the plum like a reflection. */
+  mask-image: linear-gradient(to bottom, #000 30%, transparent 105%);
+}
+
+.on {
+  animation: glint 2.2s var(--ease) forwards;
+}
+
+@keyframes glint {
+  to {
+    background-position:
+      -20% 0,
+      0 0;
+  }
+}

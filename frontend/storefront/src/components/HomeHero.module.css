@@ -1,0 +1,158 @@
+/*
+ * Full screen under the header: pulled up by the header's height so the video runs
+ * behind it.
+ */
+.hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  min-height: 100svh;
+  margin-top: calc(-1 * var(--header-height));
+  padding: calc(var(--header-height) + var(--space-7)) var(--page-gutter) var(--space-8);
+  background: var(--color-hero);
+  color: var(--color-on-hero);
+  text-align: center;
+}
+
+.video,
+.poster,
+.poster img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: -2;
+}
+
+.poster {
+  transition: opacity 0.8s var(--ease);
+}
+
+.poster[data-hidden] {
+  opacity: 0;
+}
+
+/*
+ * A plum veil over the video, darker at the top (under the header's white text) and
+ * at the bottom, lighter in the middle where the clip shows best. It keeps white text
+ * readable whatever frame is playing.
+ */
+.hero::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(
+      to bottom,
+      color-mix(in srgb, var(--color-hero) 55%, transparent),
+      color-mix(in srgb, var(--color-hero) 30%, transparent) 40%,
+      color-mix(in srgb, var(--color-hero) 55%, transparent)
+    );
+}
+
+.content {
+  max-width: 46rem;
+  display: grid;
+  justify-items: center;
+}
+
+.title {
+  font-size: clamp(2.5rem, 6.5vw, 5.25rem);
+  font-weight: 400;
+  line-height: 1.02;
+  letter-spacing: -0.035em;
+  /* Rises into place once, on load: the page's single entrance. */
+  animation: rise 1s var(--ease) both;
+}
+
+.text {
+  max-width: 36ch;
+  margin-top: var(--space-5);
+  font-size: var(--text-md);
+  line-height: 1.5;
+  opacity: 0.9;
+  animation: rise 1s 0.15s var(--ease) both;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-3);
+  margin-top: var(--space-6);
+  animation: rise 1s 0.3s var(--ease) both;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    translate: 0 1.25rem;
+  }
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.95rem 1.75rem;
+  border-radius: var(--radius-pill);
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    background 0.25s,
+    color 0.25s,
+    border-color 0.25s;
+}
+
+.primary {
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.primary:hover {
+  background: var(--color-background);
+}
+
+.secondary {
+  border: 1px solid color-mix(in srgb, var(--color-on-hero) 55%, transparent);
+}
+
+.secondary:hover {
+  border-color: var(--color-on-hero);
+  background: color-mix(in srgb, var(--color-on-hero) 12%, transparent);
+}
+
+/* The focus ring in white: berry would be hard to see on the plum veil. */
+.hero :focus-visible {
+  outline-color: var(--color-on-hero);
+}
+
+/* Small and quiet, in the corner: there for whoever needs it. */
+.toggle {
+  position: absolute;
+  right: var(--page-gutter);
+  bottom: var(--space-5);
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--color-on-hero) 45%, transparent);
+  background: color-mix(in srgb, var(--color-hero) 35%, transparent);
+  color: var(--color-on-hero);
+  cursor: pointer;
+  transition: border-color 0.2s;
+}
+
+.toggle:hover {
+  border-color: var(--color-on-hero);
+}
+
+.toggle svg {
+  width: 0.9rem;
+  height: 0.9rem;
+}

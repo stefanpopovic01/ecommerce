@@ -1,0 +1,90 @@
+.open,
+.close {
+  background: none;
+  border: 0;
+  padding: var(--space-2) 0;
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+/* The panel slides in from the right: it answers the tap, so the motion shows where it came from. */
+.panel {
+  position: fixed;
+  inset: 0 0 0 auto;
+  width: min(26rem, 100%);
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0 var(--page-gutter) var(--space-7);
+  border: 0;
+  overflow-y: auto;
+  background: var(--color-background);
+  color: var(--color-text);
+  translate: 0 0;
+  transition:
+    translate 0.4s var(--ease),
+    overlay 0.3s allow-discrete,
+    display 0.3s allow-discrete;
+}
+
+.panel:not([open]) {
+  translate: 100% 0;
+}
+
+@starting-style {
+  .panel[open] {
+    translate: 100% 0;
+  }
+}
+
+.panel::backdrop {
+  background: color-mix(in srgb, var(--color-text) 35%, transparent);
+}
+
+.top {
+  height: var(--header-height);
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.categories,
+.children,
+.secondary {
+  list-style: none;
+  padding: 0;
+}
+
+.categories {
+  display: grid;
+  gap: var(--space-5);
+  padding-block: var(--space-6);
+}
+
+.categories a,
+.secondary a {
+  text-decoration: none;
+}
+
+.category {
+  font-size: var(--text-xl);
+  font-weight: 400;
+  letter-spacing: -0.025em;
+  line-height: var(--leading-tight);
+}
+
+.children {
+  display: grid;
+  gap: var(--space-1);
+  margin-top: var(--space-3);
+  color: var(--color-muted);
+}
+
+.secondary {
+  display: grid;
+  gap: var(--space-3);
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--color-border);
+  font-size: var(--text-md);
+}

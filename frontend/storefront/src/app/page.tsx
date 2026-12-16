@@ -1,3 +1,4 @@
+import { HomeHero } from "@/components/HomeHero";
 import { api } from "@/lib/api/server";
 import { formatPrice } from "@/lib/format";
 
@@ -18,15 +19,20 @@ export default async function HomePage() {
   }
 
   return (
-    <main className={styles.main}>
-      <h1>Proizvodi</h1>
-      <ul className={styles.list}>
-        {data.results.map((product) => (
-          <li key={product.id}>
-            {product.name} <span className={styles.price}>{formatPrice(product.min_price)}</span>
-          </li>
-        ))}
-      </ul>
+    <main>
+      <HomeHero />
+
+      {/* Placeholder until the product sections are designed. */}
+      <section className={styles.products} aria-labelledby="proizvodi">
+        <h2 id="proizvodi">Proizvodi</h2>
+        <ul className={styles.list}>
+          {data.results.map((product) => (
+            <li key={product.id}>
+              {product.name} <span className={styles.price}>{formatPrice(product.min_price)}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
     </main>
   );
 }

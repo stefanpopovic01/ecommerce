@@ -1,0 +1,14 @@
+.cart {
+  display: block;
+  padding: var(--space-1);
+  transition: translate 0.3s var(--ease);
+}
+
+.cart:hover {
+  translate: 0 -2px;
+}
+
+.bottle {
+  width: 22px;
+  height: 30px;
+}

@@ -1,18 +1,43 @@
 import type { Metadata } from "next";
+import { Manrope } from "next/font/google";
 
+import { SiteFooter } from "@/components/SiteFooter";
+import { SiteHeader } from "@/components/SiteHeader";
+import { shop } from "@/config/shop";
+
+import "./theme.css";
 import "./globals.css";
 
-// Placeholders until the shop's name and description are decided with the client.
+// Downloaded at build time and served from our own domain, so visitors' browsers never
+// contact Google. latin-ext carries č, ć, đ, š and ž. Manrope is a variable font: one file
+// holds every weight from 200 (the footer wordmark) to 800.
+const manrope = Manrope({
+  subsets: ["latin", "latin-ext"],
+  variable: "--font-manrope",
+  display: "swap",
+});
+
 export const metadata: Metadata = {
-  title: "Prodavnica",
-  description: "Online prodavnica",
+  // A page sets only its own title ("Serumi"); the template adds the shop's name.
+  title: { default: shop.name, template: `%s | ${shop.name}` },
+  description: shop.description,
 };
 
 // The root layout wraps every page; it's the only place with <html> and <body>.
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="sr">
-      <body>{children}</body>
+    <html lang="sr" className={manrope.variable}>
+      <body>
+        {/* First thing a keyboard user reaches: jump past the navigation. */}
+        <a href="#sadrzaj" className="skip-link">
+          Preskoči na sadržaj
+        </a>
+        <SiteHeader />
+        <div id="sadrzaj" className="site-content">
+          {children}
+        </div>
+        <SiteFooter />
+      </body>
     </html>
   );
 }

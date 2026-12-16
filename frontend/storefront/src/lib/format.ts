@@ -4,7 +4,10 @@
  * totals are always calculated by the backend, never added up here.
  */
 const rsd = new Intl.NumberFormat("sr-RS", { style: "currency", currency: "RSD" });
+const rsdWhole = new Intl.NumberFormat("sr-RS", { style: "currency", currency: "RSD", maximumFractionDigits: 0 });
 
+/** "2.690 RSD" for whole amounts, "2.690,50 RSD" when there are para. */
 export function formatPrice(amount: string): string {
-  return rsd.format(Number(amount));
+  const value = Number(amount);
+  return (Number.isInteger(value) ? rsdWhole : rsd).format(value);
 }

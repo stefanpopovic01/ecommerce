@@ -1,8 +1,7 @@
 /*
- * Global styles: a small reset and the design variables every component uses.
- * Components style themselves in their own *.module.css file and take sizes and
- * colours from these variables, never from one-off values, so the shop stays
- * consistent. Colours and fonts are placeholders until the design is decided.
+ * Global styles: a small reset, the spacing scale and base element styles. The look
+ * (colours, type, sizes) lives in theme.css. Components style themselves in their own
+ * *.module.css file and take every value from these variables.
  */
 
 :root {
@@ -15,21 +14,7 @@
   --space-6: 2rem;
   --space-7: 3rem;
   --space-8: 4rem;
-
-  /* Type */
-  --font-body: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --font-size-sm: 0.875rem;
-  --font-size-base: 1rem;
-  --font-size-lg: 1.25rem;
-  --font-size-xl: 1.75rem;
-  --line-height: 1.5;
-
-  /* Colours (placeholders) */
-  --color-text: #1a1a1a;
-  --color-muted: #5f6368;
-  --color-background: #ffffff;
-  --color-border: #e3e3e3;
-  --color-accent: #1a1a1a;
+  --space-9: 6rem;
 }
 
 /* Reset: predictable sizing and no default margins. */
@@ -45,12 +30,17 @@
 
 html {
   -webkit-text-size-adjust: 100%;
+  /* Anchor jumps (like the skip link) land below the sticky header. */
+  scroll-padding-top: calc(var(--header-height) + var(--space-4));
 }
 
 body {
-  font-family: var(--font-body);
-  font-size: var(--font-size-base);
-  line-height: var(--line-height);
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
+  line-height: var(--leading-body);
   color: var(--color-text);
   background: var(--color-background);
   -webkit-font-smoothing: antialiased;
@@ -68,8 +58,123 @@ button,
 textarea,
 select {
   font: inherit;
+  color: inherit;
 }
 
 a {
   color: inherit;
+}
+
+h1,
+h2,
+h3 {
+  line-height: var(--leading-tight);
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+p {
+  text-wrap: pretty;
+}
+
+/* One visible focus style everywhere, for keyboard users only. */
+:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 3px;
+  border-radius: var(--radius-sm);
+}
+
+::selection {
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+/* Hidden on screen, still read by screen readers. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Off screen until focused with Tab, then shown at the top. */
+.skip-link {
+  position: absolute;
+  top: var(--space-2);
+  left: var(--space-2);
+  z-index: 100;
+  padding: var(--space-2) var(--space-4);
+  background: var(--color-text);
+  color: var(--color-background);
+  border-radius: var(--radius-pill);
+  transform: translateY(-200%);
+}
+
+.skip-link:focus {
+  transform: none;
+}
+
+/* The page behind doesn't scroll while a dialog (like the mobile menu) is open. */
+html:has(dialog[open]) {
+  overflow: hidden;
+}
+
+/* Grows to fill the screen, so the footer sits at the bottom of short pages. */
+.site-content {
+  flex: 1;
+}
+
+/* The page's width and side margins, shared by header, content and footer. */
+.page-width {
+  width: 100%;
+  max-width: var(--page-max);
+  margin-inline: auto;
+  padding-inline: var(--page-gutter);
+}
+
+/*
+ * The glint: a band of light that passes over a surface once. "Odsjaj" means exactly
+ * this, so it's the shop's signature motion. Add the class "glint" to the surface, then
+ * the class "glint-on" when it should play (on load, on hover, when scrolled into view).
+ * The surface needs no other setup; overflow is hidden so the band stays inside it.
+ */
+.glint {
+  position: relative;
+  overflow: hidden;
+}
+
+.glint::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(105deg, transparent 35%, var(--color-glint) 48%, transparent 64%);
+  translate: -120% 0;
+}
+
+.glint-on::after {
+  animation: glint 1.5s var(--ease) forwards;
+}
+
+@keyframes glint {
+  to {
+    translate: 120% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .glint::after {
+    display: none;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

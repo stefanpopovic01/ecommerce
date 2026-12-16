@@ -1,0 +1,95 @@
+.header {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  /* See-through white with blur: content scrolling underneath stays faintly visible. */
+  background: color-mix(in srgb, var(--color-background) 86%, transparent);
+  backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--color-border);
+  transition:
+    background-color 0.35s var(--ease),
+    color 0.35s var(--ease),
+    border-color 0.35s var(--ease),
+    backdrop-filter 0.35s var(--ease);
+}
+
+/*
+ * Over a full-screen hero (a page that has an element marked data-under-header), and
+ * only while the page is at the top: transparent, with white text over the video.
+ * Pages without a hero keep the solid header from the start.
+ */
+:global(body:has([data-under-header])) .header:not([data-scrolled]) {
+  background: transparent;
+  backdrop-filter: none;
+  border-bottom-color: transparent;
+  color: var(--color-on-hero);
+}
+
+:global(body:has([data-under-header])) .header:not([data-scrolled]) :focus-visible {
+  outline-color: var(--color-on-hero);
+}
+
+.bar {
+  height: var(--header-height);
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+}
+
+.home {
+  text-decoration: none;
+  flex-shrink: 0;
+}
+
+.nav {
+  /* Takes the free space and centres the categories in it. */
+  flex: 1;
+  display: flex;
+  justify-content: center;
+}
+
+.navList,
+.actions {
+  display: flex;
+  align-items: center;
+  list-style: none;
+  padding: 0;
+}
+
+.navList {
+  gap: var(--space-6);
+}
+
+.actions {
+  gap: var(--space-5);
+  margin-left: auto;
+}
+
+.link {
+  font-size: var(--text-sm);
+  text-decoration: none;
+  /* A rose underline drawn in from the left on hover. */
+  background: linear-gradient(var(--color-decor), var(--color-decor)) no-repeat left bottom / 0 1.5px;
+  padding-block: var(--space-1);
+  transition: background-size 0.35s var(--ease);
+}
+
+.link:hover {
+  background-size: 100% 1.5px;
+}
+
+/* Below 60rem the category links and the secondary actions move into the menu. */
+.narrowOnly {
+  display: none;
+}
+
+@media (max-width: 60rem) {
+  .nav,
+  .wideOnly {
+    display: none;
+  }
+
+  .narrowOnly {
+    display: block;
+  }
+}
