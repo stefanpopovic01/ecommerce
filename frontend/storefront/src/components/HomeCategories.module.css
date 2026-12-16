@@ -2,9 +2,12 @@
   padding-block: var(--space-9);
 }
 
-/* The heading on the left, the slider buttons (when there's more to see) on the right. */
+/* Mirrored against the rows above and below: the heading on the right, the slider buttons
+   on the left. row-reverse only changes what's seen; screen readers and the Tab key still
+   meet the heading first, as written in the HTML. */
 .head {
   display: flex;
+  flex-direction: row-reverse;
   align-items: flex-end;
   justify-content: space-between;
   gap: var(--space-4);
@@ -14,6 +17,7 @@
   font-size: var(--text-2xl);
   font-weight: 400;
   letter-spacing: -0.03em;
+  text-align: right;
 }
 
 /* One row that slides sideways: three tiles visible on desktop, the rest a slide away,
@@ -78,6 +82,16 @@
 /* Phones: like the product rows, each tile 70% wide with the next one peeking in, and the
    row running to the screen's edge while the first tile stays aligned with the page. */
 @media (max-width: 48rem) {
+  /* The slider buttons are hidden here, so the heading would sit alone at the far side,
+     away from the tiles; it goes back to the left. */
+  .head {
+    flex-direction: row;
+  }
+
+  .title {
+    text-align: left;
+  }
+
   .row {
     grid-auto-columns: 70%;
     margin-inline: calc(-1 * var(--page-gutter));
