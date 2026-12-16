@@ -105,6 +105,58 @@ export const shop = {
     ],
   },
 
+  /**
+   * The home page's FAQ: a photo beside the questions. The answers about delivery prices
+   * repeat what the shipping methods in the admin say: change them together.
+   */
+  faq: {
+    title: "Česta pitanja",
+    image: "site/faq",
+    imageAlt: "Bočica od tamnog stakla sa kapaljkom i ružičasto cveće na drvenom tanjiru",
+    imagePosition: "55% center",
+    items: [
+      {
+        question: "Koliko košta dostava?",
+        answer:
+          "Dostava na adresu kurirskom službom košta 450 dinara, a za porudžbine od 5.000 dinara je besplatna. Porudžbinu možeš i lično da preuzmeš u Beogradu, bez troškova dostave.",
+      },
+      {
+        question: "Koliko brzo stiže porudžbina?",
+        answer:
+          "Porudžbine primljene radnim danom do 12 časova šaljemo istog dana. Kurir ih najčešće donosi sledećeg radnog dana, a najkasnije za dva do tri radna dana.",
+      },
+      {
+        question: "Kako se plaća?",
+        answer: "Plaćaš pouzećem: iznos porudžbine daješ kuriru kada ti donese paket.",
+      },
+      {
+        question: "Kako da pratim porudžbinu?",
+        answer:
+          "Čim pošaljemo paket, stiže ti mejl sa brojem pošiljke i linkom ka porudžbini, gde u svakom trenutku vidiš dokle je stigla.",
+      },
+      {
+        question: "Mogu li da vratim proizvod?",
+        answer:
+          "Imaš 14 dana od prijema paketa da odustaneš od kupovine, bez navođenja razloga. Proizvod treba da bude neotvoren i u originalnom pakovanju, jer otvorenu kozmetiku iz higijenskih razloga ne možemo da primimo nazad. Piši nam i poslaćemo ti uputstvo za povrat, a novac vraćamo najkasnije 14 dana od tvog zahteva.",
+      },
+      {
+        question: "Kako da izaberem proizvod za svoju kožu?",
+        answer:
+          "Na stranici svakog proizvoda piše šta radi, za koga je i kako se koristi. Ako i dalje ne znaš šta da izabereš, piši nam, opiši svoju kožu i predložićemo ti rutinu.",
+      },
+      {
+        question: "Mogu li da kombinujem vitamin C i retinol?",
+        answer:
+          "Možeš, ali ne u isto vreme: vitamin C koristi ujutru, a retinol uveče. Tako svaki sastojak radi svoj posao, a koža ih lakše podnosi.",
+      },
+      {
+        question: "Kako da čuvam proizvode?",
+        answer:
+          "Na sobnoj temperaturi, dalje od direktnog sunca. Na pakovanju je znak otvorene teglice sa brojem meseci (na primer 6M): toliko dugo je proizvod dobar posle otvaranja.",
+      },
+    ],
+  },
+
   contact: {
     email: "kontakt@odsjaj.rs",
   },

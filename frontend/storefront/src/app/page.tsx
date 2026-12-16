@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { HomeAbout } from "@/components/HomeAbout";
 import { HomeCategories } from "@/components/HomeCategories";
 import { HomeCollections } from "@/components/HomeCollections";
+import { HomeFaq } from "@/components/HomeFaq";
 import { HomeHero } from "@/components/HomeHero";
 import { HomeIngredients } from "@/components/HomeIngredients";
 import { HomeSale } from "@/components/HomeSale";
@@ -28,6 +29,7 @@ export default function HomePage() {
       <HomeIngredients />
       <HomeSale />
       <HomeAbout />
+      <HomeFaq />
     </main>
   );
 }
