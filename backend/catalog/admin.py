@@ -44,6 +44,12 @@ class ProductImageInline(TabularInline):
     model = ProductImage
     extra = 1
     fields = ("image", "variant", "alt_text", "sort_order")
+    max_num = ProductImage.MAX_PER_PRODUCT  # hides "add another" at the limit...
+
+    def get_formset(self, request, obj=None, **kwargs):
+        # ...and this refuses a save over it. Without validate_max, max_num only changes
+        # what the form shows; a form sent with an 11th row would still be saved.
+        return super().get_formset(request, obj, validate_max=True, **kwargs)
 
 
 @admin.register(Product)

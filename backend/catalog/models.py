@@ -124,6 +124,10 @@ class Inventory(models.Model):
 
 
 class ProductImage(models.Model):
+    # A product page shows every photo; more than this is a slip (the same folder uploaded
+    # twice), not a gallery, and each one is stored on the client's Cloudinary account.
+    MAX_PER_PRODUCT = 10
+
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name="images")
     variant = models.ForeignKey(ProductVariant, on_delete=models.SET_NULL, null=True, blank=True, related_name="images")

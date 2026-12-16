@@ -233,3 +233,52 @@ def test_cloudinary_failure_does_not_undo_delete(editor, gallery, monkeypatch,
 def test_delete_needs_delete_permission(staff_with, gallery):
     client = staff_with("view_productimage", "change_productimage")
     assert client.delete(detail(gallery[0])).status_code == 403
+
+# --- Photo limit ------------------------------------------------------------
+
+def fill_gallery(product, count):
+    for i in range(count):
+        ProductImage.objects.create(product=product, image=f"products/fill-{product.slug}-{i}", sort_order=i)
+
+
+def test_tenth_image_can_be_attached(editor, product):
+    fill_gallery(product, ProductImage.MAX_PER_PRODUCT - 1)
+
+    response = editor.post(URL, attach(product), format="json")
+
+    assert response.status_code == 201
+    assert product.images.count() == ProductImage.MAX_PER_PRODUCT
+
+
+def test_eleventh_image_is_refused(editor, product):
+    fill_gallery(product, ProductImage.MAX_PER_PRODUCT)
+
+    response = editor.post(URL, attach(product), format="json")
+
+    assert response.status_code == 400
+    assert "at most 10 images" in response.data["product"][0]
+    assert product.images.count() == ProductImage.MAX_PER_PRODUCT
+
+
+def test_limit_counts_each_product_separately(editor, product):
+    other = create_product(name="Duks", slug="duks", status=Product.Status.ACTIVE,
+                           variants=[{"sku": "DUKS-M", "price": Decimal("4490.00"), "stock": 1}])
+    fill_gallery(other, ProductImage.MAX_PER_PRODUCT)
+
+    response = editor.post(URL, attach(product), format="json")
+
+    assert response.status_code == 201
+
+
+def test_admin_refuses_a_save_over_the_limit(rf, admin_user):
+    from django.contrib.admin.sites import site
+
+    from catalog.admin import ProductImageInline
+
+    request = rf.get("/")
+    request.user = admin_user  # the admin checks the user's permissions to build the form
+    formset = ProductImageInline(Product, site).get_formset(request)
+
+    # max_num alone only hides the "add another" row; validate_max makes saving fail.
+    assert formset.max_num == ProductImage.MAX_PER_PRODUCT
+    assert formset.validate_max is True

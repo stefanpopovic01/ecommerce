@@ -1,3 +1,4 @@
+from django.db import transaction
 from rest_framework import serializers
 
 from .models import (
@@ -378,12 +379,27 @@ class StaffImageSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError({"variant": "This variant belongs to a different product."})
         return attrs
 
+    @transaction.atomic
     def create(self, validated_data):
+        product = validated_data["product"]
+        # Lock the product's row until this transaction ends. Two photos attached at the
+        # same moment would otherwise both count 9 and both be saved (11), and both take
+        # the same position at the end. The second request now waits for the first.
+        Product.objects.select_for_update().filter(pk=product.pk).first()
+
+        gallery = ProductImage.objects.filter(product=product)
+        if gallery.count() >= ProductImage.MAX_PER_PRODUCT:
+            raise serializers.ValidationError(
+                # A list, like every other field error: raised here and not in validate(), a
+                # bare string would stay a string.
+                {"product": [f"A product can have at most {ProductImage.MAX_PER_PRODUCT} images. "
+                             "Delete one before adding another."]}
+            )
+
         validated_data["image"] = validated_data.pop("public_id")
         if "sort_order" not in validated_data:
             # New images go to the end of the gallery.
-            last = (ProductImage.objects.filter(product=validated_data["product"])
-                    .order_by("-sort_order").values_list("sort_order", flat=True).first())
+            last = gallery.order_by("-sort_order").values_list("sort_order", flat=True).first()
             validated_data["sort_order"] = 0 if last is None else last + 1
         image = super().create(validated_data)
         image.refresh_from_db(fields=["image"])  # turn the stored text back into a Cloudinary image
