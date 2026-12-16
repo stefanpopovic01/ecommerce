@@ -6,11 +6,12 @@ import type { components } from "@/lib/api/schema";
 export type CategoryNode = {
   name: string;
   slug: string;
+  image: string | null; // Cloudinary public_id of the category's picture, if it has one
   children: CategoryNode[];
 };
 
 /**
- * The category tree for the navigation (header, mobile menu, footer).
+ * The category tree for the navigation (header, mobile menu, footer) and the home page.
  *
  * cache(): the header and the footer both ask for it while one page renders, and this
  * makes that a single request to Django.
@@ -36,7 +37,7 @@ export const getCategoryTree = cache(async (): Promise<CategoryNode[]> => {
 // The schema types `children` loosely (the serializer is recursive), so give it its shape here.
 function toNode(node: components["schemas"]["CategoryTreeNode"]): CategoryNode {
   const children = node.children as components["schemas"]["CategoryTreeNode"][];
-  return { name: node.name, slug: node.slug, children: children.map(toNode) };
+  return { name: node.name, slug: node.slug, image: node.image, children: children.map(toNode) };
 }
 
 /** Where a category's products are listed. One place, so every link agrees. */

@@ -1,0 +1,67 @@
+.section {
+  padding-block: var(--space-9);
+}
+
+.title {
+  font-size: var(--text-2xl);
+  font-weight: 400;
+  letter-spacing: -0.03em;
+}
+
+/* As many tiles per row as fit at 16rem or wider: three categories share the width evenly,
+   more of them wrap onto a second row. */
+.row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: var(--space-5);
+  margin-top: var(--space-7);
+  list-style: none;
+  padding: 0;
+}
+
+.tile {
+  display: block;
+  text-decoration: none;
+}
+
+/* Same shape as the product photos, so the two sections feel related. */
+.photo {
+  aspect-ratio: 4 / 5;
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-soft);
+}
+
+.photo img {
+  object-fit: cover;
+  transition: scale 1s var(--ease);
+}
+
+.tile:hover .photo img {
+  scale: 1.04;
+}
+
+/* Larger than a product name: here the name is the whole message of the tile. */
+.name {
+  display: block;
+  margin-top: var(--space-4);
+  font-size: var(--text-md);
+}
+
+/* On phones: the same sideways swipe as the product rows. */
+@media (max-width: 48rem) {
+  .row {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: 70%;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+    margin-inline: calc(-1 * var(--page-gutter));
+    padding-inline: var(--page-gutter);
+    scroll-padding-inline: var(--page-gutter);
+  }
+
+  .row li {
+    scroll-snap-align: start;
+  }
+}
