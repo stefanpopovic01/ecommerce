@@ -4,6 +4,7 @@ import Link from "next/link";
 import { shop } from "@/config/shop";
 
 import styles from "./HomeCta.module.css";
+import { Reveal } from "./Reveal";
 
 /**
  * The home page's closing invitation: a full-width photo under a plum veil, with a short
@@ -18,7 +19,8 @@ export function HomeCta() {
       {/* alt="": the photo is mood; everything it has to say is in the text. */}
       <Image src={image} alt="" fill sizes="100vw" className={styles.photo} style={{ objectPosition: imagePosition }} />
 
-      <div className={`page-width ${styles.content}`}>
+      {/* Only the text rises: the photo stays, so no gap opens above the footer. */}
+      <Reveal className={`page-width ${styles.content}`}>
         <h2 id="home-cta" className={styles.title}>
           {title}
         </h2>
@@ -26,7 +28,7 @@ export function HomeCta() {
         <Link href={button.href} className={styles.button}>
           {button.label}
         </Link>
-      </div>
+      </Reveal>
     </section>
   );
 }

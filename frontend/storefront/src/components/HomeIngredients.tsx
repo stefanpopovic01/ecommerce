@@ -4,6 +4,7 @@ import { productHref } from "@/lib/catalog";
 import { formatPrice } from "@/lib/format";
 
 import styles from "./HomeIngredients.module.css";
+import { Reveal } from "./Reveal";
 import { IngredientsExplorer, type Ingredient } from "./IngredientsExplorer";
 
 // An ingredient as shop.ts gives it: the product is still just a slug.
@@ -26,13 +27,15 @@ export async function HomeIngredients() {
   const ingredients: Ingredient[] = items.map((item, i) => ({ ...item, product: products[i] }));
 
   return (
-    <section className={`page-width ${styles.section}`} aria-labelledby="home-ingredients">
-      <h2 id="home-ingredients" className={styles.title}>
-        {title}
-      </h2>
-      <p className={styles.intro}>{intro}</p>
-      <IngredientsExplorer ingredients={ingredients} />
-    </section>
+    <Reveal>
+      <section className={`page-width ${styles.section}`} aria-labelledby="home-ingredients">
+        <h2 id="home-ingredients" className={styles.title}>
+          {title}
+        </h2>
+        <p className={styles.intro}>{intro}</p>
+        <IngredientsExplorer ingredients={ingredients} />
+      </section>
+    </Reveal>
   );
 }
 

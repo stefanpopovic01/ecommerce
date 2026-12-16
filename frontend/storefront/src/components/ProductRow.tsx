@@ -2,6 +2,7 @@ import type { components } from "@/lib/api/schema";
 
 import { ProductCard } from "./ProductCard";
 import styles from "./ProductRow.module.css";
+import { Reveal } from "./Reveal";
 
 type Product = components["schemas"]["ProductList"];
 
@@ -24,19 +25,21 @@ type Props = {
  */
 export function ProductRow({ id, title, description, products, layout = "row" }: Props) {
   return (
-    <section className={`page-width ${styles.section} ${layout === "side" ? styles.side : ""}`} aria-labelledby={id}>
-      <h2 id={id} className={styles.title}>
-        {title}
-      </h2>
-      {description && <p className={styles.description}>{description}</p>}
+    <Reveal>
+      <section className={`page-width ${styles.section} ${layout === "side" ? styles.side : ""}`} aria-labelledby={id}>
+        <h2 id={id} className={styles.title}>
+          {title}
+        </h2>
+        {description && <p className={styles.description}>{description}</p>}
 
-      <ul className={styles.row}>
-        {products.slice(0, MAX_CARDS[layout]).map((product) => (
-          <li key={product.id}>
-            <ProductCard product={product} />
-          </li>
-        ))}
-      </ul>
-    </section>
+        <ul className={styles.row}>
+          {products.slice(0, MAX_CARDS[layout]).map((product) => (
+            <li key={product.id} data-reveal-item>
+              <ProductCard product={product} />
+            </li>
+          ))}
+        </ul>
+      </section>
+    </Reveal>
   );
 }
