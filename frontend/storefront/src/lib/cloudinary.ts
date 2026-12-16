@@ -13,6 +13,15 @@ if (!cloudName) {
 
 const base = `https://res.cloudinary.com/${cloudName}`;
 
+/**
+ * A photo with its whole transform spelled out, e.g. for a link preview:
+ * cloudinaryImage("products/serum", "c_fill,w_1200,h_630,f_jpg,q_auto").
+ * (Photos on the page itself go through next/image and cloudinary-loader.ts instead.)
+ */
+export function cloudinaryImage(publicId: string, transform: string): string {
+  return `${base}/image/upload/${transform}/${publicId}`;
+}
+
 /** A video, e.g. cloudinaryVideo("site/hero", "w_1920"). */
 export function cloudinaryVideo(publicId: string, transform: string): string {
   return `${base}/video/upload/f_auto:video,q_auto,${transform}/${publicId}`;

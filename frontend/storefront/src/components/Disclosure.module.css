@@ -1,0 +1,74 @@
+.item {
+  border-bottom: 1px solid var(--color-border);
+  /* Lets the content slide open (height from 0 to auto) where browsers support it;
+     elsewhere it simply appears. */
+  interpolate-size: allow-keywords;
+}
+
+.title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding-block: var(--space-5);
+  font-size: var(--text-md);
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  list-style: none; /* hides the browser's own triangle */
+}
+
+.title::-webkit-details-marker {
+  display: none; /* the same, in Safari */
+}
+
+.title:hover {
+  color: var(--color-accent);
+}
+
+/* A plus drawn with two bars; opening turns the upright bar flat, making a minus. */
+.icon {
+  position: relative;
+  flex: none;
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+.icon::before,
+.icon::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 100%;
+  height: 1.5px;
+  border-radius: 1px;
+  background: currentColor;
+  translate: 0 -50%;
+  transition: rotate 0.3s var(--ease);
+}
+
+.icon::after {
+  rotate: 90deg;
+}
+
+.item[open] .icon::after {
+  rotate: 0deg;
+}
+
+.item::details-content {
+  block-size: 0;
+  overflow: hidden;
+  transition:
+    block-size 0.35s var(--ease),
+    content-visibility 0.35s allow-discrete;
+}
+
+.item[open]::details-content {
+  block-size: auto;
+}
+
+.content {
+  max-width: 60ch;
+  padding-bottom: var(--space-5);
+  color: var(--color-muted);
+}

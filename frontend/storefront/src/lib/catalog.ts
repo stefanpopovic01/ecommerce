@@ -75,6 +75,31 @@ export const getCollection = cache(async (slug: string) => {
   return data;
 });
 
+/**
+ * One product with all its photos, sizes and details, for its page. Like getCategory:
+ * cache() shares the request between the 404 check, the title and the page; an unknown
+ * (or unpublished) product gives null, any other failure throws.
+ */
+export const getProduct = cache(async (slug: string) => {
+  const { data, response } = await api.GET("/api/products/{slug}/", { params: { path: { slug } } });
+  if (response.status === 404) return null;
+  if (!data) throw new Error(`GET /api/products/${slug}/ failed with ${response.status}`);
+  return data;
+});
+
+export type Product = components["schemas"]["ProductDetail"];
+export type Variant = components["schemas"]["Variant"];
+
+/**
+ * The name/value pairs a shop types into the admin's "attributes" ({"Zapremina": "30 ml"}).
+ * The API schema can only call that field "unknown", so check it's really an object and
+ * keep only text values, instead of trusting it.
+ */
+export function readAttributes(value: unknown): [string, string][] {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return [];
+  return Object.entries(value).filter((entry): entry is [string, string] => typeof entry[1] === "string");
+}
+
 /** The page with every product. One place, so every link agrees. */
 export const ALL_PRODUCTS_HREF = "/proizvodi";
 

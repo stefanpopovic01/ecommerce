@@ -2,6 +2,7 @@ import Image from "next/image";
 
 import { shop } from "@/config/shop";
 
+import { Disclosure } from "./Disclosure";
 import styles from "./HomeFaq.module.css";
 import { Reveal } from "./Reveal";
 
@@ -33,13 +34,9 @@ export function HomeFaq() {
 
           <div className={styles.list}>
             {items.map((item) => (
-              <details key={item.question} className={styles.item}>
-                <summary className={styles.question}>
-                  {item.question}
-                  <span className={styles.icon} aria-hidden="true" />
-                </summary>
-                <p className={styles.answer}>{item.answer}</p>
-              </details>
+              <Disclosure key={item.question} title={item.question}>
+                <p>{item.answer}</p>
+              </Disclosure>
             ))}
           </div>
 
