@@ -99,10 +99,12 @@ class Command(BaseCommand):
         return by_slug
 
     def create_collections(self):
-        for sort, (slug, (name, description, product_slugs)) in enumerate(seed_data.COLLECTIONS.items()):
-            collection = Collection.objects.create(name=name, slug=slug, description=description,
-                                                   sort_order=sort * 10)
-            for position, product_slug in enumerate(product_slugs):
+        for sort, (slug, data) in enumerate(seed_data.COLLECTIONS.items()):
+            collection = Collection.objects.create(
+                name=data["name"], slug=slug, description=data["description"],
+                show_on_home=data.get("show_on_home", False), sort_order=sort * 10,
+            )
+            for position, product_slug in enumerate(data["products"]):
                 CollectionProduct.objects.create(collection=collection, sort_order=position,
                                                  product=Product.objects.get(slug=product_slug))
 

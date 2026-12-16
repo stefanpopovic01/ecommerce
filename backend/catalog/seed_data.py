@@ -24,15 +24,22 @@ CATEGORIES = {
     ("Setovi", "setovi"): [],
 }
 
-# slug -> (name, description, product slugs in display order)
+# slug -> collection; products are listed in display order. show_on_home makes it a homepage row.
 COLLECTIONS = {
-    "najprodavanije": ("Najprodavanije", "Proizvodi kojima se kupci najčešće vraćaju.", [
-        "serum-sa-vitaminom-c", "hijaluronski-serum", "nocna-krema-sa-ceramidima",
-        "nocni-serum-sa-retinolom", "serum-sa-niacinamidom",
-    ]),
-    "pokloni": ("Pokloni", "Setovi i omiljeni proizvodi koji se lepo poklanjaju.", [
-        "set-jutarnji-ritual", "set-vecernji-ritual", "ulje-za-lice-od-sipka", "krema-za-ruke",
-    ]),
+    "najprodavanije": dict(
+        name="Najprodavanije",
+        description="Proizvodi kojima se kupci najčešće vraćaju.",
+        show_on_home=True,
+        products=[
+            "serum-sa-vitaminom-c", "hijaluronski-serum", "nocna-krema-sa-ceramidima",
+            "nocni-serum-sa-retinolom", "serum-sa-niacinamidom",
+        ],
+    ),
+    "pokloni": dict(
+        name="Pokloni",
+        description="Setovi i omiljeni proizvodi koji se lepo poklanjaju.",
+        products=["set-jutarnji-ritual", "set-vecernji-ritual", "ulje-za-lice-od-sipka", "krema-za-ruke"],
+    ),
 }
 
 

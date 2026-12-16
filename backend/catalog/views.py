@@ -1,6 +1,6 @@
 from django.db.models import F, Max, Min, Prefetch, Q, Sum
 from django_filters.rest_framework import DjangoFilterBackend
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework.filters import OrderingFilter, SearchFilter
 from rest_framework.generics import ListAPIView, RetrieveAPIView
 from rest_framework.permissions import AllowAny
@@ -129,13 +129,21 @@ class CategoryTreeView(APIView):
 
 
 
+@extend_schema(parameters=[OpenApiParameter(
+    "show_on_home", bool, description="true: only the collections shown as rows on the homepage."
+)])
 class CollectionListView(ListAPIView):
     """Active collections, for menus and the homepage. Products: /api/products/?collection=<slug>"""
     authentication_classes = []
     permission_classes = [AllowAny]
     serializer_class = CollectionSerializer
     pagination_class = None
-    queryset = Collection.objects.filter(is_active=True)
+
+    def get_queryset(self):
+        collections = Collection.objects.filter(is_active=True)
+        if self.request.query_params.get("show_on_home") == "true":
+            collections = collections.filter(show_on_home=True)
+        return collections
 
 
 class CollectionDetailView(RetrieveAPIView):

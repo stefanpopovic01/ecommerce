@@ -53,6 +53,8 @@ Add to it whenever a choice isn't obvious from the code.
 
 **The catalog data is separate from the command.** `catalog/seed_data.py` holds only data, so a shop in another niche gets its own catalog by replacing that file. Attribute keys are stored the way the shop shows them (`"Zapremina"`, `"Tip kože"`), so the storefront prints them as labels without knowing the niche. Starter photos are free stock photos (Pexels and Unsplash, both free for commercial use) and must show no real brand: a product page showing someone else's logo is misleading, and neither license covers trademarks in a photo. They come from one photographer where possible (Polina Tankilevitch on Pexels), because a grid mixing several photographers' light and props looks like a reseller, not one brand. Each entry stores the full image URL, so the seed command doesn't care which site a photo comes from; a client's own photos work the same way.
 
+**Homepage product rows are collections the shop flags.** A collection has `show_on_home` (off by default), and `GET /api/collections/?show_on_home=true` returns the flagged, active ones in their `sort_order`. The shop owner decides what the homepage shows by ticking a box, with no code change. It's off by default because collections also serve campaigns and menus, and a new one shouldn't appear on the homepage just because it exists. The filter lives on the server rather than in the frontend, so every client gets the same rule. The storefront fetches each row's products with the existing product filter: one extra call per row is fine for a few rows, and it keeps the collection endpoint from also having to carry products.
+
 ---
 
 ## Staff groups

@@ -695,6 +695,12 @@ paths:
     get:
       operationId: collections_list
       description: 'Active collections, for menus and the homepage. Products: /api/products/?collection=<slug>'
+      parameters:
+      - in: query
+        name: show_on_home
+        schema:
+          type: boolean
+        description: 'true: only the collections shown as rows on the homepage.'
       tags:
       - collections
       security:
@@ -4581,6 +4587,8 @@ components:
           type: string
         is_active:
           type: boolean
+        show_on_home:
+          type: boolean
         sort_order:
           type: integer
           maximum: 2147483647
@@ -5429,6 +5437,8 @@ components:
         description:
           type: string
         is_active:
+          type: boolean
+        show_on_home:
           type: boolean
         sort_order:
           type: integer

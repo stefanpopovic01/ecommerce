@@ -45,6 +45,7 @@ def test_seeds_an_empty_shop(uploads):
     assert Product.objects.count() == len(seed_data.PRODUCTS)
     assert ProductImage.objects.count() == PHOTO_COUNT == len(uploads)
     assert Collection.objects.count() == len(seed_data.COLLECTIONS)
+    assert list(Collection.objects.filter(show_on_home=True).values_list("slug", flat=True)) == ["najprodavanije"]
     assert ShippingMethod.objects.count() == 2
 
     serum = Product.objects.get(slug="hijaluronski-serum")

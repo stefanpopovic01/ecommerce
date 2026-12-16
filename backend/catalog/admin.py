@@ -73,8 +73,8 @@ class CollectionProductInline(TabularInline):
 
 @admin.register(Collection)
 class CollectionAdmin(ModelAdmin):
-    list_display = ("name", "slug", "is_active", "sort_order")
-    list_filter = ("is_active",)
+    list_display = ("name", "slug", "is_active", "show_on_home", "sort_order")
+    list_filter = ("is_active", "show_on_home")
     search_fields = ("name", "slug")
     prepopulated_fields = {"slug": ("name",)}
     inlines = [CollectionProductInline]

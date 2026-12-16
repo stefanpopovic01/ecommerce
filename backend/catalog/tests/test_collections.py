@@ -72,6 +72,26 @@ def test_public_list_shows_only_active_collections(client, summer):
     assert [c["slug"] for c in response.data] == ["letnja"]
 
 
+def test_home_filter_shows_only_flagged_active_collections(client, summer):
+    Collection.objects.create(name="Pokloni", slug="pokloni", show_on_home=True, sort_order=2)
+    Collection.objects.create(name="Najprodavanije", slug="najprodavanije", show_on_home=True, sort_order=1)
+    Collection.objects.create(name="Zimska", slug="zimska", show_on_home=True, is_active=False)
+
+    response = client.get("/api/collections/", {"show_on_home": "true"})
+
+    # letnja isn't flagged, zimska is hidden; the rest come in the shop's own order.
+    assert [c["slug"] for c in response.data] == ["najprodavanije", "pokloni"]
+
+
+def test_list_without_home_filter_is_unchanged(client, summer):
+    Collection.objects.create(name="Pokloni", slug="pokloni", show_on_home=True)
+    assert {c["slug"] for c in client.get("/api/collections/").data} == {"letnja", "pokloni"}
+
+
+def test_new_collection_is_not_on_home_by_default(summer):
+    assert summer.show_on_home is False
+
+
 def test_public_detail(client, summer):
     response = client.get("/api/collections/letnja/")
     assert response.status_code == 200
@@ -150,6 +170,7 @@ def test_staff_create_edit_delete(manager):
     assert response.status_code == 201
     assert response.data["product_count"] == 0
     cid = response.data["id"]
+    assert manager.patch(f"{STAFF_URL}{cid}/", {"show_on_home": True}, format="json").data["show_on_home"] is True
     assert manager.patch(f"{STAFF_URL}{cid}/", {"is_active": False}, format="json").status_code == 200
     assert manager.delete(f"{STAFF_URL}{cid}/").status_code == 204
 

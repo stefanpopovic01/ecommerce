@@ -390,7 +390,7 @@ class StaffCollectionSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Collection
-        fields = ["id", "name", "slug", "description", "is_active", "sort_order",
+        fields = ["id", "name", "slug", "description", "is_active", "show_on_home", "sort_order",
                   "product_count", "created_at", "updated_at"]
         read_only_fields = ["id", "created_at", "updated_at"]
 

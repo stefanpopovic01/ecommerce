@@ -183,6 +183,9 @@ class Collection(models.Model):
     slug = models.SlugField(max_length=128, unique=True)
     description = models.TextField(blank=True)
     is_active = models.BooleanField(default=True)
+    # Off by default: a collection made for a campaign or a menu shouldn't land on the
+    # homepage just because it exists. Home rows follow sort_order, like everywhere else.
+    show_on_home = models.BooleanField(default=False)
     sort_order = models.IntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

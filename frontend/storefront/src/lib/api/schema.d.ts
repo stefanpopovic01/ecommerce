@@ -2384,6 +2384,7 @@ export interface components {
             slug?: string;
             description?: string;
             is_active?: boolean;
+            show_on_home?: boolean;
             sort_order?: number;
             readonly product_count?: number;
             /** Format: date-time */
@@ -2756,6 +2757,7 @@ export interface components {
             slug: string;
             description?: string;
             is_active?: boolean;
+            show_on_home?: boolean;
             sort_order?: number;
             readonly product_count: number;
             /** Format: date-time */
@@ -3931,7 +3933,10 @@ export interface operations {
     };
     collections_list: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description true: only the collections shown as rows on the homepage. */
+                show_on_home?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;
