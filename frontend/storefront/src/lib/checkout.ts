@@ -3,6 +3,7 @@
  * developers; the customer reads these. See "Checkout error responses" in docs/decisions.md.
  */
 import { shop } from "@/config/shop";
+import { formatPrice } from "@/lib/format";
 
 /** A refusal of the whole order (not of one field), by the API's `code`. */
 export function checkoutErrorMessage(code: string | undefined, status: number) {
@@ -29,6 +30,32 @@ export function checkoutErrorMessage(code: string | undefined, status: number) {
     return "Previše pokušaja za kratko vreme. Sačekajte malo pa pokušajte ponovo.";
   }
   return "Porudžbina nije poslata. Proverite vezu sa internetom i pokušajte ponovo.";
+}
+
+export type DiscountRefusal = { code?: string; min_order_amount?: string };
+
+/** The API refused the discount code (its codes all start with discount_). */
+export function isDiscountRefusal(refusal: DiscountRefusal | undefined) {
+  return refusal?.code?.startsWith("discount_") ?? false;
+}
+
+export function discountErrorMessage(refusal: DiscountRefusal) {
+  switch (refusal.code) {
+    case "discount_not_found":
+      return "Ovaj kod ne postoji. Proverite da li je dobro unet.";
+    case "discount_not_started":
+      return "Ovaj kod još ne važi.";
+    case "discount_min_order":
+      return refusal.min_order_amount
+        ? `Kod važi za porudžbine od ${formatPrice(refusal.min_order_amount)}.`
+        : "Porudžbina je premala za ovaj kod.";
+    case "discount_used_up":
+      return "Ovaj kod je iskorišćen.";
+    case "discount_already_used":
+      return "Ovaj kod ste već iskoristili.";
+    default:
+      return "Ovaj kod više ne važi."; // inactive, expired
+  }
 }
 
 /** A field the API refused (it checks everything again, whatever the browser checked). */

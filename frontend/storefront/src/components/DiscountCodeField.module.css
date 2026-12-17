@@ -1,0 +1,94 @@
+.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: var(--text-sm);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+
+.toggle {
+  margin-top: var(--space-5);
+}
+
+.form {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-5);
+  animation: appear 0.3s var(--ease);
+}
+
+.label {
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+
+.row {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.input {
+  flex: 1;
+  min-width: 0;
+  padding: 0.7rem 1rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-background);
+  font-size: 1rem; /* no zoom on tap in iOS Safari */
+  text-transform: uppercase; /* codes are stored uppercase; typing in any case works */
+}
+
+.input:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 1px;
+}
+
+.input[aria-invalid="true"] {
+  border-color: var(--color-accent);
+}
+
+.apply {
+  padding: 0 var(--space-5);
+  border: 1px solid var(--color-text);
+  border-radius: var(--radius-sm);
+  background: none;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background 0.2s var(--ease),
+    color 0.2s var(--ease);
+}
+
+.apply:hover:not([aria-disabled="true"]) {
+  background: var(--color-text);
+  color: var(--color-background);
+}
+
+.apply[aria-disabled="true"] {
+  cursor: progress;
+  opacity: 0.6;
+}
+
+.error {
+  font-size: var(--text-sm);
+  color: var(--color-accent);
+}
+
+.applied {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin-top: var(--space-5);
+  font-size: var(--text-sm);
+  animation: appear 0.3s var(--ease);
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+    translate: 0 -0.25rem;
+  }
+}

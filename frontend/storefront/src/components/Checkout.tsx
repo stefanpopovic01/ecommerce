@@ -9,13 +9,21 @@ import { browserApi } from "@/lib/api/browser";
 import type { components } from "@/lib/api/schema";
 import { cartHeaders } from "@/lib/cart-token";
 import { ALL_PRODUCTS_HREF, readAttributes } from "@/lib/catalog";
-import { checkoutErrorMessage, type FieldErrors, readFieldErrors } from "@/lib/checkout";
+import {
+  checkoutErrorMessage,
+  type DiscountRefusal,
+  discountErrorMessage,
+  type FieldErrors,
+  isDiscountRefusal,
+  readFieldErrors,
+} from "@/lib/checkout";
 import { formatPrice, formatWorkingDays } from "@/lib/format";
 import { customerOrderHref, guestOrderHref } from "@/lib/orders";
 
 import { AddressFields, readAddress } from "./AddressFields";
 import { useCart } from "./CartProvider";
 import styles from "./Checkout.module.css";
+import { DiscountCodeField } from "./DiscountCodeField";
 import fieldStyles from "./FormField.module.css";
 import { FormField } from "./FormField";
 
@@ -51,6 +59,10 @@ export function Checkout({ methods }: Props) {
   // Raised to ask preview again when nothing else changed (checkout said prices moved).
   const [previewRound, setPreviewRound] = useState(0);
 
+  // The code preview is asked with: preview checks it, and checkout gets the same one.
+  const [discountCode, setDiscountCode] = useState("");
+  const [codeError, setCodeError] = useState<string | null>(null);
+
   const [billingSame, setBillingSame] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
@@ -74,7 +86,7 @@ export function Checkout({ methods }: Props) {
     browserApi
       .POST("/api/checkout/preview/", {
         params: { header: cartHeaders() },
-        body: { cart_id: cartId, shipping_method: methodId, discount_code: "" },
+        body: { cart_id: cartId, shipping_method: methodId, discount_code: discountCode, email: typedEmail(form.current) },
       })
       .then(({ data, error, response }) => {
         if (cancelled) return;
@@ -83,7 +95,15 @@ export function Checkout({ methods }: Props) {
           setPreviewError(null);
           return;
         }
-        const code = (error as { code?: string } | undefined)?.code;
+        const refusal = error as DiscountRefusal | undefined;
+        if (isDiscountRefusal(refusal)) {
+          // The code is refused (now, or after the cart changed under it): say why and
+          // drop it. That change runs this effect again, for the totals without it.
+          setCodeError(discountErrorMessage(refusal!));
+          setDiscountCode("");
+          return;
+        }
+        const code = refusal?.code;
         // The cart was ordered (another tab) or is gone: show it as it is now.
         if (response.status === 404 || code === "cart_not_active") refresh();
         setTotals(null);
@@ -96,7 +116,12 @@ export function Checkout({ methods }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [cartId, cartVersion, methodId, previewRound, refresh]);
+  }, [cartId, cartVersion, methodId, discountCode, previewRound, refresh]);
+
+  function applyCode(code: string) {
+    setCodeError(null);
+    setDiscountCode(code);
+  }
 
   // After the API refused some fields, take the customer to the first one.
   useEffect(() => {
@@ -131,7 +156,7 @@ export function Checkout({ methods }: Props) {
           billing_same_as_shipping: sameAsShipping,
           billing_address: sameAsShipping ? undefined : readAddress(data, "billing"),
           customer_note: text("customer_note"),
-          discount_code: "",
+          discount_code: discountCode,
           // The total the customer is looking at. If today's prices give another one,
           // checkout refuses (price_changed) instead of charging what they didn't see.
           expected_total: totals.grand_total,
@@ -157,7 +182,16 @@ export function Checkout({ methods }: Props) {
         return;
       }
 
-      const code = (error as { code?: string } | undefined)?.code;
+      const refusal = error as DiscountRefusal | undefined;
+      if (isDiscountRefusal(refusal)) {
+        // Checked again at checkout, with the phone too: the code went, so the total changed.
+        setCodeError(discountErrorMessage(refusal!));
+        setDiscountCode(""); // preview runs again without it
+        setFormError("Kod za popust ne može da se primeni, pa se ukupan iznos promenio. Proverite ga pa poručite ponovo.");
+        return;
+      }
+
+      const code = refusal?.code;
       if (code === "price_changed") {
         setPreviewRound((round) => round + 1); // show the new totals
       } else if (code !== "too_many_open_orders" && response.status !== 429) {
@@ -330,6 +364,15 @@ export function Checkout({ methods }: Props) {
         )}
         {previewError && <p className={styles.problem}>{previewError}</p>}
 
+        <DiscountCodeField
+          applied={totals?.discount_code ?? null}
+          // Asked, but no answer with it yet.
+          checking={discountCode !== "" && totals?.discount_code == null}
+          error={codeError}
+          onApply={applyCode}
+          onRemove={() => setDiscountCode("")}
+        />
+
         {/* aria-live: a screen reader hears the new total after the method changes. */}
         <dl className={styles.totals} aria-live="polite">
           {totals ? (
@@ -340,7 +383,7 @@ export function Checkout({ methods }: Props) {
               </div>
               {Number(totals.discount_total) > 0 && (
                 <div>
-                  <dt>Popust</dt>
+                  <dt>Popust ({totals.discount_code})</dt>
                   <dd>−{formatPrice(totals.discount_total)}</dd>
                 </div>
               )}
@@ -385,6 +428,16 @@ export function Checkout({ methods }: Props) {
       </aside>
     </div>
   );
+}
+
+/**
+ * The email typed so far, if it's a whole address: preview then also checks a code's
+ * once-per-customer limit, so "already used" shows before ordering, not at the end.
+ * Read from the form when preview is asked, so typing doesn't send a request per letter.
+ */
+function typedEmail(form: HTMLFormElement | null) {
+  const input = form?.elements.namedItem("email");
+  return input instanceof HTMLInputElement && input.value && input.validity.valid ? input.value.trim() : "";
 }
 
 /** "2–3 radna dana", plus the free-shipping threshold and the shop's own note, if any. */
