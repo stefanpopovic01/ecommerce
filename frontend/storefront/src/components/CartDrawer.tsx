@@ -168,7 +168,19 @@ export function CartDrawer() {
                 <span>Ukupno</span>
                 <span>{formatPrice(cart?.subtotal ?? "0")}</span>
               </p>
-              <p className={styles.muted}>Dostava se računa pri plaćanju.</p>
+              <p className={styles.muted}>Dostava se računa pri poručivanju.</p>
+              {cart?.has_issues ? (
+                <>
+                  <p className={styles.issue}>Pre poručivanja izmeni ili ukloni označene proizvode.</p>
+                  <span className={`${styles.button} ${styles.checkout}`} aria-disabled="true">
+                    Nastavi na poručivanje
+                  </span>
+                </>
+              ) : (
+                <Link href="/porucivanje" className={`${styles.button} ${styles.checkout}`}>
+                  Nastavi na poručivanje
+                </Link>
+              )}
             </div>
           </>
         )}

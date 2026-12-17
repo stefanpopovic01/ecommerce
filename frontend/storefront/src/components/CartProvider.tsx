@@ -1,10 +1,11 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useState } from "react";
 
 import { browserApi } from "@/lib/api/browser";
 import type { components } from "@/lib/api/schema";
 import { type CartRefusal, cartErrorMessage } from "@/lib/cart-errors";
+import { cartHeaders, hasCartToken, rememberToken } from "@/lib/cart-token";
 
 export type Cart = components["schemas"]["Cart"];
 
@@ -18,6 +19,8 @@ type CartContextValue = CartState & {
   add: (variantId: string) => Promise<string | null>;
   setQuantity: (itemId: string, quantity: number) => Promise<string | null>;
   remove: (itemId: string) => Promise<string | null>;
+  /** Load the cart again, after something elsewhere (checkout) found it had changed. */
+  refresh: () => void;
   drawerOpen: boolean;
   openDrawer: () => void;
   closeDrawer: () => void;
@@ -25,28 +28,9 @@ type CartContextValue = CartState & {
 
 const CartContext = createContext<CartContextValue | null>(null);
 
-// A guest's cart is found by a random token that the API gives with the first "add".
-// We keep it in localStorage and send it back as the X-Cart-Token header.
-// Why localStorage and not a cookie: see "The cart lives in the browser" in docs/decisions.md.
-const TOKEN_KEY = "cart-token";
-
-/** Keep the token the API sent, or forget ours when it sent none (the cart is gone). */
-function rememberToken(cart: Cart) {
-  if (cart.token) {
-    localStorage.setItem(TOKEN_KEY, cart.token);
-  } else {
-    localStorage.removeItem(TOKEN_KEY);
-  }
-}
-
-function cartHeaders() {
-  const token = localStorage.getItem(TOKEN_KEY);
-  return token ? { "X-Cart-Token": token } : {};
-}
-
 /** The cart from the API; null when there's no token. Throws when the API can't be reached. */
 async function fetchCart() {
-  if (!localStorage.getItem(TOKEN_KEY)) return null;
+  if (!hasCartToken()) return null;
   const { data } = await browserApi.GET("/api/cart/", { params: { header: cartHeaders() } });
   if (!data) throw new Error("The cart could not be loaded.");
   rememberToken(data); // an old token (cart ordered or cleaned up) comes back as null
@@ -80,6 +64,14 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
+  // useCallback: the same function on every render, so checkout can list it in an
+  // effect's dependencies without that effect running again each time the cart re-renders.
+  const refresh = useCallback(() => {
+    fetchCart()
+      .then((cart) => setState({ cart, ready: true }))
+      .catch(() => {}); // can't reach the API: keep showing what we have
+  }, []);
+
   /** Send one change. Every cart endpoint answers with the whole cart, which replaces ours. */
   async function change(send: () => Promise<Answer>) {
     try {
@@ -94,9 +86,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       // The cart changed somewhere else (ordered, or a line removed, in another tab):
       // load it again, so the customer sees what's really in it.
       if (refusal?.code === "cart_not_active" || response.status === 404) {
-        fetchCart()
-          .then((cart) => setState({ cart, ready: true }))
-          .catch(() => {});
+        refresh();
       }
       return cartErrorMessage(refusal);
     } catch {
@@ -134,6 +124,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         add,
         setQuantity,
         remove,
+        refresh,
         drawerOpen,
         openDrawer: () => setDrawerOpen(true),
         closeDrawer: () => setDrawerOpen(false),

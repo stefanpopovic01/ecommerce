@@ -219,6 +219,19 @@
   transition: background 0.25s var(--ease);
 }
 
-.button:hover {
+.button:hover:not([aria-disabled="true"]) {
   background: var(--color-accent);
+}
+
+.checkout {
+  display: block;
+  margin-top: var(--space-5);
+  text-align: center;
+}
+
+/* Lines with problems: checkout would refuse, so the way there is closed until they're fixed. */
+.checkout[aria-disabled="true"] {
+  background: var(--color-border);
+  color: var(--color-muted);
+  cursor: not-allowed;
 }

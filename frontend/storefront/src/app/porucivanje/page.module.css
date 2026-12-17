@@ -1,0 +1,9 @@
+.page {
+  padding-block: var(--space-7) var(--space-9);
+}
+
+.title {
+  font-size: var(--text-2xl);
+  font-weight: 400;
+  letter-spacing: -0.03em;
+}
