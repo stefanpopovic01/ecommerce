@@ -31,7 +31,7 @@ export function HomeAbout() {
                 <p key={paragraph}>{paragraph}</p>
               ))}
               <p className={styles.contact}>
-                Piši nam na <a href={`mailto:${shop.contact.email}`}>{shop.contact.email}</a>
+                Pišite nam na <a href={`mailto:${shop.contact.email}`}>{shop.contact.email}</a>
               </p>
             </div>
           </div>

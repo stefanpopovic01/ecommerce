@@ -128,7 +128,7 @@ export function ProductShowcase({ product, intro, children }: Props) {
             reader says which is chosen, and the cart can read the choice from a form. */}
         {variants.length > 1 && (
           <fieldset className={styles.options}>
-            <legend className={styles.legend}>{optionName || "Izaberi"}</legend>
+            <legend className={styles.legend}>{optionName || "Izaberite"}</legend>
             {variants.map((option) => (
               <label key={option.id} className={styles.option}>
                 <input

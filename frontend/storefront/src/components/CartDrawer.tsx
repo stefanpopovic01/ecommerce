@@ -171,7 +171,7 @@ export function CartDrawer() {
               <p className={styles.muted}>Dostava se računa pri poručivanju.</p>
               {cart?.has_issues ? (
                 <>
-                  <p className={styles.issue}>Pre poručivanja izmeni ili ukloni označene proizvode.</p>
+                  <p className={styles.issue}>Pre poručivanja izmenite ili uklonite označene proizvode.</p>
                   <span className={`${styles.button} ${styles.checkout}`} aria-disabled="true">
                     Nastavi na poručivanje
                   </span>

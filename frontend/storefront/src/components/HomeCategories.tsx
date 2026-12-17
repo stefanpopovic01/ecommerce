@@ -28,7 +28,7 @@ export async function HomeCategories() {
       <section className={`page-width ${styles.section}`} aria-labelledby="home-categories">
         <div className={styles.head}>
           <h2 id="home-categories" className={styles.title}>
-            Kupuj po kategoriji
+            Kupujte po kategoriji
           </h2>
           <SliderButtons listId="home-categories-list" prevLabel="Prethodne kategorije" nextLabel="Sledeće kategorije" />
         </div>

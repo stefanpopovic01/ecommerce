@@ -13,7 +13,7 @@ export const shop = {
   /** One sentence, used for search results and link previews. */
   description: "Serumi, kreme i ulja za svakodnevnu negu kože, sa jasnim sastavom i bez suvišnog.",
   /** The footer's short line about the brand. */
-  tagline: "Nega kože sa sastojcima koje razumeš, bez suvišnih koraka.",
+  tagline: "Nega kože sa sastojcima koje razumete, bez suvišnih koraka.",
   locale: "sr-RS",
   currency: "RSD",
 
@@ -24,7 +24,7 @@ export const shop = {
   hero: {
     video: "site/hero-serum",
     title: "Nega koja vraća koži njen prirodni odsjaj",
-    text: "Serumi, kreme i ulja sa sastojcima koje razumeš. Malo proizvoda, svaki sa jasnom svrhom.",
+    text: "Serumi, kreme i ulja sa sastojcima koje razumete. Malo proizvoda, svaki sa jasnom svrhom.",
     primary: { label: "Pogledaj proizvode", href: "/proizvodi" },
     secondary: { label: "Nega tela", href: "/kategorija/nega-tela" },
   },
@@ -41,7 +41,7 @@ export const shop = {
    */
   ingredients: {
     title: "Sastojci, sloj po sloj",
-    intro: "Svaki sastojak ima svoj posao i svoj sloj kože. Izaberi jedan i pogledaj dokle stiže.",
+    intro: "Svaki sastojak ima svoj posao i svoj sloj kože. Izaberite jedan i pogledajte dokle stiže.",
     items: [
       {
         name: "Hijaluronska kiselina",
@@ -101,7 +101,7 @@ export const shop = {
     title: "O nama",
     text: [
       "Odsjaj je nastao iz jednostavne ideje: nega kože ne mora da bude komplikovana. Zato biramo nekoliko proverenih sastojaka i proizvode sa jasnim sastavom, bez suvišnih koraka i velikih obećanja.",
-      "Svaki proizvod u ponudi smo prvo sami isprobali, a uz svaki piše šta radi i kada se koristi. Ako ti nešto nije jasno, piši nam i odgovorićemo lično.",
+      "Svaki proizvod u ponudi smo prvo sami isprobali, a uz svaki piše šta radi i kada se koristi. Ako Vam nešto nije jasno, pišite nam i odgovorićemo lično.",
     ],
   },
 
@@ -118,7 +118,7 @@ export const shop = {
       {
         question: "Koliko košta dostava?",
         answer:
-          "Dostava na adresu kurirskom službom košta 450 dinara, a za porudžbine od 5.000 dinara je besplatna. Porudžbinu možeš i lično da preuzmeš u Beogradu, bez troškova dostave.",
+          "Dostava na adresu kurirskom službom košta 450 dinara, a za porudžbine od 5.000 dinara je besplatna. Porudžbinu možete i lično da preuzmete u Beogradu, bez troškova dostave.",
       },
       {
         question: "Koliko brzo stiže porudžbina?",
@@ -127,27 +127,27 @@ export const shop = {
       },
       {
         question: "Kako se plaća?",
-        answer: "Plaćaš pouzećem: iznos porudžbine daješ kuriru kada ti donese paket.",
+        answer: "Plaćate pouzećem: iznos porudžbine dajete kuriru kada Vam donese paket.",
       },
       {
         question: "Kako da pratim porudžbinu?",
         answer:
-          "Čim pošaljemo paket, stiže ti mejl sa brojem pošiljke i linkom ka porudžbini, gde u svakom trenutku vidiš dokle je stigla.",
+          "Čim pošaljemo paket, stiže Vam mejl sa brojem pošiljke i linkom ka porudžbini, gde u svakom trenutku vidite dokle je stigla.",
       },
       {
         question: "Mogu li da vratim proizvod?",
         answer:
-          "Imaš 14 dana od prijema paketa da odustaneš od kupovine, bez navođenja razloga. Proizvod treba da bude neotvoren i u originalnom pakovanju, jer otvorenu kozmetiku iz higijenskih razloga ne možemo da primimo nazad. Piši nam i poslaćemo ti uputstvo za povrat, a novac vraćamo najkasnije 14 dana od tvog zahteva.",
+          "Imate 14 dana od prijema paketa da odustanete od kupovine, bez navođenja razloga. Proizvod treba da bude neotvoren i u originalnom pakovanju, jer otvorenu kozmetiku iz higijenskih razloga ne možemo da primimo nazad. Pišite nam i poslaćemo Vam uputstvo za povrat, a novac vraćamo najkasnije 14 dana od Vašeg zahteva.",
       },
       {
         question: "Kako da izaberem proizvod za svoju kožu?",
         answer:
-          "Na stranici svakog proizvoda piše šta radi, za koga je i kako se koristi. Ako i dalje ne znaš šta da izabereš, piši nam, opiši svoju kožu i predložićemo ti rutinu.",
+          "Na stranici svakog proizvoda piše šta radi, za koga je i kako se koristi. Ako i dalje ne znate šta da izaberete, pišite nam, opišite svoju kožu i predložićemo Vam rutinu.",
       },
       {
         question: "Mogu li da kombinujem vitamin C i retinol?",
         answer:
-          "Možeš, ali ne u isto vreme: vitamin C koristi ujutru, a retinol uveče. Tako svaki sastojak radi svoj posao, a koža ih lakše podnosi.",
+          "Možete, ali ne u isto vreme: vitamin C koristite ujutru, a retinol uveče. Tako svaki sastojak radi svoj posao, a koža ih lakše podnosi.",
       },
       {
         question: "Kako da čuvam proizvode?",
@@ -165,8 +165,8 @@ export const shop = {
   cta: {
     image: "site/cta",
     imagePosition: "60% center",
-    title: "Počni sa jednim serumom",
-    text: "Ne treba ti deset proizvoda. Izaberi jedan za ono što ti je najvažnije, a ostalo dodaj kad ti koža zatraži.",
+    title: "Počnite sa jednim serumom",
+    text: "Ne treba Vam deset proizvoda. Izaberite jedan za ono što Vam je najvažnije, a ostalo dodajte kad Vam koža zatraži.",
     button: { label: "Pogledaj proizvode", href: "/proizvodi" },
   },
 
@@ -176,7 +176,7 @@ export const shop = {
    */
   allProducts: {
     title: "Svi proizvodi",
-    text: "Cela ponuda na jednom mestu. Suzi izbor po kategoriji ili ceni.",
+    text: "Cela ponuda na jednom mestu. Suzite izbor po kategoriji ili ceni.",
     saleTitle: "Na akciji",
     saleText: "Snižene cene, dok traju zalihe.",
   },

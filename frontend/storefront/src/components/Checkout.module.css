@@ -25,6 +25,94 @@
   font-weight: 500;
 }
 
+.fields {
+  display: grid;
+  gap: var(--space-4);
+}
+
+/* Postal code and town side by side: the code is short. */
+.pair {
+  display: grid;
+  grid-template-columns: minmax(0, 10rem) minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+.intro {
+  margin-bottom: var(--space-4);
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+  cursor: pointer;
+}
+
+.check input {
+  width: 1.125rem;
+  height: 1.125rem;
+  margin: 0;
+  accent-color: var(--color-text);
+}
+
+.submit {
+  width: 100%;
+  margin-top: var(--space-5);
+  padding: 0.95rem 1.75rem;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--color-text);
+  color: var(--color-background);
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background 0.25s var(--ease),
+    scale 0.15s var(--ease);
+}
+
+.submit:hover:not([aria-disabled="true"]) {
+  background: var(--color-accent);
+}
+
+.submit:active:not([aria-disabled="true"]) {
+  scale: 0.98;
+}
+
+.submit:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 3px;
+}
+
+.submit[aria-disabled="true"] {
+  cursor: progress;
+  opacity: 0.7;
+}
+
+.terms {
+  margin-top: var(--space-3);
+  text-align: center;
+}
+
+.placed {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-4);
+  max-width: 40rem;
+  margin-top: var(--space-6);
+  animation: fade-in 0.5s var(--ease);
+}
+
+.placedTitle {
+  font-size: var(--text-lg);
+  font-weight: 400;
+  outline: none; /* focused only from code, to be read out */
+}
+
+.placed .button {
+  margin-top: var(--space-3);
+}
+
 .muted {
   font-size: var(--text-sm);
   color: var(--color-muted);
@@ -235,5 +323,11 @@
 
   .summary {
     position: static;
+  }
+}
+
+@media (max-width: 30rem) {
+  .pair {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

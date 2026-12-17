@@ -17,12 +17,12 @@ export function cartErrorMessage(refusal: CartRefusal | undefined) {
     case "not_enough_stock":
       return `Na stanju je samo ${refusal.available} kom. ovog proizvoda.`;
     case "over_limit":
-      return `Možeš naručiti najviše ${refusal.max_quantity} kom. jednog proizvoda.`;
+      return `Možete naručiti najviše ${refusal.max_quantity} kom. jednog proizvoda.`;
     case "cart_not_active":
-      return "Korpa se upravo promenila. Pokušaj ponovo.";
+      return "Korpa se upravo promenila. Pokušajte ponovo.";
     default:
       // No code: too many requests (429), the line already gone (404), the API unreachable.
-      return "Promena korpe nije uspela. Pokušaj ponovo.";
+      return "Promena korpe nije uspela. Pokušajte ponovo.";
   }
 }
 

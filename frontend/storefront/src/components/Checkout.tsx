@@ -2,19 +2,24 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 
 import { browserApi } from "@/lib/api/browser";
 import type { components } from "@/lib/api/schema";
 import { cartHeaders } from "@/lib/cart-token";
 import { ALL_PRODUCTS_HREF, readAttributes } from "@/lib/catalog";
+import { checkoutErrorMessage, type FieldErrors, readFieldErrors } from "@/lib/checkout";
 import { formatPrice, formatWorkingDays } from "@/lib/format";
 
+import { AddressFields, readAddress } from "./AddressFields";
 import { useCart } from "./CartProvider";
 import styles from "./Checkout.module.css";
+import fieldStyles from "./FormField.module.css";
+import { FormField } from "./FormField";
 
 type ShippingMethod = components["schemas"]["ShippingMethod"];
 type Totals = components["schemas"]["Totals"];
+type Order = components["schemas"]["CheckoutOrder"];
 
 type Props = {
   methods: ShippingMethod[];
@@ -24,11 +29,11 @@ type Props = {
 function previewErrorMessage(code: string | undefined) {
   switch (code) {
     case "unavailable":
-      return "Neki proizvodi više nisu u prodaji. Ukloni ih iz korpe pa nastavi.";
+      return "Neki proizvodi više nisu u prodaji. Uklonite ih iz korpe pa nastavite.";
     case "shipping_method_unavailable":
-      return "Ovaj način isporuke trenutno nije dostupan. Izaberi drugi.";
+      return "Ovaj način isporuke trenutno nije dostupan. Izaberite drugi.";
     default:
-      return "Ukupan iznos trenutno ne možemo da izračunamo. Osveži stranicu ili pokušaj malo kasnije.";
+      return "Ukupan iznos trenutno ne možemo da izračunamo. Osvežite stranicu ili pokušajte malo kasnije.";
   }
 }
 
@@ -42,6 +47,18 @@ export function Checkout({ methods }: Props) {
   const [methodId, setMethodId] = useState(methods[0]?.id);
   const [totals, setTotals] = useState<Totals | null>(null);
   const [previewError, setPreviewError] = useState<string | null>(null);
+  // Raised to ask preview again when nothing else changed (checkout said prices moved).
+  const [previewRound, setPreviewRound] = useState(0);
+
+  const [billingSame, setBillingSame] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+  const [order, setOrder] = useState<Order | null>(null);
+  const form = useRef<HTMLFormElement>(null);
+
+  const method = methods.find((option) => option.id === methodId);
+  const needsAddress = method?.requires_address ?? true;
 
   // Ask again when the cart's contents change (in the drawer, say) or the method does.
   // Not on every render: preview is throttled, so it's asked only when an answer can differ.
@@ -77,7 +94,80 @@ export function Checkout({ methods }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [cartId, cartVersion, methodId, refresh]);
+  }, [cartId, cartVersion, methodId, previewRound, refresh]);
+
+  // After the API refused some fields, take the customer to the first one.
+  useEffect(() => {
+    form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+  }, [fieldErrors]);
+
+  async function placeOrder(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); // the browser has checked the required fields by now
+    if (submitting || !cartId || !methodId || cart?.has_issues) return;
+    if (!totals) {
+      setFormError("Sačekajte da se izračuna ukupan iznos.");
+      return;
+    }
+
+    const data = new FormData(event.currentTarget);
+    const text = (name: string) => String(data.get(name) ?? "").trim();
+    // Pickup has no delivery address to copy, so billing is always its own there.
+    const sameAsShipping = needsAddress && billingSame;
+
+    setSubmitting(true);
+    setFormError(null);
+    setFieldErrors({});
+    try {
+      const { data: placed, error, response } = await browserApi.POST("/api/checkout/", {
+        params: { header: cartHeaders() },
+        body: {
+          cart_id: cartId,
+          email: text("email"),
+          phone: text("phone"),
+          shipping_method: methodId,
+          shipping_address: needsAddress ? readAddress(data, "shipping") : undefined,
+          billing_same_as_shipping: sameAsShipping,
+          billing_address: sameAsShipping ? undefined : readAddress(data, "billing"),
+          customer_note: text("customer_note"),
+          discount_code: "",
+          // The total the customer is looking at. If today's prices give another one,
+          // checkout refuses (price_changed) instead of charging what they didn't see.
+          expected_total: totals.grand_total,
+        },
+      });
+
+      if (placed) {
+        setOrder(placed);
+        refresh(); // the cart is ordered now: the provider forgets it and the bottle empties
+        window.scrollTo({ top: 0 });
+        return;
+      }
+
+      const fields = readFieldErrors(error);
+      if (Object.keys(fields).length > 0) {
+        setFieldErrors(fields);
+        setFormError("Proverite označena polja.");
+        return;
+      }
+
+      const code = (error as { code?: string } | undefined)?.code;
+      if (code === "price_changed") {
+        setPreviewRound((round) => round + 1); // show the new totals
+      } else if (code !== "too_many_open_orders" && response.status !== 429) {
+        refresh(); // stock or the cart itself changed: show the cart as it is now
+      }
+      setFormError(checkoutErrorMessage(code, response.status));
+    } catch {
+      setFormError(checkoutErrorMessage(undefined, 0)); // the request never reached the API
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  // Before the empty-cart check: once the order is placed, the cart is empty on purpose.
+  if (order) {
+    return <OrderPlaced order={order} />;
+  }
 
   if (!ready) {
     return <CheckoutSkeleton />;
@@ -97,7 +187,33 @@ export function Checkout({ methods }: Props) {
 
   return (
     <div className={styles.checkout}>
-      <div className={styles.form}>
+      <form id="checkout-form" ref={form} className={styles.form} onSubmit={placeOrder}>
+        <fieldset className={styles.section}>
+          <legend className={styles.heading}>Kontakt</legend>
+          <div className={styles.fields}>
+            <FormField
+              label="Email"
+              name="email"
+              type="email"
+              autoComplete="email"
+              required
+              maxLength={254}
+              hint="Na nju šaljemo potvrdu porudžbine."
+              error={fieldErrors.email}
+            />
+            <FormField
+              label="Telefon"
+              name="phone"
+              type="tel"
+              autoComplete="tel"
+              required
+              maxLength={32}
+              hint="Zovemo Vas da potvrdimo porudžbinu, a kurir pre dostave."
+              error={fieldErrors.phone}
+            />
+          </div>
+        </fieldset>
+
         <fieldset className={styles.section}>
           <legend className={styles.heading}>Način isporuke</legend>
           <div className={styles.methods}>
@@ -123,18 +239,53 @@ export function Checkout({ methods }: Props) {
           </div>
         </fieldset>
 
+        {needsAddress && (
+          <fieldset className={styles.section}>
+            <legend className={styles.heading}>Adresa za dostavu</legend>
+            <AddressFields section="shipping" errors={fieldErrors} />
+          </fieldset>
+        )}
+
+        <fieldset className={styles.section}>
+          <legend className={styles.heading}>Podaci za račun</legend>
+          {needsAddress ? (
+            <label className={styles.check}>
+              <input type="checkbox" checked={billingSame} onChange={(event) => setBillingSame(event.target.checked)} />
+              Isti kao adresa za dostavu
+            </label>
+          ) : (
+            <p className={`${styles.muted} ${styles.intro}`}>Ime i adresa na koje izdajemo račun.</p>
+          )}
+          {(!needsAddress || !billingSame) && <AddressFields section="billing" errors={fieldErrors} />}
+        </fieldset>
+
         <section className={styles.section} aria-labelledby="payment-heading">
           <h2 id="payment-heading" className={styles.heading}>
             Plaćanje
           </h2>
-          <p>Plaćanje pouzećem: gotovinom kuriru pri preuzimanju, ili u radnji ako preuzimaš lično.</p>
+          <p>Plaćanje pouzećem: gotovinom kuriru pri preuzimanju, ili u radnji ako preuzimate lično.</p>
         </section>
-      </div>
+
+        <div className={fieldStyles.field}>
+          <label htmlFor="field-customer_note" className={fieldStyles.label}>
+            Napomena <span className={fieldStyles.optional}>(nije obavezno)</span>
+          </label>
+          <textarea
+            id="field-customer_note"
+            name="customer_note"
+            rows={3}
+            maxLength={500}
+            className={fieldStyles.input}
+            aria-invalid={fieldErrors.customer_note ? true : undefined}
+          />
+          {fieldErrors.customer_note && <p className={fieldStyles.error}>{fieldErrors.customer_note}</p>}
+        </div>
+      </form>
 
       <aside className={styles.summary} aria-labelledby="summary-heading">
         <div className={styles.summaryTop}>
           <h2 id="summary-heading" className={styles.heading}>
-            Tvoja porudžbina
+            Vaša porudžbina
           </h2>
           <button type="button" className={styles.edit} onClick={openDrawer}>
             Izmeni korpu
@@ -166,7 +317,7 @@ export function Checkout({ methods }: Props) {
 
         {cart?.has_issues && (
           <p className={styles.problem}>
-            Neki proizvodi u korpi nisu dostupni u toj količini. Otvori korpu i ispravi ih.
+            Neki proizvodi u korpi nisu dostupni u toj količini. Otvorite korpu i ispravite ih.
           </p>
         )}
         {previewError && <p className={styles.problem}>{previewError}</p>}
@@ -202,7 +353,53 @@ export function Checkout({ methods }: Props) {
             !previewError && <TotalsSkeleton />
           )}
         </dl>
+
+        {/* role="alert": read out at once, the customer is waiting for an answer. */}
+        {formError && (
+          <p role="alert" className={styles.problem}>
+            {formError}
+          </p>
+        )}
+
+        {/* Outside the <form> in the page, so form="checkout-form" ties it to the form.
+            aria-disabled, not disabled, while sending: the button keeps focus. */}
+        <button
+          type="submit"
+          form="checkout-form"
+          className={styles.submit}
+          aria-disabled={submitting || !totals || cart?.has_issues}
+        >
+          {submitting ? "Šaljem porudžbinu…" : "Poruči"}
+        </button>
+        <p className={`${styles.muted} ${styles.terms}`}>
+          Poručivanjem prihvatate <Link href="/uslovi-kupovine">Uslove kupovine</Link>.
+        </p>
       </aside>
+    </div>
+  );
+}
+
+/** The answer after ordering. The next step moves it to its own page. */
+function OrderPlaced({ order }: { order: Order }) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  // Focus moves here, so a screen reader starts reading the confirmation.
+  useEffect(() => heading.current?.focus(), []);
+
+  return (
+    <div className={styles.placed}>
+      <h2 ref={heading} tabIndex={-1} className={styles.placedTitle}>
+        Hvala, porudžbina je primljena.
+      </h2>
+      <p>
+        Broj porudžbine: <strong>{order.order_number}</strong>
+      </p>
+      <p>
+        Potvrdu smo poslali na {order.email}. Uskoro Vas zovemo na {order.phone} da potvrdimo porudžbinu.
+        Plaćate pouzećem, {formatPrice(order.grand_total)}.
+      </p>
+      <Link href={ALL_PRODUCTS_HREF} className={styles.button}>
+        Nastavi kupovinu
+      </Link>
     </div>
   );
 }

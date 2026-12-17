@@ -41,7 +41,7 @@ export function HomeFaq() {
           </div>
 
           <p className={styles.more}>
-            Ne vidiš svoje pitanje? Piši nam na <a href={`mailto:${shop.contact.email}`}>{shop.contact.email}</a>
+            Ne vidite svoje pitanje? Pišite nam na <a href={`mailto:${shop.contact.email}`}>{shop.contact.email}</a>
           </p>
         </div>
       </section>

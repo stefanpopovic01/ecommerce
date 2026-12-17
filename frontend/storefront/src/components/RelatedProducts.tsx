@@ -36,5 +36,5 @@ export async function RelatedProducts({ categorySlug, parentSlug, currentSlug }:
     return null;
   }
 
-  return <ProductRow id="related-products" title="Možda ti se svidi" products={others} />;
+  return <ProductRow id="related-products" title="Možda Vam se svidi" products={others} />;
 }
