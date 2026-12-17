@@ -5,6 +5,7 @@ import { useRef } from "react";
 
 import { categoryHref, type CategoryNode } from "@/lib/catalog";
 
+import { AccountLink } from "./AccountLink";
 import styles from "./MobileMenu.module.css";
 
 /**
@@ -65,7 +66,7 @@ export function MobileMenu({ categories }: { categories: CategoryNode[] }) {
             <Link href="/pretraga">Pretraga</Link>
           </li>
           <li>
-            <Link href="/nalog">Nalog</Link>
+            <AccountLink />
           </li>
         </ul>
       </dialog>

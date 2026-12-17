@@ -3,6 +3,7 @@ import Link from "next/link";
 import { shop } from "@/config/shop";
 import { categoryHref, getCategoryTree } from "@/lib/catalog";
 
+import { AccountLink } from "./AccountLink";
 import { CartLink } from "./CartLink";
 import { HeaderShell } from "./HeaderShell";
 import { Logo } from "./Logo";
@@ -12,7 +13,8 @@ import styles from "./SiteHeader.module.css";
 /**
  * The bar on top of every page. A server component: the category links are in the HTML
  * the server sends, so they work before any JavaScript loads and search engines follow them.
- * Only the mobile menu's open/close needs JavaScript, so only that part is a client component.
+ * Only the parts that depend on the visitor are client components: the mobile menu's
+ * open/close, the cart's count, and where "Nalog" leads (login or the account).
  */
 export async function SiteHeader() {
   const categories = await getCategoryTree();
@@ -45,9 +47,7 @@ export async function SiteHeader() {
             </Link>
           </li>
           <li className={styles.wideOnly}>
-            <Link href="/nalog" className={styles.link}>
-              Nalog
-            </Link>
+            <AccountLink className={styles.link} />
           </li>
           <li className={styles.narrowOnly}>
             <MobileMenu categories={categories} />

@@ -1,0 +1,137 @@
+/* The login and registration pages: the form, and beside it what an account is for. */
+.page {
+  display: grid;
+  grid-template-columns: minmax(0, 28rem) minmax(0, 22rem);
+  justify-content: space-between;
+  gap: var(--space-8);
+  align-items: start;
+  padding-block: var(--space-8) var(--space-9);
+}
+
+.main {
+  animation: rise 0.6s var(--ease);
+}
+
+.title {
+  font-size: var(--text-2xl);
+  font-weight: 400;
+  letter-spacing: -0.03em;
+}
+
+.lead {
+  margin-top: var(--space-3);
+  color: var(--color-muted);
+}
+
+.form {
+  display: grid;
+  gap: var(--space-4);
+  margin-top: var(--space-6);
+}
+
+/* First and last name side by side. */
+.pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+.submit {
+  margin-top: var(--space-2);
+  padding: 0.95rem 1.75rem;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--color-text);
+  color: var(--color-background);
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background 0.25s var(--ease),
+    scale 0.15s var(--ease);
+}
+
+.submit:hover:not([aria-disabled="true"]) {
+  background: var(--color-accent);
+}
+
+.submit:active:not([aria-disabled="true"]) {
+  scale: 0.98;
+}
+
+.submit:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 3px;
+}
+
+.submit[aria-disabled="true"] {
+  cursor: progress;
+  opacity: 0.7;
+}
+
+.error {
+  font-size: var(--text-sm);
+  color: var(--color-accent);
+}
+
+.small {
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+}
+
+.small a {
+  color: var(--color-text);
+}
+
+.switch {
+  margin-top: var(--space-6);
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--color-border);
+}
+
+.switch a {
+  color: var(--color-text);
+  font-weight: 500;
+}
+
+/* What an account gives: real things the shop does with it, not a sales pitch. */
+.aside {
+  padding: var(--space-6);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-soft);
+  animation: rise 0.6s 0.1s var(--ease) both;
+}
+
+.asideTitle {
+  font-size: var(--text-md);
+  font-weight: 500;
+}
+
+.benefits {
+  display: grid;
+  gap: var(--space-3);
+  margin: var(--space-4) 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--color-muted);
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    translate: 0 0.75rem;
+  }
+}
+
+@media (max-width: 52rem) {
+  .page {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-7);
+    padding-top: var(--space-7);
+  }
+}
+
+@media (max-width: 30rem) {
+  .pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -22,6 +22,8 @@ type CartContextValue = CartState & {
   remove: (itemId: string) => Promise<string | null>;
   /** Load the cart again, after something elsewhere (checkout) found it had changed. */
   refresh: () => void;
+  /** Right after login: move the guest cart into the account's. */
+  mergeAfterLogin: () => Promise<void>;
   drawerOpen: boolean;
   openDrawer: () => void;
   closeDrawer: () => void;
@@ -86,6 +88,28 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       .catch(() => {}); // can't reach the API: keep showing what we have
   }, []);
 
+  /**
+   * The guest cart goes into the account's cart (quantities add up, capped at stock;
+   * docs/decisions.md, "Merging after login is an explicit call"). The answer is the
+   * account's cart, without a token, so the guest token is forgotten. Without a guest
+   * token there's nothing to merge: just load the account's cart.
+   */
+  async function mergeAfterLogin() {
+    if (!hasCartToken()) {
+      refresh();
+      return;
+    }
+    try {
+      const { data } = await browserApi.POST("/api/cart/merge/", { params: { header: cartHeaders() } });
+      if (data) {
+        rememberToken(data);
+        setState({ cart: data, ready: true });
+      }
+    } catch {
+      refresh(); // the merge can be asked again at the next login; show what the API has
+    }
+  }
+
   /** Send one change. Every cart endpoint answers with the whole cart, which replaces ours. */
   async function change(send: () => Promise<Answer>) {
     try {
@@ -139,6 +163,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         setQuantity,
         remove,
         refresh,
+        mergeAfterLogin,
         drawerOpen,
         openDrawer: () => setDrawerOpen(true),
         closeDrawer: () => setDrawerOpen(false),

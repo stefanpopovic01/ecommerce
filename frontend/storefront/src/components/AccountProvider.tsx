@@ -13,7 +13,12 @@ type AccountState = {
   ready: boolean; // false until we know, so nothing shows "log in" to someone logged in
 };
 
-const AccountContext = createContext<AccountState | null>(null);
+type AccountContextValue = AccountState & {
+  /** After login or registration: the cookies are set, remember who it is. */
+  loggedIn: (user: User) => void;
+};
+
+const AccountContext = createContext<AccountContextValue | null>(null);
 
 /** The logged-in customer, or null. Asks the API only when this browser has logged in. */
 async function loadUser(): Promise<User | null> {
@@ -25,8 +30,7 @@ async function loadUser(): Promise<User | null> {
 
 /**
  * Who is logged in, for every page: the header, checkout, the account pages. In the root
- * layout like the cart, so it's asked once per visit, not per page. Logging in and out
- * come with the login page (the next step).
+ * layout like the cart, so it's asked once per visit, not per page.
  */
 export function AccountProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<AccountState>({ user: null, ready: false });
@@ -51,7 +55,12 @@ export function AccountProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  return <AccountContext value={state}>{children}</AccountContext>;
+  function loggedIn(user: User) {
+    setLoginHint(true);
+    setState({ user, ready: true });
+  }
+
+  return <AccountContext value={{ ...state, loggedIn }}>{children}</AccountContext>;
 }
 
 export function useAccount() {
