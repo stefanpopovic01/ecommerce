@@ -16,13 +16,19 @@ def rsd(amount):
     return text.replace(",", " ").replace(".", ",").replace(" ", ".") + " RSD"
 
 
+# The storefront's pages for one order, in Serbian like every storefront address.
+# core/privacy.py redacts the token after GUEST_ORDER_PATH: change both together.
+GUEST_ORDER_PATH = "/porudzbina"
+CUSTOMER_ORDERS_PATH = "/nalog/porudzbine"
+
+
 def order_link(order):
     if order.user_id is None:
         # The token goes after #: a browser never sends the fragment to any server and never
         # puts it in a Referer, so it stays out of the frontend host's logs and analytics.
         # The page reads it from location.hash and sends it in the X-Order-Token header.
-        return f"{settings.FRONTEND_URL}/orders/guest#{services.make_guest_token(order)}"
-    return f"{settings.FRONTEND_URL}/orders/{order.order_number}"
+        return f"{settings.FRONTEND_URL}{GUEST_ORDER_PATH}#{services.make_guest_token(order)}"
+    return f"{settings.FRONTEND_URL}{CUSTOMER_ORDERS_PATH}/{order.order_number}"
 
 
 def _greeting(order):
@@ -57,7 +63,7 @@ def send_order_confirmation(order):
     if order.shipping_address:
         delivery = f"Dostava ({order.shipping_method_name}) na adresu:\n{_address(order.shipping_address)}"
     else:
-        delivery = f"{order.shipping_method_name}. Javićemo vam kada porudžbina bude spremna za preuzimanje."
+        delivery = f"{order.shipping_method_name}. Javićemo Vam kada porudžbina bude spremna za preuzimanje."
 
     send_mail(
         subject=f"Porudžbina {order.order_number} je primljena",

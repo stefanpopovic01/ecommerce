@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 
 import { browserApi } from "@/lib/api/browser";
@@ -10,6 +11,7 @@ import { cartHeaders } from "@/lib/cart-token";
 import { ALL_PRODUCTS_HREF, readAttributes } from "@/lib/catalog";
 import { checkoutErrorMessage, type FieldErrors, readFieldErrors } from "@/lib/checkout";
 import { formatPrice, formatWorkingDays } from "@/lib/format";
+import { customerOrderHref, guestOrderHref } from "@/lib/orders";
 
 import { AddressFields, readAddress } from "./AddressFields";
 import { useCart } from "./CartProvider";
@@ -19,7 +21,6 @@ import { FormField } from "./FormField";
 
 type ShippingMethod = components["schemas"]["ShippingMethod"];
 type Totals = components["schemas"]["Totals"];
-type Order = components["schemas"]["CheckoutOrder"];
 
 type Props = {
   methods: ShippingMethod[];
@@ -54,8 +55,9 @@ export function Checkout({ methods }: Props) {
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
-  const [order, setOrder] = useState<Order | null>(null);
+  const [placedNumber, setPlacedNumber] = useState<string | null>(null);
   const form = useRef<HTMLFormElement>(null);
+  const router = useRouter();
 
   const method = methods.find((option) => option.id === methodId);
   const needsAddress = method?.requires_address ?? true;
@@ -137,9 +139,14 @@ export function Checkout({ methods }: Props) {
       });
 
       if (placed) {
-        setOrder(placed);
+        setPlacedNumber(placed.order_number);
         refresh(); // the cart is ordered now: the provider forgets it and the bottle empties
-        window.scrollTo({ top: 0 });
+        // replace, not push: Back shouldn't return to a checkout whose cart is gone.
+        // A guest gets the signed token the confirmation email links with; a customer
+        // (once there's a login) has the order in their account.
+        router.replace(
+          placed.guest_token ? guestOrderHref(placed.guest_token) : customerOrderHref(placed.order_number),
+        );
         return;
       }
 
@@ -165,8 +172,9 @@ export function Checkout({ methods }: Props) {
   }
 
   // Before the empty-cart check: once the order is placed, the cart is empty on purpose.
-  if (order) {
-    return <OrderPlaced order={order} />;
+  // Shown only for the moment until the order's page opens.
+  if (placedNumber) {
+    return <p className={styles.placed}>Porudžbina {placedNumber} je primljena. Otvaramo je…</p>;
   }
 
   if (!ready) {
@@ -375,31 +383,6 @@ export function Checkout({ methods }: Props) {
           Poručivanjem prihvatate <Link href="/uslovi-kupovine">Uslove kupovine</Link>.
         </p>
       </aside>
-    </div>
-  );
-}
-
-/** The answer after ordering. The next step moves it to its own page. */
-function OrderPlaced({ order }: { order: Order }) {
-  const heading = useRef<HTMLHeadingElement>(null);
-  // Focus moves here, so a screen reader starts reading the confirmation.
-  useEffect(() => heading.current?.focus(), []);
-
-  return (
-    <div className={styles.placed}>
-      <h2 ref={heading} tabIndex={-1} className={styles.placedTitle}>
-        Hvala, porudžbina je primljena.
-      </h2>
-      <p>
-        Broj porudžbine: <strong>{order.order_number}</strong>
-      </p>
-      <p>
-        Potvrdu smo poslali na {order.email}. Uskoro Vas zovemo na {order.phone} da potvrdimo porudžbinu.
-        Plaćate pouzećem, {formatPrice(order.grand_total)}.
-      </p>
-      <Link href={ALL_PRODUCTS_HREF} className={styles.button}>
-        Nastavi kupovinu
-      </Link>
     </div>
   );
 }

@@ -33,3 +33,12 @@ export function formatWorkingDays(min: number, max: number): string {
   const form = plural.select(max);
   return `${days} ${form === "one" ? "radni dan" : form === "few" ? "radna dana" : "radnih dana"}`;
 }
+
+// Numbers, not the month's name: the browsers' data writes "17. decembar 2026.", where
+// Serbian says "17. decembra". sr-Latn, because plain "sr-RS" means Cyrillic.
+const numericDate = new Intl.DateTimeFormat("sr-Latn-RS", { day: "numeric", month: "numeric", year: "numeric" });
+
+/** "17. 12. 2026." */
+export function formatDate(iso: string): string {
+  return numericDate.format(new Date(iso));
+}

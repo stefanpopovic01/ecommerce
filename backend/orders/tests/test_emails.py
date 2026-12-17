@@ -68,9 +68,9 @@ def test_guest_link_in_the_email_opens_the_order(shop, mailoutbox, django_captur
     with django_capture_on_commit_callbacks(execute=True):
         order, _ = checkout(make_cart(shop), shop["delivery"])
 
-    link = next(line for line in mailoutbox[0].body.splitlines() if "/orders/guest" in line)
+    link = next(line for line in mailoutbox[0].body.splitlines() if "/porudzbina" in line)
     page, token = link.strip().split("#")
-    assert page.endswith("/orders/guest")    # the token is only in the fragment, never in the path
+    assert page == "http://localhost:3000/porudzbina"    # the token is only in the fragment, never in the path
     response = client.get("/api/orders/guest/", HTTP_X_ORDER_TOKEN=token)   # what the frontend page does with it
     assert response.json()["order_number"] == order.order_number
 
@@ -79,7 +79,7 @@ def test_customer_gets_link_to_order_page(shop, make_user, mailoutbox, django_ca
     user = make_user()
     with django_capture_on_commit_callbacks(execute=True):
         order, _ = checkout(make_cart(shop, user=user), shop["delivery"], user=user)
-    assert f"http://localhost:3000/orders/{order.order_number}" in mailoutbox[0].body
+    assert f"http://localhost:3000/nalog/porudzbine/{order.order_number}" in mailoutbox[0].body
 
 
 def test_pickup_confirmation_has_no_address(shop, mailoutbox, django_capture_on_commit_callbacks):

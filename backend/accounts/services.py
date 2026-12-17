@@ -66,7 +66,7 @@ def send_verification_email(user):
     link = f"{settings.FRONTEND_URL}/verify-email?uid={uid}&token={token}"
 
     send_mail(
-        subject="Potvrdite vašu email adresu",    
+        subject="Potvrdite Vašu email adresu",    
         message=(
             f"Zdravo {user.first_name},\n\n"
             f"Potvrdite email adresu klikom na link:\n{link}\n\n"
@@ -164,7 +164,7 @@ def send_account_deletion_email(user):
         message=(
             f"Zdravo {user.first_name},\n\n"
             f"Zatražili ste brisanje naloga. Za potvrdu kliknite na link:\n{link}\n\n"
-            f"Ako niste vi zatražili brisanje, ignorišite ovu poruku. Vaš nalog ostaje nepromenjen."
+            f"Ako niste Vi zatražili brisanje, ignorišite ovu poruku. Vaš nalog ostaje nepromenjen."
         ),
         from_email=None,
         recipient_list=[user.email],

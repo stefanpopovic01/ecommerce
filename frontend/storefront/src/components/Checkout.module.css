@@ -95,22 +95,7 @@
 }
 
 .placed {
-  display: grid;
-  justify-items: start;
-  gap: var(--space-4);
-  max-width: 40rem;
   margin-top: var(--space-6);
-  animation: fade-in 0.5s var(--ease);
-}
-
-.placedTitle {
-  font-size: var(--text-lg);
-  font-weight: 400;
-  outline: none; /* focused only from code, to be read out */
-}
-
-.placed .button {
-  margin-top: var(--space-3);
 }
 
 .muted {

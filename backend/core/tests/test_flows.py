@@ -127,7 +127,7 @@ def test_guest_orders_and_the_shop_delivers(shop, mailoutbox, django_capture_on_
     # The confirmation email's link opens the order on another device: the token is after #.
     confirmation = mailoutbox[-1]
     assert confirmation.to == ["kupac@example.com"] and order_number in confirmation.subject
-    link = next(line for line in confirmation.body.splitlines() if "/orders/guest#" in line)
+    link = next(line for line in confirmation.body.splitlines() if "/porudzbina#" in line)
     order_token = link.strip().split("#", 1)[1]
     phone = Browser()
 
@@ -226,7 +226,7 @@ def test_customer_registers_orders_with_a_code_and_the_shop_cancels(shop, mailou
     order_number = placed.data["order_number"]
     assert (placed.data["email"], placed.data["discount_code"], placed.data["guest_token"]) == \
         ("ana@example.com", "ZIMA10", None)                           # customers need no guest link
-    assert mailoutbox[-1].to == ["ana@example.com"] and f"/orders/{order_number}" in mailoutbox[-1].body
+    assert mailoutbox[-1].to == ["ana@example.com"] and f"/nalog/porudzbine/{order_number}" in mailoutbox[-1].body
     assert stock("MAJ-M") == (3, 0)
 
     # The order is in their account; the one-use code is now used up for everyone else.
@@ -430,7 +430,7 @@ def test_account_reset_sessions_logout_and_deletion(shop, mailoutbox, django_cap
     # The shipped email now carries a guest link (the account page is gone), and it works.
     shipped_mail = mailoutbox[-1]
     assert shipped_mail.to == ["mila@example.com"]
-    link = next(line for line in shipped_mail.body.splitlines() if "/orders/guest#" in line)
+    link = next(line for line in shipped_mail.body.splitlines() if "/porudzbina#" in line)
     seen = Browser().get("/api/orders/guest/", **{"X-Order-Token": link.strip().split("#", 1)[1]})
     assert seen.status_code == 200, seen.data
     assert (seen.data["order_number"], seen.data["status"]) == (order_number, "shipped")
