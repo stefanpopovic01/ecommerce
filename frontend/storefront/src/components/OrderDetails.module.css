@@ -1,16 +1,8 @@
-.order {
-  padding-block: var(--space-7) var(--space-9);
-}
-
+/* No outer padding here: the page around it (guest or account) sets its own spacing. */
 .head {
   display: grid;
   gap: var(--space-3);
   max-width: 44rem;
-  padding-block: var(--space-7) var(--space-6);
-}
-
-.order .head {
-  padding-block: 0;
 }
 
 .title {

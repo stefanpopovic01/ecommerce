@@ -14,7 +14,8 @@ export function loginHref(back?: string) {
 }
 
 /**
- * Where to go after logging in: the ?posle= page, if it's one of ours. Anyone can send a
+ * Where to go after logging in: the ?posle= page, if it's one of ours, else the account
+ * (someone who came to log in without a page to return to most likely wants that). Anyone can send a
  * link to our login page with any ?posle=, so an outside address there (https://other.site,
  * or //other.site, which the browser also reads as another site) would let a phishing
  * page borrow our login: log in for real, land on their copy. Only a path on this site
@@ -23,7 +24,7 @@ export function loginHref(back?: string) {
 export function nextPath(): string {
   const value = new URLSearchParams(window.location.search).get("posle");
   if (!value || !value.startsWith("/") || value.startsWith("//") || value.startsWith("/\\")) {
-    return "/";
+    return ACCOUNT_HREF;
   }
   return value;
 }

@@ -5,6 +5,9 @@
 import type { components } from "@/lib/api/schema";
 
 export type GuestOrder = components["schemas"]["GuestOrder"];
+export type CustomerOrder = components["schemas"]["Order"];
+/** Either kind: a guest's (no phone, email masked) or a logged-in customer's own. */
+export type ShownOrder = GuestOrder | CustomerOrder;
 type Status = NonNullable<GuestOrder["status"]>;
 
 /** A guest's order: the token goes after #, so it never reaches a server log. */
@@ -83,5 +86,25 @@ export function paymentText(status: GuestOrder["payment_status"]) {
       return "Novac je vraćen.";
     default:
       return "Plaćanje pouzećem, pri preuzimanju.";
+  }
+}
+
+/** The status in one word, for the list of a customer's orders. */
+export function statusLabel(status: Status | undefined) {
+  switch (status) {
+    case "confirmed":
+      return "Potvrđena";
+    case "packed":
+      return "Spakovana";
+    case "shipped":
+      return "Poslata";
+    case "delivered":
+      return "Isporučena";
+    case "cancelled":
+      return "Otkazana";
+    case "returned":
+      return "Vraćena";
+    default:
+      return "Primljena";
   }
 }

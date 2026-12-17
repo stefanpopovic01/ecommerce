@@ -19,6 +19,7 @@ export function AccountLink({ className }: { className?: string }) {
 
   let href = ACCOUNT_HREF;
   if (!user) {
+    // No ?posle= from the home page or the account pages: without it, login leads to the account.
     href = pathname === "/" || pathname.startsWith("/nalog") ? LOGIN_HREF : loginHref(pathname);
   }
 

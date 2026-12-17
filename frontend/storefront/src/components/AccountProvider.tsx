@@ -16,6 +16,9 @@ type AccountState = {
 type AccountContextValue = AccountState & {
   /** After login or registration: the cookies are set, remember who it is. */
   loggedIn: (user: User) => void;
+  /** After the customer changed their details: the API's answer replaces ours. */
+  updated: (user: User) => void;
+  logOut: () => Promise<void>;
 };
 
 const AccountContext = createContext<AccountContextValue | null>(null);
@@ -60,7 +63,22 @@ export function AccountProvider({ children }: { children: React.ReactNode }) {
     setState({ user, ready: true });
   }
 
-  return <AccountContext value={{ ...state, loggedIn }}>{children}</AccountContext>;
+  function updated(user: User) {
+    setState({ user, ready: true });
+  }
+
+  /**
+   * Logout always succeeds on the API's side (it clears both cookies whatever state they're
+   * in), so the shop forgets the login even if the request fails. The event tells the
+   * cart too: the account's cart stays with the account, and this browser starts empty.
+   */
+  async function logOut() {
+    await browserApi.POST("/api/auth/token/logout/", {}).catch(() => undefined);
+    setLoginHint(false);
+    window.dispatchEvent(new Event(LOGGED_OUT_EVENT));
+  }
+
+  return <AccountContext value={{ ...state, loggedIn, updated, logOut }}>{children}</AccountContext>;
 }
 
 export function useAccount() {

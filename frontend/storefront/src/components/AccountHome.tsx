@@ -1,0 +1,86 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+
+import styles from "@/app/nalog/account.module.css";
+import { ALL_PRODUCTS_HREF } from "@/lib/catalog";
+
+import { useAccount } from "./AccountProvider";
+import { AccountSkeleton } from "./AccountSkeleton";
+import { OrderRows } from "./OrderRows";
+import { ProfileForm } from "./ProfileForm";
+import { useCustomerOrders } from "./useCustomerOrders";
+import { useRequireLogin } from "./useRequireLogin";
+
+const RECENT = 3;
+
+/** The account's front page: the latest orders, the customer's details, and logging out. */
+export function AccountHome() {
+  const [leaving, setLeaving] = useState(false);
+  const user = useRequireLogin(!leaving);
+  const { logOut } = useAccount();
+  const router = useRouter();
+  const { orders, count, failed } = useCustomerOrders(user !== null);
+
+  if (!user) return <AccountSkeleton />;
+
+  async function leave() {
+    setLeaving(true);
+    await logOut();
+    router.replace("/");
+  }
+
+  return (
+    <>
+      <div className={styles.head}>
+        <div>
+          <h1 className={styles.title}>Zdravo, {user.first_name}</h1>
+          <p className={styles.muted}>{user.email}</p>
+        </div>
+        <button type="button" className={styles.linkButton} onClick={leave}>
+          Odjavi se
+        </button>
+      </div>
+
+      <div className={styles.columns}>
+        <section aria-labelledby="orders-heading">
+          <div className={styles.sectionHead}>
+            <h2 id="orders-heading" className={styles.heading}>
+              Poslednje porudžbine
+            </h2>
+            {count > RECENT && (
+              <Link href="/nalog/porudzbine" className={styles.small}>
+                Sve porudžbine ({count})
+              </Link>
+            )}
+          </div>
+          {failed ? (
+            <p className={styles.error}>Porudžbine trenutno ne možemo da prikažemo. Osvežite stranicu.</p>
+          ) : orders === null ? (
+            <span className={`skeleton ${styles.skeletonBlock}`} aria-hidden="true" />
+          ) : orders.length === 0 ? (
+            <div className={styles.empty}>
+              <p className={styles.muted}>Još nemate porudžbina.</p>
+              <Link href={ALL_PRODUCTS_HREF} className={styles.button}>
+                Pogledaj proizvode
+              </Link>
+            </div>
+          ) : (
+            <OrderRows orders={orders.slice(0, RECENT)} />
+          )}
+        </section>
+
+        <section className={styles.panel} aria-labelledby="profile-heading">
+          <h2 id="profile-heading" className={`${styles.heading} ${styles.sectionHead}`}>
+            Lični podaci
+          </h2>
+          {/* key: a different customer gets a fresh form. Not keyed by updated_at: saving
+              changes that, and rebuilding the form would drop its "Sačuvano." message. */}
+          <ProfileForm key={user.id} user={user} />
+        </section>
+      </div>
+    </>
+  );
+}

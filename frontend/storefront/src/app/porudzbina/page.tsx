@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 
 import { OrderView } from "@/components/OrderView";
 
+import styles from "./page.module.css";
+
 export const metadata: Metadata = {
   title: "Porudžbina",
   robots: { index: false },
@@ -17,7 +19,7 @@ export const metadata: Metadata = {
  */
 export default function OrderPage() {
   return (
-    <main className="page-width">
+    <main className={`page-width ${styles.page}`}>
       <OrderView />
     </main>
   );
