@@ -6,6 +6,7 @@ import { browserApi } from "@/lib/api/browser";
 import type { components } from "@/lib/api/schema";
 import { type CartRefusal, cartErrorMessage } from "@/lib/cart-errors";
 import { cartHeaders, hasCartToken, rememberToken } from "@/lib/cart-token";
+import { hasLoginHint, LOGGED_OUT_EVENT } from "@/lib/session";
 
 export type Cart = components["schemas"]["Cart"];
 
@@ -28,9 +29,12 @@ type CartContextValue = CartState & {
 
 const CartContext = createContext<CartContextValue | null>(null);
 
-/** The cart from the API; null when there's no token. Throws when the API can't be reached. */
+/**
+ * The cart from the API: a guest's by its token, a logged-in customer's by the login
+ * cookie. null when there's neither. Throws when the API can't be reached.
+ */
 async function fetchCart() {
-  if (!hasCartToken()) return null;
+  if (!hasCartToken() && !hasLoginHint()) return null;
   const { data } = await browserApi.GET("/api/cart/", { params: { header: cartHeaders() } });
   if (!data) throw new Error("The cart could not be loaded.");
   rememberToken(data); // an old token (cart ordered or cleaned up) comes back as null
@@ -59,8 +63,18 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         // The API down: no count rather than an error. The token stays for the next visit.
         if (!cancelled) setState({ cart: null, ready: true });
       });
+
+    // The login is gone: the cart shown was the account's. Load whatever this browser has
+    // as a guest now (nothing, after a merge at login).
+    const reload = () => {
+      fetchCart()
+        .then((cart) => setState({ cart, ready: true }))
+        .catch(() => setState({ cart: null, ready: true }));
+    };
+    window.addEventListener(LOGGED_OUT_EVENT, reload);
     return () => {
       cancelled = true;
+      window.removeEventListener(LOGGED_OUT_EVENT, reload);
     };
   }, []);
 
