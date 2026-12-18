@@ -52,9 +52,14 @@
 .columns {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 24rem);
-  gap: var(--space-8);
+  gap: var(--space-5) var(--space-8);
   align-items: start;
   margin-top: var(--space-7);
+}
+
+/* The orders take the whole left side, however many panels stack on the right. */
+.columns > section:first-child {
+  grid-row: span 2;
 }
 
 .sectionHead {
@@ -215,4 +220,81 @@
 .block {
   display: block;
   margin-top: var(--space-1);
+}
+
+.intro {
+  margin-top: var(--space-3);
+  margin-bottom: var(--space-6);
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  cursor: pointer;
+}
+
+.check input {
+  width: 1.125rem;
+  height: 1.125rem;
+  margin: 0;
+  accent-color: var(--color-text);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+/* Saved addresses: cards in a grid, each with its actions under it. */
+.addresses {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+  gap: var(--space-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.addressCard {
+  display: grid;
+  align-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-5);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  animation: rise 0.4s var(--ease);
+}
+
+.addressCard[aria-busy="true"] {
+  opacity: 0.6;
+}
+
+.addressTitle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: 500;
+}
+
+.addressTitle .status {
+  margin-left: 0;
+}
+
+.addressLines {
+  margin-top: var(--space-2);
+  font-style: normal;
+  color: var(--color-muted);
+}
+
+.addressForm {
+  max-width: 36rem;
+  margin-bottom: var(--space-7);
+  padding: var(--space-6);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-soft);
+  animation: rise 0.4s var(--ease);
 }

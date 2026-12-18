@@ -3,9 +3,18 @@ import type { FieldErrors } from "@/lib/checkout";
 import { FormField } from "./FormField";
 import styles from "./Checkout.module.css";
 
+export type AddressValues = {
+  full_name?: string;
+  line1?: string;
+  line2?: string;
+  postal_code?: string;
+  city?: string;
+};
+
 type Props = {
   section: "shipping" | "billing";
   errors: FieldErrors;
+  defaults?: AddressValues | null; // a saved address to start from; the fields stay editable
 };
 
 /**
@@ -14,9 +23,13 @@ type Props = {
  * field both use the same names. The "shipping"/"billing" in autocomplete tells phones and
  * password managers which saved address goes where.
  */
-export function AddressFields({ section, errors }: Props) {
+export function AddressFields({ section, errors, defaults }: Props) {
   const prefix = `${section}_address`;
-  const field = (name: string) => ({ name: `${prefix}.${name}`, error: errors[`${prefix}.${name}`] });
+  const field = (name: keyof AddressValues) => ({
+    name: `${prefix}.${name}`,
+    error: errors[`${prefix}.${name}`],
+    defaultValue: defaults?.[name] ?? "",
+  });
 
   return (
     <div className={styles.fields}>

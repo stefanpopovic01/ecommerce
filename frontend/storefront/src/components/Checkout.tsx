@@ -17,15 +17,18 @@ import {
   isDiscountRefusal,
   readFieldErrors,
 } from "@/lib/checkout";
-import { formatPrice, formatWorkingDays } from "@/lib/format";
+import { formatPrice, formatWorkingDays, localPhone } from "@/lib/format";
 import { customerOrderHref, guestOrderHref } from "@/lib/orders";
 
+import { useAccount } from "./AccountProvider";
 import { AddressFields, readAddress } from "./AddressFields";
 import { useCart } from "./CartProvider";
 import styles from "./Checkout.module.css";
 import { DiscountCodeField } from "./DiscountCodeField";
 import fieldStyles from "./FormField.module.css";
 import { FormField } from "./FormField";
+import { NEW_ADDRESS, SavedAddressPicker } from "./SavedAddressPicker";
+import { defaultAddress, useSavedAddresses } from "./useSavedAddresses";
 
 type ShippingMethod = components["schemas"]["ShippingMethod"];
 type Totals = components["schemas"]["Totals"];
@@ -53,6 +56,13 @@ function previewErrorMessage(code: string | undefined) {
  */
 export function Checkout({ methods }: Props) {
   const { cart, ready, refresh, openDrawer } = useCart();
+  // A logged-in customer starts with their email, phone and default address filled in.
+  const { user, ready: accountReady } = useAccount();
+  const { addresses, failed: addressesFailed } = useSavedAddresses(user !== null);
+  // Which saved address each block was set to; null until the customer picks, which means
+  // "the default one". Choosing re-creates the fields below with that address's values.
+  const [shippingChoice, setShippingChoice] = useState<string | null>(null);
+  const [billingChoice, setBillingChoice] = useState<string | null>(null);
   const [methodId, setMethodId] = useState(methods[0]?.id);
   const [totals, setTotals] = useState<Totals | null>(null);
   const [previewError, setPreviewError] = useState<string | null>(null);
@@ -211,9 +221,17 @@ export function Checkout({ methods }: Props) {
     return <p className={styles.placed}>Porudžbina {placedNumber} je primljena. Otvaramo je…</p>;
   }
 
-  if (!ready) {
+  // The fields take their starting values when they first appear (they're not controlled),
+  // so the form waits until the customer and their addresses are known.
+  const addressesLoading = user !== null && addresses === null && !addressesFailed;
+  if (!ready || !accountReady || addressesLoading) {
     return <CheckoutSkeleton />;
   }
+
+  const saved = addresses ?? [];
+  const shippingId = shippingChoice ?? defaultAddress(addresses, "shipping")?.id ?? NEW_ADDRESS;
+  const billingId = billingChoice ?? defaultAddress(addresses, "billing")?.id ?? NEW_ADDRESS;
+  const savedById = (id: string) => saved.find((address) => address.id === id) ?? null;
 
   const items = cart?.items ?? [];
   if (items.length === 0) {
@@ -238,6 +256,7 @@ export function Checkout({ methods }: Props) {
               name="email"
               type="email"
               autoComplete="email"
+              defaultValue={user?.email ?? ""}
               required
               maxLength={254}
               hint="Na nju šaljemo potvrdu porudžbine."
@@ -248,6 +267,7 @@ export function Checkout({ methods }: Props) {
               name="phone"
               type="tel"
               autoComplete="tel"
+              defaultValue={localPhone(user?.phone)}
               required
               maxLength={32}
               hint="Zovemo Vas da potvrdimo porudžbinu, a kurir pre dostave."
@@ -284,7 +304,12 @@ export function Checkout({ methods }: Props) {
         {needsAddress && (
           <fieldset className={styles.section}>
             <legend className={styles.heading}>Adresa za dostavu</legend>
-            <AddressFields section="shipping" errors={fieldErrors} />
+            <div className={styles.fields}>
+              {saved.length > 0 && (
+                <SavedAddressPicker id="saved-shipping" addresses={saved} value={shippingId} onChange={setShippingChoice} />
+              )}
+              <AddressFields key={shippingId} section="shipping" errors={fieldErrors} defaults={savedById(shippingId)} />
+            </div>
           </fieldset>
         )}
 
@@ -298,7 +323,14 @@ export function Checkout({ methods }: Props) {
           ) : (
             <p className={`${styles.muted} ${styles.intro}`}>Ime i adresa na koje izdajemo račun.</p>
           )}
-          {(!needsAddress || !billingSame) && <AddressFields section="billing" errors={fieldErrors} />}
+          {(!needsAddress || !billingSame) && (
+            <div className={styles.fields}>
+              {saved.length > 0 && (
+                <SavedAddressPicker id="saved-billing" addresses={saved} value={billingId} onChange={setBillingChoice} />
+              )}
+              <AddressFields key={billingId} section="billing" errors={fieldErrors} defaults={savedById(billingId)} />
+            </div>
+          )}
         </fieldset>
 
         <section className={styles.section} aria-labelledby="payment-heading">

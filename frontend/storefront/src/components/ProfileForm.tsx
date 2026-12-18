@@ -4,14 +4,10 @@ import { type FormEvent, useState } from "react";
 
 import styles from "@/app/nalog/account.module.css";
 import { browserApi } from "@/lib/api/browser";
+import { localPhone } from "@/lib/format";
 
 import { type User, useAccount } from "./AccountProvider";
 import { FormField } from "./FormField";
-
-/** "+381601234567" as Serbians write it: "0601234567". The API takes either. */
-function localPhone(phone: string | undefined) {
-  return phone?.startsWith("+381") ? `0${phone.slice(4)}` : (phone ?? "");
-}
 
 /**
  * Name and phone. The email can't be changed here: it's how the customer logs in, and

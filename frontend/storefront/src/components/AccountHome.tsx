@@ -12,6 +12,7 @@ import { AccountSkeleton } from "./AccountSkeleton";
 import { OrderRows } from "./OrderRows";
 import { ProfileForm } from "./ProfileForm";
 import { useCustomerOrders } from "./useCustomerOrders";
+import { defaultAddress, useSavedAddresses } from "./useSavedAddresses";
 import { useRequireLogin } from "./useRequireLogin";
 
 const RECENT = 3;
@@ -23,6 +24,8 @@ export function AccountHome() {
   const { logOut } = useAccount();
   const router = useRouter();
   const { orders, count, failed } = useCustomerOrders(user !== null);
+  const { addresses } = useSavedAddresses(user !== null);
+  const shipping = defaultAddress(addresses, "shipping");
 
   if (!user) return <AccountSkeleton />;
 
@@ -79,6 +82,24 @@ export function AccountHome() {
           {/* key: a different customer gets a fresh form. Not keyed by updated_at: saving
               changes that, and rebuilding the form would drop its "Sačuvano." message. */}
           <ProfileForm key={user.id} user={user} />
+        </section>
+
+        <section className={styles.panel} aria-labelledby="addresses-heading">
+          <div className={styles.sectionHead}>
+            <h2 id="addresses-heading" className={styles.heading}>
+              Adrese
+            </h2>
+            <Link href="/nalog/adrese" className={styles.small}>
+              {addresses && addresses.length > 0 ? `Sve adrese (${addresses.length})` : "Dodaj adresu"}
+            </Link>
+          </div>
+          {addresses === null ? null : shipping ? (
+            <p className={styles.muted}>
+              Dostava: {shipping.full_name}, {shipping.line1}, {shipping.postal_code} {shipping.city}
+            </p>
+          ) : (
+            <p className={styles.muted}>Sačuvajte adresu, pa je pri poručivanju samo izaberete.</p>
+          )}
         </section>
       </div>
     </>
