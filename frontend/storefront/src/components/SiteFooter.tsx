@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { legalHref, legalPages } from "@/config/legal";
 import { shop } from "@/config/shop";
 import { ALL_PRODUCTS_HREF, categoryHref, getCategoryTree } from "@/lib/catalog";
 
@@ -7,13 +8,8 @@ import { FooterWordmark } from "./FooterWordmark";
 import { Logo } from "./Logo";
 import styles from "./SiteFooter.module.css";
 
-// Pages every Serbian webshop needs; they get written in the SEO and legal pages step.
-const HELP_LINKS = [
-  { href: "/dostava-i-placanje", label: "Dostava i plaćanje" },
-  { href: "/povracaj-i-reklamacije", label: "Povraćaj i reklamacije" },
-  { href: "/uslovi-kupovine", label: "Uslovi kupovine" },
-  { href: "/privatnost", label: "Privatnost" },
-];
+// The legal and help pages, from the same list their pages are built from (config/legal.ts).
+const HELP_LINKS = legalPages.map((page) => ({ href: legalHref(page.slug), label: page.title }));
 
 /**
  * The bottom of every page, on plum: the logo and a line about the shop, links, contact,
