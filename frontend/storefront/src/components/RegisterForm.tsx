@@ -10,6 +10,7 @@ import type { FieldErrors } from "@/lib/checkout";
 
 import { FormField } from "./FormField";
 import { SwitchLink } from "./LoginForm";
+import { PasswordField } from "./PasswordField";
 import { useCompleteLogin } from "./useCompleteLogin";
 
 /** A new customer account. Registering logs the customer in at once (docs/decisions.md). */
@@ -30,16 +31,20 @@ export function RegisterForm() {
     if (sending) return;
     const data = new FormData(event.currentTarget);
     const text = (name: string) => String(data.get(name) ?? "").trim();
-    setSending(true);
     setError(null);
     setFieldErrors({});
+    // Checked only here: the API takes one password, the second is to catch a typo.
+    if (data.get("password") !== data.get("password_repeat")) {
+      setFieldErrors({ password_repeat: "Lozinke se ne poklapaju." });
+      return;
+    }
+    setSending(true);
     try {
       const { data: created, error: refusal, response } = await browserApi.POST("/api/auth/register/", {
         body: {
           first_name: text("first_name"),
           last_name: text("last_name"),
           email: text("email"),
-          phone: text("phone"),
           password: String(data.get("password")), // as typed: spaces can be part of a password
         },
       });
@@ -91,24 +96,21 @@ export function RegisterForm() {
           maxLength={254}
           error={fieldErrors.email}
         />
-        <FormField
-          label="Telefon"
-          name="phone"
-          type="tel"
-          autoComplete="tel"
-          maxLength={32}
-          hint="Da ga ne unosite pri svakom poručivanju."
-          error={fieldErrors.phone}
-        />
-        <FormField
+        <PasswordField
           label="Lozinka"
           name="password"
-          type="password"
           autoComplete="new-password"
           required
           minLength={8}
           hint="Najmanje 8 znakova."
           error={fieldErrors.password}
+        />
+        <PasswordField
+          label="Ponovite lozinku"
+          name="password_repeat"
+          autoComplete="new-password"
+          required
+          error={fieldErrors.password_repeat}
         />
         {error && (
           <p role="alert" className={styles.error}>

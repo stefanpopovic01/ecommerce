@@ -1,4 +1,4 @@
-import type { InputHTMLAttributes } from "react";
+import type { InputHTMLAttributes, ReactNode } from "react";
 
 import styles from "./FormField.module.css";
 
@@ -7,13 +7,14 @@ type Props = InputHTMLAttributes<HTMLInputElement> & {
   name: string;
   error?: string;
   hint?: string;
+  action?: ReactNode; // a small button inside the input's right end (PasswordField's "Prikaži")
 };
 
 /**
  * A labelled input with room for a hint and an error. The error is tied to the input
  * with aria-describedby and aria-invalid, so a screen reader reads it on reaching the field.
  */
-export function FormField({ label, name, error, hint, ...input }: Props) {
+export function FormField({ label, name, error, hint, action, ...input }: Props) {
   const id = `field-${name}`;
   const described = [hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(" ");
 
@@ -23,14 +24,17 @@ export function FormField({ label, name, error, hint, ...input }: Props) {
         {label}
         {!input.required && <span className={styles.optional}> (nije obavezno)</span>}
       </label>
-      <input
-        id={id}
-        name={name}
-        className={styles.input}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={described || undefined}
-        {...input}
-      />
+      <div className={styles.control}>
+        <input
+          id={id}
+          name={name}
+          className={action ? `${styles.input} ${styles.withAction}` : styles.input}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={described || undefined}
+          {...input}
+        />
+        {action}
+      </div>
       {hint && (
         <p id={`${id}-hint`} className={styles.hint}>
           {hint}

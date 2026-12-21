@@ -9,6 +9,7 @@ import { loginErrorMessage, REGISTER_HREF } from "@/lib/account";
 import { browserApi } from "@/lib/api/browser";
 
 import { FormField } from "./FormField";
+import { PasswordField } from "./PasswordField";
 import { useCompleteLogin } from "./useCompleteLogin";
 
 /** Email and password. The API sets the login cookies; the answer's body has only the user. */
@@ -42,7 +43,7 @@ export function LoginForm() {
     <>
       <form className={styles.form} onSubmit={logIn}>
         <FormField label="Email" name="email" type="email" autoComplete="email" required maxLength={254} />
-        <FormField label="Lozinka" name="password" type="password" autoComplete="current-password" required />
+        <PasswordField label="Lozinka" name="password" autoComplete="current-password" required />
         {error && (
           <p role="alert" className={styles.error}>
             {error}

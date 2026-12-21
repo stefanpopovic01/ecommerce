@@ -38,6 +38,31 @@
   border-color: var(--color-accent);
 }
 
+.control {
+  position: relative;
+}
+
+/* Room for the button, so a long value doesn't run under it. */
+.withAction {
+  padding-right: 5.5rem;
+}
+
+.action {
+  position: absolute;
+  inset: 0 0 0 auto;
+  padding-inline: 1rem;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+  cursor: pointer;
+}
+
+.action:hover {
+  color: var(--color-text);
+}
+
 .hint {
   font-size: var(--text-sm);
   color: var(--color-muted);

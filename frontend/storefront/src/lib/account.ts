@@ -61,9 +61,6 @@ export function registerFieldErrors(body: unknown): FieldErrors {
       case "password":
         errors.password = "Lozinka je preslaba. Izaberite dužu i manje predvidivu, koja ne liči na Vaše ime ili email.";
         break;
-      case "phone":
-        errors.phone = "Unesite ispravan broj telefona, npr. 060 123 4567.";
-        break;
       default:
         errors[field] = "Proverite ovo polje.";
     }
