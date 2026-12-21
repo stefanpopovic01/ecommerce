@@ -178,6 +178,8 @@ def test_expired_token_does_not_break_public_list(client, catalog):
     ("min_price=4000", {"duks", "vaucer"}),
     ("search=majica", {"majica"}),
     ("search=PAMUČNA", {"majica"}),                     # description, case-insensitive
+    ("search=pamucna", {"majica"}),                     # without č: how many type on a phone
+    ("search=MAJIĆA", {"majica"}),                      # diacritics in the search are ignored too
     ("category=muskarci&in_stock=true", {"majica"}),
 ])
 def test_filters(client, catalog, query, expected):

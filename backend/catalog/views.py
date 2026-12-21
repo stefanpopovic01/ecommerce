@@ -42,7 +42,10 @@ class ProductListView(ListAPIView):
 
     filter_backends = [DjangoFilterBackend, SearchFilter, StableOrderingFilter]
     filterset_class = ProductFilter
-    search_fields = ["name", "description"]
+    # __unaccent: compare without diacritics, on both sides (Django applies it to the
+    # search text too), so "ociju", "očiju" and "OČIJU" all find "Krema za predeo oko očiju".
+    # Many Serbian customers type without č, ć, š, ž and đ, especially on phones.
+    search_fields = ["name__unaccent", "description__unaccent"]
     ordering_fields = ["created_at", "min_price", "name"]
 
     @property

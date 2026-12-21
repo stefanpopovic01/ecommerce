@@ -39,6 +39,8 @@ Add to it whenever a choice isn't obvious from the code.
 
 **Variants are deactivated, never deleted.** Same reason: stock history and orders point at them. An active product's last active variant can't be deactivated; the product must be set to draft or archived first, so the shop never shows a product with nothing to buy.
 
+**Product search ignores diacritics.** Many Serbian customers type without č, ć, š, ž and đ, especially on phones, and "krema za oci" found nothing while the product is "...očiju". The public search compares through PostgreSQL's `unaccent` (`search_fields = ["name__unaccent", "description__unaccent"]`); Django applies it to both the product text and the search, so diacritics in either don't matter. The extension is turned on by a migration (`catalog/0009`); it's a "trusted" extension, so the database owner can create it without being a superuser, as on managed databases. Limits: `unaccent` turns đ into d, so "dj" for đ doesn't match; and it can't use an ordinary index, which is fine for a shop's few hundred products (revisit with a trigram index if the catalog grows into the tens of thousands). The staff search is unchanged.
+
 **Staff product search uses `Exists()` for SKUs.** Searching variant SKUs through a join multiplies rows and inflates the annotated stock totals. A subquery leaves the totals untouched.
 
 **Stock and prices have separate permissions.** Editing a variant (`change_productvariant`) doesn't allow changing its stock (`change_inventory`), so catalog staff and warehouse staff can be given different access. Stock only changes through the receive and adjust endpoints, never directly, including in the Django admin, so every change is in the stock history.

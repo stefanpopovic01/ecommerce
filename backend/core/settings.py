@@ -66,6 +66,7 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
+    'django.contrib.postgres',  # the unaccent lookup for product search (catalog/views.py)
     'rest_framework',
     "corsheaders",
     "phonenumber_field",
