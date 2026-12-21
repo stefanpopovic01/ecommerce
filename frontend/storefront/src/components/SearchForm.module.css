@@ -1,0 +1,47 @@
+.form {
+  display: flex;
+  gap: var(--space-2);
+  max-width: 36rem;
+  margin-top: var(--space-5);
+}
+
+.input {
+  flex: 1;
+  min-width: 0;
+  padding: 0.85rem 1.25rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-background);
+  font-size: 1rem; /* 16px: iOS Safari doesn't zoom in on tap */
+  transition: border-color 0.2s var(--ease);
+}
+
+.input:hover {
+  border-color: var(--color-muted);
+}
+
+.input:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 1px;
+  border-color: var(--color-text);
+}
+
+.button {
+  padding: 0 1.5rem;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--color-text);
+  color: var(--color-background);
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.25s var(--ease);
+}
+
+.button:hover {
+  background: var(--color-accent);
+}
+
+.button:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 3px;
+}

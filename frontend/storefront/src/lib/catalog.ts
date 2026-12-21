@@ -103,6 +103,9 @@ export function readAttributes(value: unknown): [string, string][] {
 /** The page with every product. One place, so every link agrees. */
 export const ALL_PRODUCTS_HREF = "/proizvodi";
 
+/** The search page; ?q= is what was searched for. */
+export const SEARCH_HREF = "/pretraga";
+
 /** Where a category's products are listed. */
 export function categoryHref(slug: string): string {
   return `/kategorija/${slug}`;

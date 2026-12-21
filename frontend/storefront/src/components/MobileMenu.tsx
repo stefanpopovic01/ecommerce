@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRef } from "react";
 
-import { categoryHref, type CategoryNode } from "@/lib/catalog";
+import { categoryHref, type CategoryNode, SEARCH_HREF } from "@/lib/catalog";
 
 import { AccountLink } from "./AccountLink";
 import styles from "./MobileMenu.module.css";
@@ -63,7 +63,7 @@ export function MobileMenu({ categories }: { categories: CategoryNode[] }) {
 
         <ul className={styles.secondary}>
           <li>
-            <Link href="/pretraga">Pretraga</Link>
+            <Link href={SEARCH_HREF}>Pretraga</Link>
           </li>
           <li>
             <AccountLink />

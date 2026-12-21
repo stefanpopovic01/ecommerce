@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 import { shop } from "@/config/shop";
-import { categoryHref, getCategoryTree } from "@/lib/catalog";
+import { categoryHref, getCategoryTree, SEARCH_HREF } from "@/lib/catalog";
 
 import { AccountLink } from "./AccountLink";
 import { CartLink } from "./CartLink";
@@ -42,7 +42,7 @@ export async function SiteHeader() {
 
         <ul className={styles.actions}>
           <li className={styles.wideOnly}>
-            <Link href="/pretraga" className={styles.link}>
+            <Link href={SEARCH_HREF} className={styles.link}>
               Pretraga
             </Link>
           </li>

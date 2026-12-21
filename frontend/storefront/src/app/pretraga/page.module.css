@@ -1,0 +1,38 @@
+.count {
+  margin-block: var(--space-6) var(--space-5);
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+}
+
+/* No search yet, or nothing found: a few words, then the categories to start from. */
+.suggest {
+  display: grid;
+  gap: var(--space-4);
+  max-width: 40rem;
+  margin-top: var(--space-6);
+}
+
+/* Only a link in the sentence; the category pills keep their own colour. */
+.suggest p a {
+  color: var(--color-accent);
+}
+
+/* loading.tsx: the same places as the heading, the field and the results. */
+.skeletonTitle {
+  display: block;
+  width: min(18rem, 60%);
+  height: 3rem;
+  border-radius: var(--radius-sm);
+}
+
+.skeletonField {
+  display: block;
+  max-width: 36rem;
+  height: 3.25rem;
+  margin-top: var(--space-5);
+  border-radius: var(--radius-pill);
+}
+
+.skeletonGrid {
+  margin-top: var(--space-8);
+}
