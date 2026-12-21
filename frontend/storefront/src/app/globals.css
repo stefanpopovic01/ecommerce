@@ -203,3 +203,58 @@ html:has(dialog[open]) {
     scroll-behavior: auto !important;
   }
 }
+
+/*
+ * The account area's background (login, registration, the account pages): white with a
+ * rose light from two corners and the logo's drop, so the white cards on it have
+ * something around them. Both layers sit behind the content (isolation keeps their
+ * z-index -1 inside the element, overflow keeps the drop from widening the page).
+ */
+.rose-light {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+
+/*
+ * The light, as in the "Na akciji" band but on white: two soft rose glows, a larger one
+ * from the top left and a fainter one from the bottom right. The middle stays white, so
+ * the card reads clearly.
+ */
+.rose-light::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    radial-gradient(
+      ellipse 45% 60% at 0% 0%,
+      color-mix(in srgb, var(--color-decor) 22%, transparent),
+      transparent 70%
+    ),
+    radial-gradient(
+      ellipse 40% 55% at 100% 100%,
+      color-mix(in srgb, var(--color-decor) 14%, transparent),
+      transparent 70%
+    );
+}
+
+/*
+ * The logo's drop, large and drawn as a thin rose line, rising from behind the content's
+ * right side and cut off by the page's bottom edge. A mask, so its colour comes from the
+ * theme. Wide screens only: on narrower ones there's no room beside the card.
+ */
+@media (width > 60rem) {
+  .rose-light::after {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    bottom: -6rem;
+    left: calc(50% + 6rem);
+    width: 24rem;
+    aspect-ratio: 20 / 28;
+    background: color-mix(in srgb, var(--color-decor) 45%, transparent);
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 28'%3E%3Cpath d='M10 1.5C10 1.5 2 11.6 2 18a8 8 0 0 0 16 0C18 11.6 10 1.5 10 1.5Z' fill='none' stroke='black' stroke-width='0.08'/%3E%3C/svg%3E")
+      center / contain no-repeat;
+  }
+}

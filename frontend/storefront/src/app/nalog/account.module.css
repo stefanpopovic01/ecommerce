@@ -1,5 +1,9 @@
 /* The logged-in account pages: overview, orders, one order. */
+/* The rose light (globals.css) runs the full width and down to the footer, over its top
+   margin; the content inside keeps to the page's width. */
 .page {
+  min-height: calc(100svh - var(--header-height));
+  margin-bottom: calc(-1 * var(--space-9));
   padding-block: var(--space-8) var(--space-9);
 }
 
@@ -38,6 +42,30 @@
   color: var(--color-text);
 }
 
+/* Logging out: outlined, so it's found at once, but quieter than a filled button. */
+.logout {
+  padding: 0.6rem 1.4rem;
+  border: 1px solid var(--color-text);
+  border-radius: var(--radius-pill);
+  background: var(--color-background);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background 0.25s var(--ease),
+    color 0.25s var(--ease);
+}
+
+.logout:hover {
+  background: var(--color-text);
+  color: var(--color-background);
+}
+
+.logout:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 3px;
+}
+
 .linkButton {
   padding: 0;
   border: 0;
@@ -48,18 +76,20 @@
   cursor: pointer;
 }
 
-/* Overview: orders on the left, the customer's details on the right. */
+/*
+ * Overview: the orders across the top, the customer's details and addresses side by side
+ * under them. The other account pages use .columns with one child: it takes the full width.
+ */
 .columns {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 24rem);
-  gap: var(--space-5) var(--space-8);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-5);
   align-items: start;
   margin-top: var(--space-7);
 }
 
-/* The orders take the whole left side, however many panels stack on the right. */
-.columns > section:first-child {
-  grid-row: span 2;
+.columns > :first-child {
+  grid-column: 1 / -1;
 }
 
 .sectionHead {
@@ -75,10 +105,22 @@
   font-weight: 500;
 }
 
+/* White cards with a thin outline, as on the login page. */
 .panel {
   padding: var(--space-6);
+  border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
-  background: var(--color-surface-soft);
+  background: var(--color-background);
+}
+
+/* Inside a card the outline already frames the list: only the lines between orders stay. */
+.panel .orders {
+  border-top: 0;
+}
+
+.panel .orders li:last-child .order {
+  border-bottom: 0;
+  padding-bottom: 0;
 }
 
 /* One order in a list: the whole row is the link. */
@@ -210,16 +252,22 @@
   }
 }
 
-@media (max-width: 60rem) {
+@media (max-width: 48rem) {
   .columns {
     grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-7);
+  }
+
+  .order {
+    grid-template-columns: 3.5rem minmax(0, 1fr) auto;
+    gap: var(--space-3);
   }
 }
 
+/* The date and pieces under the number: one line, even on a phone. */
 .block {
   display: block;
   margin-top: var(--space-1);
+  white-space: nowrap;
 }
 
 .intro {
@@ -260,6 +308,7 @@
 
 .addressCard {
   display: grid;
+  background: var(--color-background);
   align-content: space-between;
   gap: var(--space-4);
   padding: var(--space-5);
@@ -294,7 +343,8 @@
   max-width: 36rem;
   margin-bottom: var(--space-7);
   padding: var(--space-6);
+  border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
-  background: var(--color-surface-soft);
+  background: var(--color-background);
   animation: rise 0.4s var(--ease);
 }

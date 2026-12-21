@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 /** Static: the form talks to the API from the browser, and ?posle= is read there too. */
 export default function LoginPage() {
   return (
-    <main className={styles.page}>
+    <main className={`rose-light ${styles.page}`}>
       <div className={styles.card}>
         <h1 className={styles.title}>Prijava</h1>
         <p className={styles.lead}>Prijavite se da vidite porudžbine i poručujete brže.</p>

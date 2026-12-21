@@ -42,13 +42,13 @@ export function AccountHome() {
           <h1 className={styles.title}>Zdravo, {user.first_name}</h1>
           <p className={styles.muted}>{user.email}</p>
         </div>
-        <button type="button" className={styles.linkButton} onClick={leave}>
+        <button type="button" className={styles.logout} onClick={leave}>
           Odjavi se
         </button>
       </div>
 
       <div className={styles.columns}>
-        <section aria-labelledby="orders-heading">
+        <section className={styles.panel} aria-labelledby="orders-heading">
           <div className={styles.sectionHead}>
             <h2 id="orders-heading" className={styles.heading}>
               Poslednje porudžbine

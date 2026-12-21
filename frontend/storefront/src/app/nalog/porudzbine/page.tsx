@@ -11,8 +11,10 @@ export const metadata: Metadata = {
 
 export default function OrdersPage() {
   return (
-    <main className={`page-width ${styles.page}`}>
-      <CustomerOrders />
+    <main className={`rose-light ${styles.page}`}>
+      <div className="page-width">
+        <CustomerOrders />
+      </div>
     </main>
   );
 }
