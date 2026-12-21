@@ -1,0 +1,79 @@
+/*
+ * Centred in the screen under the header, on the rose light of the account pages, and
+ * running down to the footer over its top margin, like the login page.
+ */
+.page {
+  display: grid;
+  place-content: center;
+  min-height: calc(100svh - var(--header-height));
+  margin-bottom: calc(-1 * var(--space-9));
+  padding: var(--space-8) var(--page-gutter);
+  text-align: center;
+}
+
+.content {
+  display: grid;
+  justify-items: center;
+  max-width: 40rem;
+  animation: rise 0.6s var(--ease);
+}
+
+.title {
+  font-size: var(--text-2xl);
+  font-weight: 400;
+  letter-spacing: -0.03em;
+}
+
+.lead {
+  max-width: 32rem;
+  margin-top: var(--space-4);
+  color: var(--color-muted);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-3);
+  margin-top: var(--space-6);
+}
+
+.button {
+  padding: 0.95rem 1.75rem;
+  border-radius: var(--radius-pill);
+  font-weight: 500;
+  text-decoration: none;
+  transition:
+    background 0.25s var(--ease),
+    color 0.25s var(--ease);
+}
+
+.primary {
+  background: var(--color-text);
+  color: var(--color-background);
+}
+
+.primary:hover {
+  background: var(--color-accent);
+}
+
+.secondary {
+  border: 1px solid var(--color-text);
+  background: var(--color-background);
+}
+
+.secondary:hover {
+  background: var(--color-text);
+  color: var(--color-background);
+}
+
+.categories {
+  margin-top: var(--space-7);
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    translate: 0 0.75rem;
+  }
+}

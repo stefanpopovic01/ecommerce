@@ -9,14 +9,14 @@ import { RelatedProducts } from "@/components/RelatedProducts";
 import { shop } from "@/config/shop";
 import { categoryHref, getProduct, type Product, productHref, readAttributes } from "@/lib/catalog";
 import { cloudinaryImage } from "@/lib/cloudinary";
-import { SITE_URL } from "@/lib/site";
+import { NOT_FOUND_TITLE, SITE_URL } from "@/lib/site";
 
 import styles from "./page.module.css";
 
 export async function generateMetadata({ params }: PageProps<"/proizvod/[slug]">): Promise<Metadata> {
   const { slug } = await params;
   const product = await getProduct(slug);
-  if (!product) return {};
+  if (!product) return { title: NOT_FOUND_TITLE };
 
   // What the shop wrote for search engines in the admin, else the name and the start of
   // the description.

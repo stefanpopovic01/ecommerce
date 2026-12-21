@@ -5,7 +5,7 @@ import styles from "./CategoryLinks.module.css";
 type Props = {
   label: string; // what the row is, for screen readers ("Potkategorije", "Kategorije")
   links: { name: string; href: string }[];
-  currentHref: string; // the page being shown, highlighted
+  currentHref?: string; // the page being shown, highlighted (none on the 404 page)
 };
 
 /**

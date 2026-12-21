@@ -12,12 +12,13 @@ import { formatProductCount } from "@/lib/format";
 import { filtersForApi, filtersForUrl, hasFilters, readFilters } from "@/lib/filters";
 import { canonicalPath, PAGE_SIZE, pageNumber } from "@/lib/listing";
 import { COLLECTION_SORTS, findSort, sortForUrl } from "@/lib/sorting";
+import { NOT_FOUND_TITLE } from "@/lib/site";
 import { withQuery } from "@/lib/url";
 
 export async function generateMetadata({ params, searchParams }: PageProps<"/kolekcija/[slug]">): Promise<Metadata> {
   const { slug } = await params;
   const collection = await getCollection(slug);
-  if (!collection) return {};
+  if (!collection) return { title: NOT_FOUND_TITLE };
 
   const metadata: Metadata = {
     title: collection.name,
