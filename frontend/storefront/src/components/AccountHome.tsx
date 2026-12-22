@@ -9,6 +9,8 @@ import { ALL_PRODUCTS_HREF } from "@/lib/catalog";
 
 import { useAccount } from "./AccountProvider";
 import { AccountSkeleton } from "./AccountSkeleton";
+import { ChangePasswordForm } from "./ChangePasswordForm";
+import { DeleteAccount } from "./DeleteAccount";
 import { OrderRows } from "./OrderRows";
 import { ProfileForm } from "./ProfileForm";
 import { useCustomerOrders } from "./useCustomerOrders";
@@ -21,6 +23,7 @@ const RECENT = 3;
 /** The account's front page: the latest orders, the customer's details, and logging out. */
 export function AccountHome() {
   const [leaving, setLeaving] = useState(false);
+  const [deleted, setDeleted] = useState(false);
   const user = useRequireLogin(!leaving);
   const { logOut } = useAccount();
   const router = useRouter();
@@ -28,7 +31,28 @@ export function AccountHome() {
   const { addresses } = useSavedAddresses(user !== null);
   const shipping = defaultAddress(addresses, "shipping");
 
+  // Before the login check: once the account is gone, there's no user, on purpose.
+  if (deleted) {
+    return (
+      <div className={styles.head}>
+        <div>
+          <h1 className={styles.title}>Nalog je obrisan</h1>
+          <p className={styles.muted}>Vaši podaci su uklonjeni. Hvala što ste kupovali kod nas.</p>
+          <Link href="/" className={`${styles.button} ${styles.more}`}>
+            Na početnu
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
   if (!user) return <AccountSkeleton />;
+
+  async function accountDeleted() {
+    setLeaving(true); // the login guard stays quiet: this page says what happened instead
+    setDeleted(true);
+    await logOut(); // the API already cleared the cookies; this tells the header and the cart
+  }
 
   async function leave() {
     setLeaving(true);
@@ -103,6 +127,20 @@ export function AccountHome() {
           ) : (
             <p className={styles.muted}>Sačuvajte adresu, pa je pri poručivanju samo izaberete.</p>
           )}
+        </section>
+
+        <section className={styles.panel} aria-labelledby="password-heading">
+          <h2 id="password-heading" className={`${styles.heading} ${styles.sectionHead}`}>
+            Lozinka
+          </h2>
+          <ChangePasswordForm user={user} />
+        </section>
+
+        <section className={styles.panel} aria-labelledby="delete-heading">
+          <h2 id="delete-heading" className={`${styles.heading} ${styles.sectionHead}`}>
+            Brisanje naloga
+          </h2>
+          <DeleteAccount user={user} onDeleted={accountDeleted} />
         </section>
       </div>
     </>

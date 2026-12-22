@@ -362,3 +362,35 @@
   background: var(--color-background);
   font-size: var(--text-sm);
 }
+
+/* Deleting the account: berry outline, filled berry for the final step. Never the main colour. */
+.danger {
+  justify-self: start;
+  padding: 0.6rem 1.4rem;
+  border: 1px solid var(--color-accent);
+  border-radius: var(--radius-pill);
+  background: var(--color-background);
+  color: var(--color-accent);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background 0.25s var(--ease),
+    color 0.25s var(--ease);
+}
+
+.danger:hover:not([aria-disabled="true"]),
+.dangerFilled {
+  background: var(--color-accent);
+  color: var(--color-background);
+}
+
+.danger:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 3px;
+}
+
+.danger[aria-disabled="true"] {
+  cursor: progress;
+  opacity: 0.7;
+}
