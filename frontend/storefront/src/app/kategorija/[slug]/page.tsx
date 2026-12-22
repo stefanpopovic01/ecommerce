@@ -7,8 +7,10 @@ import { ListingControls } from "@/components/ListingControls";
 import { Pagination } from "@/components/Pagination";
 import { ProductGrid } from "@/components/ProductGrid";
 import { CategoryLinks } from "@/components/CategoryLinks";
+import { shop } from "@/config/shop";
 import { api } from "@/lib/api/server";
 import { categoryHref, findCategory, getCategory, getCategoryTree } from "@/lib/catalog";
+import { cloudinaryImage } from "@/lib/cloudinary";
 import { formatProductCount } from "@/lib/format";
 import { filtersForApi, filtersForUrl, hasFilters, readFilters } from "@/lib/filters";
 import { canonicalPath, PAGE_SIZE, pageNumber } from "@/lib/listing";
@@ -28,6 +30,18 @@ export async function generateMetadata({ params, searchParams }: PageProps<"/kat
   // No description in the admin: leave the key out, so the shop's own description from the
   // layout is kept. (Setting it to undefined would remove the description altogether.)
   if (category.description) metadata.description = category.description;
+
+  // A shared link shows the category's own photo, where the admin gave it one; otherwise
+  // the shop's picture (opengraph-image.tsx). The photo is in the tree, which the header
+  // has already loaded: cached, no extra request.
+  const image = findCategory(await getCategoryTree(), slug)?.image;
+  if (image) {
+    metadata.openGraph = {
+      siteName: shop.name,
+      locale: "sr_RS",
+      images: [{ url: cloudinaryImage(image, "c_fill,w_1200,h_630,f_jpg,q_auto"), width: 1200, height: 630 }],
+    };
+  }
   return metadata;
 }
 

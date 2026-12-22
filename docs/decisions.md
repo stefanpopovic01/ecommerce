@@ -466,6 +466,10 @@ Revisit if the shop ever sells something where being a customer is itself sensit
 
 **Deleting an account always takes a deliberate click.** On `/nalog`, "Obriši nalog" only opens the confirmation; the account goes with the password and a second button. For an account without a password (Google), the emailed link opens `/nalog/brisanje`, which deletes nothing until "Trajno obriši nalog" is clicked: opening a link shouldn't do something irreversible, and some email security scanners open every link in a message. The page tells the customer what stays (orders, for the accounts) and what goes.
 
+**Open tabs keep each other up to date.** When the cart changes (add, quantity, remove, merge at login) or someone logs in or out, the tab tells the shop's other open tabs through a `BroadcastChannel` (`lib/tabs.ts`), and they load the cart or the user again from the API. The message only says what changed, never the data, so the API stays the only source of truth, and a tab asks the API only when something really changed (no polling). Without it, a second tab could show an old cart, or checkout could show totals for a cart that has since changed; checkout's own price check would still refuse a wrong total, but the customer shouldn't get that far.
+
+**Every page has a link preview picture.** `app/opengraph-image.tsx` makes the shop's picture (plum, the rose light, the drop and the tagline) at build time; it's used wherever a page has none of its own. Products use their photo, categories theirs when the admin gave one. A page that sets its own `openGraph` replaces the layout's whole object, so it repeats `siteName` and `locale`.
+
 ## Deployment notes
 
 - Deploy only a commit with a green CI check (the repository's Actions tab).

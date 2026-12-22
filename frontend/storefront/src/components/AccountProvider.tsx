@@ -5,6 +5,7 @@ import { createContext, useContext, useEffect, useState } from "react";
 import { browserApi } from "@/lib/api/browser";
 import type { components } from "@/lib/api/schema";
 import { hasLoginHint, LOGGED_OUT_EVENT, setLoginHint } from "@/lib/session";
+import { listenToOtherTabs, tellOtherTabs } from "@/lib/tabs";
 
 export type User = components["schemas"]["User"];
 
@@ -63,11 +64,24 @@ export function AccountProvider({ children }: { children: React.ReactNode }) {
   function loggedIn(user: User) {
     setLoginHint(true);
     setState({ user, ready: true });
+    tellOtherTabs("account-changed");
   }
 
   function updated(user: User) {
     setState({ user, ready: true });
   }
+
+  // Logged in or out in another tab: ask the API who this is now.
+  useEffect(
+    () =>
+      listenToOtherTabs((message) => {
+        if (message !== "account-changed") return;
+        loadUser()
+          .then((user) => setState({ user, ready: true }))
+          .catch(() => {});
+      }),
+    [],
+  );
 
   function reload() {
     loadUser()
@@ -84,6 +98,7 @@ export function AccountProvider({ children }: { children: React.ReactNode }) {
     await browserApi.POST("/api/auth/token/logout/", {}).catch(() => undefined);
     setLoginHint(false);
     window.dispatchEvent(new Event(LOGGED_OUT_EVENT));
+    tellOtherTabs("account-changed");
   }
 
   return <AccountContext value={{ ...state, loggedIn, updated, reload, logOut }}>{children}</AccountContext>;

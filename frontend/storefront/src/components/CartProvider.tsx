@@ -7,6 +7,7 @@ import type { components } from "@/lib/api/schema";
 import { type CartRefusal, cartErrorMessage } from "@/lib/cart-errors";
 import { cartHeaders, hasCartToken, rememberToken } from "@/lib/cart-token";
 import { hasLoginHint, LOGGED_OUT_EVENT } from "@/lib/session";
+import { listenToOtherTabs, tellOtherTabs } from "@/lib/tabs";
 
 export type Cart = components["schemas"]["Cart"];
 
@@ -104,11 +105,16 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       if (data) {
         rememberToken(data);
         setState({ cart: data, ready: true });
+        tellOtherTabs("cart-changed");
       }
     } catch {
       refresh(); // the merge can be asked again at the next login; show what the API has
     }
   }
+
+  // Another tab changed the cart, or logged in or out: load it again, so this tab doesn't
+  // show (or order) an old cart. Checkout's totals follow by themselves (they watch the cart).
+  useEffect(() => listenToOtherTabs(() => refresh()), [refresh]);
 
   /** Send one change. Every cart endpoint answers with the whole cart, which replaces ours. */
   async function change(send: () => Promise<Answer>) {
@@ -117,6 +123,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       if (data) {
         rememberToken(data); // the first add creates the cart and brings its token
         setState({ cart: data, ready: true });
+        tellOtherTabs("cart-changed");
         return null;
       }
       // The schema doesn't describe the refusal's body, so we say what it is.

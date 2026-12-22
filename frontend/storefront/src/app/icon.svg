@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- The logo's drop (components/Logo.tsx), centred and a little thicker so it reads at 16px. -->
+  <g transform="translate(5 1) scale(1.1)">
+    <path d="M10 1.5C10 1.5 2 11.6 2 18a8 8 0 0 0 16 0C18 11.6 10 1.5 10 1.5Z" fill="#e08a97"/>
+    <path d="M6.2 17.5a4 4 0 0 0 2.6 4.4" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round"/>
+  </g>
+</svg>

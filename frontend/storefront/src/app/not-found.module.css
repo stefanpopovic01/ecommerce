@@ -39,6 +39,9 @@
 }
 
 .button {
+  border: 0; /* also a <button> (error.tsx): no browser border or font */
+  font: inherit;
+  cursor: pointer;
   padding: 0.95rem 1.75rem;
   border-radius: var(--radius-pill);
   font-weight: 500;

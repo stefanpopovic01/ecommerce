@@ -27,6 +27,11 @@ export const metadata: Metadata = {
   // A page sets only its own title ("Serumi"); the template adds the shop's name.
   title: { default: shop.name, template: `%s | ${shop.name}` },
   description: shop.description,
+  // Link previews (Facebook, Instagram, Viber, WhatsApp). The picture is opengraph-image.tsx;
+  // a page that sets its own openGraph (a product) replaces this whole object, so it repeats
+  // siteName and locale itself.
+  openGraph: { siteName: shop.name, locale: "sr_RS", type: "website" },
+  twitter: { card: "summary_large_image" }, // X and others: the large picture, not a thumbnail
 };
 
 // The root layout wraps every page; it's the only place with <html> and <body>.
