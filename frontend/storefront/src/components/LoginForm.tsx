@@ -9,6 +9,7 @@ import { FORGOT_PASSWORD_HREF, loginErrorMessage, REGISTER_HREF } from "@/lib/ac
 import { browserApi } from "@/lib/api/browser";
 
 import { FormField } from "./FormField";
+import { GoogleButton } from "./GoogleButton";
 import { PasswordField } from "./PasswordField";
 import { useCompleteLogin } from "./useCompleteLogin";
 
@@ -41,6 +42,7 @@ export function LoginForm() {
 
   return (
     <>
+      <GoogleButton text="signin_with" />
       <form className={styles.form} onSubmit={logIn}>
         <FormField label="Email" name="email" type="email" autoComplete="email" required maxLength={254} />
         <PasswordField

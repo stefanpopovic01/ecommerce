@@ -9,6 +9,7 @@ import { browserApi } from "@/lib/api/browser";
 import type { FieldErrors } from "@/lib/checkout";
 
 import { FormField } from "./FormField";
+import { GoogleButton } from "./GoogleButton";
 import { SwitchLink } from "./LoginForm";
 import { PasswordField } from "./PasswordField";
 import { useCompleteLogin } from "./useCompleteLogin";
@@ -68,6 +69,7 @@ export function RegisterForm() {
 
   return (
     <>
+      <GoogleButton text="signup_with" />
       <form ref={form} className={styles.form} onSubmit={register}>
         <div className={styles.pair}>
           <FormField

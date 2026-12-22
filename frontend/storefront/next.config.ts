@@ -7,6 +7,9 @@ const isDev = process.env.NODE_ENV !== "production";
 // in a CSP source narrows it to that folder, not all of Cloudinary.
 const api = process.env.NEXT_PUBLIC_API_URL ? new URL(process.env.NEXT_PUBLIC_API_URL).origin : "";
 const cloudinary = `https://res.cloudinary.com/${process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME}/`;
+// Google login's button (login and registration pages only): exactly the addresses Google
+// documents for its Identity Services with a CSP, nothing else of Google's.
+const googleLogin = "https://accounts.google.com/gsi/";
 
 /**
  * Content Security Policy: the browser refuses anything a page tries to load or contact
@@ -22,12 +25,13 @@ const cloudinary = `https://res.cloudinary.com/${process.env.NEXT_PUBLIC_CLOUDIN
  */
 const csp = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
-  "style-src 'self' 'unsafe-inline'",
+  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""} ${googleLogin}client`,
+  `style-src 'self' 'unsafe-inline' ${googleLogin}style`,
+  `frame-src ${googleLogin}`, // the button and its popup are Google's own frames
   `img-src 'self' data: blob: ${cloudinary}`,
   `media-src 'self' ${cloudinary}`,
   "font-src 'self'", // next/font serves Manrope from the shop's own address
-  `connect-src 'self' ${api}`,
+  `connect-src 'self' ${api} ${googleLogin}`,
   "frame-ancestors 'none'", // no other site may show the shop in a frame (clickjacking)
   "form-action 'self'", // forms (the search) only send to the shop itself
   "base-uri 'self'",
