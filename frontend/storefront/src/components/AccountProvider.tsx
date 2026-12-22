@@ -18,6 +18,8 @@ type AccountContextValue = AccountState & {
   loggedIn: (user: User) => void;
   /** After the customer changed their details: the API's answer replaces ours. */
   updated: (user: User) => void;
+  /** Ask the API again (the email was just verified on another page). */
+  reload: () => void;
   logOut: () => Promise<void>;
 };
 
@@ -67,6 +69,12 @@ export function AccountProvider({ children }: { children: React.ReactNode }) {
     setState({ user, ready: true });
   }
 
+  function reload() {
+    loadUser()
+      .then((user) => setState({ user, ready: true }))
+      .catch(() => {}); // can't reach the API: keep what we have
+  }
+
   /**
    * Logout always succeeds on the API's side (it clears both cookies whatever state they're
    * in), so the shop forgets the login even if the request fails. The event tells the
@@ -78,7 +86,7 @@ export function AccountProvider({ children }: { children: React.ReactNode }) {
     window.dispatchEvent(new Event(LOGGED_OUT_EVENT));
   }
 
-  return <AccountContext value={{ ...state, loggedIn, updated, logOut }}>{children}</AccountContext>;
+  return <AccountContext value={{ ...state, loggedIn, updated, reload, logOut }}>{children}</AccountContext>;
 }
 
 export function useAccount() {

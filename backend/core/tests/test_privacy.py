@@ -15,6 +15,9 @@ from core.privacy import RedactingFilter, redact
     ("call 060 123 4567 or 060/123-4567", "call [phone] or [phone]"),
     ("GET /api/orders/guest/abc.def:123/ 500", "GET /api/orders/guest/[token]/ 500"),
     ("link https://www.shop.rs/porudzbina#abc.def:123 failed", "link https://www.shop.rs/porudzbina#[token] failed"),
+    ("reset https://www.shop.rs/nalog/nova-lozinka#uid=MTIz&token=cx2-9f8e7d sent",
+     "reset https://www.shop.rs/nalog/nova-lozinka#uid=[uid]&token=[token] sent"),
+    ("GET /reset-password?uid=MTIz&token=cx2-9f8e7d 200", "GET /reset-password?uid=[uid]&token=[token] 200"),
     ("token eyJhbGciOiJIUzI1NiJ9.eyJ1c2VyIjoxfQ.sig-nature_x", "token [jwt]"),
 ])
 def test_redact_replaces_personal_data(text, expected):

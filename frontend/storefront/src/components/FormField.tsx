@@ -6,7 +6,7 @@ type Props = InputHTMLAttributes<HTMLInputElement> & {
   label: string;
   name: string;
   error?: string;
-  hint?: string;
+  hint?: ReactNode; // text, or a link ("Zaboravili ste lozinku?")
   action?: ReactNode; // a small button inside the input's right end (PasswordField's "Prikaži")
 };
 

@@ -60,10 +60,23 @@ def get_or_create_google_user(payload: dict) -> User:
 
 
 
+# The storefront's pages for account emails (Serbian, like every storefront address).
+# uid and token go after #: a browser never sends that part to any server and never puts it
+# in a Referer, so these keys to an account stay out of server logs and analytics. The page
+# reads them from location.hash. core/privacy.py also redacts any uid=...&token=... it sees.
+VERIFY_EMAIL_PATH = "/nalog/potvrda-emaila"
+RESET_PASSWORD_PATH = "/nalog/nova-lozinka"  # noqa: S105 - a page path, not a password
+ACCOUNT_DELETION_PATH = "/nalog/brisanje"
+
+
+def _link(base_url, path, uid, token):
+    return f"{base_url}{path}#uid={uid}&token={token}"
+
+
 def send_verification_email(user):
     uid = urlsafe_base64_encode(force_bytes(user.pk)) # Turns the UUID into a URL-safe string.
     token = email_verification_token.make_token(user)
-    link = f"{settings.FRONTEND_URL}/verify-email?uid={uid}&token={token}"
+    link = _link(settings.FRONTEND_URL, VERIFY_EMAIL_PATH, uid, token)
 
     send_mail(
         subject="Potvrdite Vašu email adresu",    
@@ -81,7 +94,7 @@ def send_verification_email(user):
 def send_password_reset_email(user):
     uid = urlsafe_base64_encode(force_bytes(user.pk))
     token = default_token_generator.make_token(user)
-    link = f"{settings.FRONTEND_URL}/reset-password?uid={uid}&token={token}"
+    link = _link(settings.FRONTEND_URL, RESET_PASSWORD_PATH, uid, token)
 
     send_mail(
         subject="Resetovanje lozinke",
@@ -157,7 +170,7 @@ def delete_account(user):
 def send_account_deletion_email(user):
     uid = urlsafe_base64_encode(force_bytes(user.pk))
     token = account_deletion_token.make_token(user)
-    link = f"{settings.FRONTEND_URL}/confirm-account-deletion?uid={uid}&token={token}"
+    link = _link(settings.FRONTEND_URL, ACCOUNT_DELETION_PATH, uid, token)
 
     send_mail(
         subject="Potvrda brisanja naloga",
@@ -191,7 +204,7 @@ def invite_staff(email, first_name, last_name, groups):
 def send_staff_invite_email(user):
     uid = urlsafe_base64_encode(force_bytes(user.pk))
     token = default_token_generator.make_token(user)
-    link = f"{settings.DASHBOARD_URL}/set-password?uid={uid}&token={token}"
+    link = _link(settings.DASHBOARD_URL, "/set-password", uid, token)  # the dashboard's page, when it exists
 
     send_mail(
         subject="Pozivnica za administraciju prodavnice",

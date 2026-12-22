@@ -348,3 +348,17 @@
   background: var(--color-background);
   animation: rise 0.4s var(--ease);
 }
+
+/* "Potvrdite email adresu": a quiet strip under the greeting, not an alarm. */
+.notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2) var(--space-4);
+  margin-top: var(--space-6);
+  padding: var(--space-4) var(--space-5);
+  border: 1px solid var(--color-decor);
+  border-radius: var(--radius-md);
+  background: var(--color-background);
+  font-size: var(--text-sm);
+}

@@ -7,6 +7,25 @@ import type { FieldErrors } from "@/lib/checkout";
 export const LOGIN_HREF = "/nalog/prijava";
 export const REGISTER_HREF = "/nalog/registracija";
 export const ACCOUNT_HREF = "/nalog";
+export const FORGOT_PASSWORD_HREF = "/nalog/zaboravljena-lozinka";
+
+/** What an account email's link carries after #: who (uid) and the one-time key (token). */
+export type LinkToken = { uid: string; token: string };
+
+/**
+ * Reads uid and token from the address's # part (see VERIFY_EMAIL_PATH and the others in
+ * the backend's accounts/services.py), then takes them out of the address bar: they open
+ * the account, so they shouldn't stay in the browser's history or in a shared screenshot.
+ * Call once per page; the second call finds nothing.
+ */
+export function takeLinkToken(): LinkToken | null {
+  const params = new URLSearchParams(window.location.hash.slice(1));
+  const uid = params.get("uid");
+  const token = params.get("token");
+  if (!uid || !token) return null;
+  window.history.replaceState(null, "", window.location.pathname);
+  return { uid, token };
+}
 
 /** The login page, remembering the page to come back to. */
 export function loginHref(back?: string) {

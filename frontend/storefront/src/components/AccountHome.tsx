@@ -14,6 +14,7 @@ import { ProfileForm } from "./ProfileForm";
 import { useCustomerOrders } from "./useCustomerOrders";
 import { defaultAddress, useSavedAddresses } from "./useSavedAddresses";
 import { useRequireLogin } from "./useRequireLogin";
+import { VerifyEmailNotice } from "./VerifyEmailNotice";
 
 const RECENT = 3;
 
@@ -46,6 +47,8 @@ export function AccountHome() {
           Odjavi se
         </button>
       </div>
+
+      {!user.email_verified_at && <VerifyEmailNotice email={user.email} />}
 
       <div className={styles.columns}>
         <section className={styles.panel} aria-labelledby="orders-heading">

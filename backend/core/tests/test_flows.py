@@ -369,8 +369,8 @@ def test_account_reset_sessions_logout_and_deletion(shop, mailoutbox, django_cap
     assert thief_reads_account(stolen_access) == 200
     phone = Browser()
     assert phone.post("/api/auth/password-reset/", {"email": "mila@example.com"}).status_code == 200
-    link = next(line for line in mailoutbox[-1].body.splitlines() if "/reset-password?" in line)
-    query = parse_qs(urlsplit(link.strip()).query)
+    link = next(line for line in mailoutbox[-1].body.splitlines() if "/nalog/nova-lozinka#" in line)
+    query = parse_qs(urlsplit(link.strip()).fragment)   # uid and token are after #, never in the query
     reset = {"uid": query["uid"][0], "token": query["token"][0], "password": NEW_PASSWORD}
     confirmed = phone.post("/api/auth/password-reset/confirm/", reset)
     assert confirmed.status_code == 200, confirmed.data

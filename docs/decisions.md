@@ -248,6 +248,8 @@ What's left: a new email *and* a new phone number still gets through. Closing th
 
 ## Security
 
+**Account email links carry their token after `#` too.** Email verification (`/nalog/potvrda-emaila`), password reset (`/nalog/nova-lozinka`), account deletion (`/nalog/brisanje`) and the staff invite all link as `...#uid=...&token=...`, for the same reason as the guest order link: the part after `#` never reaches a server log or a `Referer`, and a valid reset or deletion link is a key to the account. The storefront page reads uid and token, then removes them from the address bar (`takeLinkToken` in `lib/account.ts`), so they don't stay in the browser's history or in a shared screenshot. `core.privacy` also redacts any `uid=...&token=...` from logs and error reports; before this, these tokens weren't redacted at all. The paths are constants in `accounts/services.py`.
+
 **Login tokens move to httpOnly cookies.** JavaScript can't read them, so an injected script can't steal a login. Access token cookie on `/api/`, refresh token cookie only on the refresh endpoint. `Secure`, `SameSite=Lax`. The `Authorization` header keeps working (tests, a future mobile app); it doesn't weaken anything, because no JavaScript holds a token anymore.
 
 **Cookie login comes with CSRF protection.** `SameSite=Lax`, Django's CSRF token (`csrftoken` cookie copied into an `X-CSRFToken` header on POST/PATCH/DELETE), and the `Origin` check against `CSRF_TRUSTED_ORIGINS`. GET requests never change data.

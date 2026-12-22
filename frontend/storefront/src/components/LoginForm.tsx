@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
 
 import styles from "@/app/nalog/auth.module.css";
-import { loginErrorMessage, REGISTER_HREF } from "@/lib/account";
+import { FORGOT_PASSWORD_HREF, loginErrorMessage, REGISTER_HREF } from "@/lib/account";
 import { browserApi } from "@/lib/api/browser";
 
 import { FormField } from "./FormField";
@@ -43,7 +43,13 @@ export function LoginForm() {
     <>
       <form className={styles.form} onSubmit={logIn}>
         <FormField label="Email" name="email" type="email" autoComplete="email" required maxLength={254} />
-        <PasswordField label="Lozinka" name="password" autoComplete="current-password" required />
+        <PasswordField
+          label="Lozinka"
+          name="password"
+          hint={<Link href={FORGOT_PASSWORD_HREF}>Zaboravili ste lozinku?</Link>}
+          autoComplete="current-password"
+          required
+        />
         {error && (
           <p role="alert" className={styles.error}>
             {error}

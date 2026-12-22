@@ -17,6 +17,9 @@ _PATTERNS = [
     # after # (/porudzbina#<token>, orders/emails.py); an older API form had it in the path
     # (/api/orders/guest/<token>).
     (re.compile(r"(/porudzbina#|/orders/guest/)[^/\s?#'\"]+"), r"\1[token]"),
+    # Account email links (password reset, email verification, account deletion, staff
+    # invite): uid and token, after # or in an older link's query. Valid ones open the account.
+    (re.compile(r"\buid=[^&\s'\"]+&token=[^&\s'\"#]+"), "uid=[uid]&token=[token]"),
     (re.compile(r"eyJ[\w-]+\.[\w-]+\.[\w-]+"), "[jwt]"),
     (re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+"), "[email]"),
     # International (+381601234567) and Serbian local (060 123 4567, 060/123-4567).
