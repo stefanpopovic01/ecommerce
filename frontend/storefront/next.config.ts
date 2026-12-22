@@ -47,9 +47,17 @@ const securityHeaders = [
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   // The shop uses none of these; a page (or injected code) can't ask for them.
   { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=()" },
+  // HTTPS only, for two years: the browser won't make even a first request over plain http
+  // (a typed "http://" or an old link), so it can't be intercepted. Not includeSubDomains or
+  // preload: those commit the client's whole domain, and are theirs to decide. Browsers
+  // ignore this header on plain-http localhost, so development is unaffected.
+  { key: "Strict-Transport-Security", value: "max-age=63072000" },
 ];
 
 const nextConfig: NextConfig = {
+  // No "X-Powered-By: Next.js" on every response: it isn't a hole, but it tells anyone
+  // probing the shop which framework to look up weaknesses for.
+  poweredByHeader: false,
   images: {
     // Every photo lives on Cloudinary, which resizes and compresses it, so next/image
     // only builds the URLs (see the loader file) instead of processing images itself.
