@@ -1,4 +1,4 @@
-import { Link, useNavigate } from "react-router";
+import { Link, useLocation, useNavigate } from "react-router";
 
 import type { components } from "../lib/api/schema";
 import { formatDateTime, formatMoney } from "../lib/format";
@@ -13,6 +13,9 @@ const NEEDS_RECEIPT = ["packed", "shipped", "delivered"];
 
 export function OrdersTable({ orders }: { orders: OrderRow[] }) {
   const navigate = useNavigate();
+  // The list's filters ("?status=pending&strana=2") go along to the order page, so its
+  // back link returns to the same view.
+  const state = { listSearch: useLocation().search };
 
   return (
     <table className={styles.table}>
@@ -38,9 +41,9 @@ export function OrdersTable({ orders }: { orders: OrderRow[] }) {
           return (
             // The whole row opens the order for a mouse; the number is the real link,
             // for the keyboard and for "open in a new tab".
-            <tr key={order.id} onClick={() => navigate(order.order_number)} className={styles.row}>
+            <tr key={order.id} onClick={() => navigate(order.order_number, { state })} className={styles.row}>
               <td className={styles.orderNumber}>
-                <Link to={order.order_number} onClick={(event) => event.stopPropagation()}>
+                <Link to={order.order_number} state={state} onClick={(event) => event.stopPropagation()}>
                   {order.order_number}
                 </Link>
               </td>

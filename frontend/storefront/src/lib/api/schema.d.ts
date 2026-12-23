@@ -2591,7 +2591,7 @@ export interface components {
             /** Format: decimal */
             amount: string;
             currency?: string;
-            status?: components["schemas"]["PaymentStatusEnum"];
+            status?: components["schemas"]["PaymentRecordStatusEnum"];
             /** Format: date-time */
             readonly created_at: string;
             /** Format: date-time */
@@ -2603,6 +2603,15 @@ export interface components {
          * @enum {string}
          */
         PaymentMethodEnum: "cod" | "card";
+        /**
+         * @description * `pending` - Pending
+         *     * `succeeded` - Succeeded
+         *     * `failed` - Failed
+         *     * `refunded` - Refunded
+         *     * `partially_refunded` - Partially refunded
+         * @enum {string}
+         */
+        PaymentRecordStatusEnum: "pending" | "succeeded" | "failed" | "refunded" | "partially_refunded";
         /**
          * @description * `unpaid` - Unpaid
          *     * `paid` - Paid

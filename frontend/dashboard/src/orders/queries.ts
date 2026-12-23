@@ -37,3 +37,17 @@ export function useOrderSummary() {
     refetchInterval: REFRESH_EVERY,
   });
 }
+
+/** One order, with its items, history, shipments and payments. */
+export function useOrder(orderNumber: string) {
+  return useQuery({
+    queryKey: ["orders", "detail", orderNumber],
+    queryFn: async () => {
+      const { data, response } = await api.GET("/api/staff/orders/{order_number}/", {
+        params: { path: { order_number: orderNumber } },
+      });
+      if (!data) throw new ApiError(response.status);
+      return data;
+    },
+  });
+}

@@ -281,6 +281,10 @@ SPECTACULAR_SETTINGS = {
     "ENUM_NAME_OVERRIDES": {
         "ProductStatusEnum": "catalog.models.Product.Status",
         "OrderStatusEnum": "orders.models.Order.Status",
+        # Both are "payment status" by field name; without names of their own, one silently
+        # took the other's values (orders/tests/test_schema.py).
+        "PaymentStatusEnum": "orders.models.Order.PaymentStatus",
+        "PaymentRecordStatusEnum": "orders.models.Payment.Status",
     },
 }
 

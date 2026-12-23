@@ -5005,7 +5005,7 @@ components:
           type: string
           maxLength: 3
         status:
-          $ref: '#/components/schemas/PaymentStatusEnum'
+          $ref: '#/components/schemas/PaymentRecordStatusEnum'
         created_at:
           type: string
           format: date-time
@@ -5028,6 +5028,20 @@ components:
       description: |-
         * `cod` - Cash on delivery
         * `card` - Card
+    PaymentRecordStatusEnum:
+      enum:
+      - pending
+      - succeeded
+      - failed
+      - refunded
+      - partially_refunded
+      type: string
+      description: |-
+        * `pending` - Pending
+        * `succeeded` - Succeeded
+        * `failed` - Failed
+        * `refunded` - Refunded
+        * `partially_refunded` - Partially refunded
     PaymentStatusEnum:
       enum:
       - unpaid

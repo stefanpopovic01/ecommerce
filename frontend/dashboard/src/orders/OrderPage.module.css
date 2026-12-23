@@ -1,0 +1,271 @@
+.back {
+  display: inline-block;
+  margin-bottom: var(--space-3);
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.back:hover {
+  color: var(--color-accent);
+}
+
+/* Status, date and payment under the heading: the three things checked first. */
+.summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  margin: calc(-1 * var(--space-3)) 0 var(--space-5);
+  color: var(--color-muted);
+}
+
+/* The customer's note is easy to miss and often matters ("call before delivery"). */
+.note {
+  margin-bottom: var(--space-5);
+  padding: var(--space-3) var(--space-4);
+  border-left: 3px solid var(--status-pending);
+  border-radius: var(--radius);
+  background: var(--status-pending-bg);
+}
+
+.note h2 {
+  margin: 0 0 var(--space-1);
+  font-size: var(--text-sm);
+}
+
+.note p {
+  margin: 0;
+  white-space: pre-line; /* keep the customer's line breaks */
+}
+
+/* Two columns: the order itself, and the people and logistics around it. */
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 20rem;
+  gap: var(--space-5);
+  align-items: start;
+}
+
+.main,
+.side {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.panel {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+}
+
+.panel h2 {
+  margin: 0;
+  font-size: var(--text-base);
+}
+
+.muted {
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+
+/* Items */
+.items {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: grid;
+  grid-template-columns: 3rem minmax(0, 1fr) auto 7.5rem;
+  gap: var(--space-4);
+  align-items: center;
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.thumb {
+  width: 3rem;
+  height: 3rem;
+  border-radius: var(--radius);
+  background: var(--color-skeleton);
+  object-fit: cover;
+}
+
+.itemName {
+  display: grid;
+}
+
+.itemQuantity {
+  color: var(--color-muted);
+  white-space: nowrap;
+}
+
+.itemTotal {
+  font-weight: 600;
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* Totals: labels and amounts in two columns, amounts lined up under the item totals. */
+.totals {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  row-gap: var(--space-1); /* no column gap, so the line above "Ukupno" runs unbroken */
+  margin: 0;
+  margin-left: auto;
+  width: min(100%, 22rem);
+}
+
+.totals dt,
+.totals dd {
+  margin: 0;
+}
+
+.totals dt {
+  padding-right: var(--space-4);
+}
+
+.totals dd {
+  text-align: right;
+}
+
+.totals .grandTotal {
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--color-border);
+  font-size: var(--text-md);
+  font-weight: 700;
+}
+
+/* History: a vertical line with a dot per event. */
+.history {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.history li {
+  position: relative;
+  display: grid;
+  gap: 0.125rem;
+  padding: 0 0 var(--space-4) var(--space-5);
+  border-left: 1px solid var(--color-border);
+  margin-left: 0.3125rem;
+}
+
+.history li:last-child {
+  padding-bottom: 0;
+  border-left-color: transparent;
+}
+
+.history li::before {
+  content: "";
+  position: absolute;
+  top: 0.4rem;
+  left: -0.3125rem;
+  width: 0.625rem;
+  height: 0.625rem;
+  border-radius: 50%;
+  background: var(--color-border-strong);
+}
+
+/* The newest event is the order's current state. */
+.history li:first-child::before {
+  background: var(--color-accent);
+}
+
+.history p {
+  margin: 0;
+  white-space: pre-line;
+}
+
+/* Side panels: short lines of text, stacked. */
+.lines {
+  display: grid;
+  gap: var(--space-1);
+  font-style: normal; /* <address> is italic by default */
+}
+
+.lines a {
+  color: var(--color-accent);
+  overflow-wrap: anywhere;
+}
+
+.record {
+  display: grid;
+  margin-top: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--color-border);
+}
+
+.error {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-3);
+  padding: var(--space-5);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+}
+
+.error p {
+  margin: 0;
+}
+
+.bone {
+  display: block;
+  height: 0.875rem;
+  border-radius: var(--radius);
+  background: var(--color-skeleton);
+  animation: pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.5;
+  }
+}
+
+/* Below the width where 20rem beside the items gets cramped: one column, side panels after. */
+@media (max-width: 64rem) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 36rem) {
+  .panel {
+    padding: var(--space-4);
+  }
+
+  /* Photo and name on the first line; quantity and total under the name. */
+  .item {
+    grid-template-columns: 3rem minmax(0, 1fr) auto;
+    grid-template-areas:
+      "thumb name name"
+      "thumb quantity total";
+    gap: var(--space-1) var(--space-3);
+  }
+
+  .thumb {
+    grid-area: thumb;
+    align-self: start;
+  }
+
+  .itemName {
+    grid-area: name;
+  }
+
+  .itemQuantity {
+    grid-area: quantity;
+  }
+
+  .itemTotal {
+    grid-area: total;
+  }
+}
