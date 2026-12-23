@@ -1,0 +1,12 @@
+/* Only a minimal reset for now: the panel's look comes with the layout (step 3). */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: system-ui, sans-serif;
+  line-height: 1.5;
+}

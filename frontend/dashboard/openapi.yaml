@@ -1,0 +1,6506 @@
+openapi: 3.0.3
+info:
+  title: Shop API
+  version: 1.0.0
+paths:
+  /api/auth/addresses/:
+    get:
+      operationId: auth_addresses_list
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      tags:
+      - auth
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedAddressList'
+          description: ''
+    post:
+      operationId: auth_addresses_create
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Address'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Address'
+          description: ''
+  /api/auth/addresses/{id}/:
+    get:
+      operationId: auth_addresses_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this address.
+        required: true
+      tags:
+      - auth
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Address'
+          description: ''
+    patch:
+      operationId: auth_addresses_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this address.
+        required: true
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedAddress'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Address'
+          description: ''
+    delete:
+      operationId: auth_addresses_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this address.
+        required: true
+      tags:
+      - auth
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/auth/csrf/:
+    get:
+      operationId: auth_csrf_retrieve
+      description: |-
+        Give the frontend a CSRF token, as a cookie and in the body.
+
+        The frontend calls this once when it loads, keeps the token from the body in
+        memory and sends it as X-CSRFToken on POST/PATCH/DELETE. get_token() also
+        makes Django's CSRF middleware set the csrftoken cookie on this response; the
+        browser then sends that cookie back by itself, and Django compares the two.
+        Returning the token in the body means frontend code on another subdomain
+        (www.shop.rs) doesn't have to read a cookie that belongs to api.shop.rs.
+      tags:
+      - auth
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CsrfToken'
+          description: ''
+  /api/auth/google/:
+    post:
+      operationId: auth_google_create
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GoogleLogin'
+        required: true
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+          description: ''
+  /api/auth/login/:
+    post:
+      operationId: auth_login_create
+      description: |-
+        Log in with email and password: tokens go into cookies, the body has only the user.
+
+        CSRF is checked even though nobody is logged in yet. Without it, a hidden
+        form on another site could log the visitor's browser into the attacker's
+        account (login CSRF), and whatever they then saved would be the attacker's.
+        simplejwt's base view already has authentication_classes = (), so a stale
+        cookie can't block logging in.
+
+        Two limits: attempts per IP (the "login" throttle) and failed logins per email
+        (login_limits), so many IPs can't keep guessing one account's password.
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MyTokenObtainPair'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+          description: ''
+  /api/auth/me/:
+    get:
+      operationId: auth_me_retrieve
+      tags:
+      - auth
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+          description: ''
+    patch:
+      operationId: auth_me_partial_update
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedUser'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+          description: ''
+    delete:
+      operationId: auth_me_destroy
+      tags:
+      - auth
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/auth/me/delete/confirm/:
+    post:
+      operationId: auth_me_delete_confirm_create
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccountDeletionConfirm'
+        required: true
+      security:
+      - {}
+      responses:
+        '204':
+          description: No response body
+  /api/auth/me/delete/request/:
+    post:
+      operationId: auth_me_delete_request_create
+      tags:
+      - auth
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailResponse'
+          description: ''
+        '503':
+          description: '{code: "email_not_sent", detail}: the mail server failed.
+            Nothing changed; try again in a few minutes.'
+  /api/auth/password-change/:
+    post:
+      operationId: auth_password_change_create
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChangePassword'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailResponse'
+          description: ''
+  /api/auth/password-reset/:
+    post:
+      operationId: auth_password_reset_create
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordResetRequest'
+        required: true
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailResponse'
+          description: ''
+  /api/auth/password-reset/confirm/:
+    post:
+      operationId: auth_password_reset_confirm_create
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordResetConfirm'
+        required: true
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailResponse'
+          description: ''
+  /api/auth/register/:
+    post:
+      operationId: auth_register_create
+      description: |-
+        Create a customer account and log them in: cookies like login, the body has only the user.
+
+        The customer doesn't have to log in again right after registering; an unverified
+        account can already log in anyway, so a second step would protect nothing.
+        CSRF is checked for the same reason as on login: this endpoint sets login
+        cookies, so another site must not be able to log the visitor's browser into
+        an account the attacker just created (login CSRF).
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Register'
+        required: true
+      security:
+      - {}
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+          description: ''
+  /api/auth/token/logout/:
+    post:
+      operationId: auth_token_logout_create
+      description: |-
+        Blacklist the refresh token and clear the login cookies.
+
+        Always 200, even if the token is missing, expired or already blacklisted:
+        someone who clicks "Log out" must end up logged out whatever state their
+        token is in. The access token can't be revoked; it simply expires (10 min),
+        and its cookie is deleted here.
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshTokenBody'
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailResponse'
+          description: ''
+  /api/auth/token/refresh/:
+    post:
+      operationId: auth_token_refresh_create
+      description: 'With the refresh cookie: sets new cookies, body is {"detail"}.
+        With {"refresh"} in the body: returns the new pair in the body.'
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshTokenBody'
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenPair'
+          description: ''
+  /api/auth/verify-email/:
+    post:
+      operationId: auth_verify_email_create
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VerifyEmail'
+        required: true
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailResponse'
+          description: ''
+  /api/auth/verify-email/resend/:
+    post:
+      operationId: auth_verify_email_resend_create
+      tags:
+      - auth
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailResponse'
+          description: ''
+        '503':
+          description: '{code: "email_not_sent", detail}: the mail server failed.
+            Nothing changed; try again in a few minutes.'
+  /api/cart/:
+    get:
+      operationId: cart_retrieve
+      description: The current cart. Guests send X-Cart-Token; logged-in customers
+        just their JWT.
+      parameters:
+      - in: header
+        name: X-Cart-Token
+        schema:
+          type: string
+        description: 'Guests only: the token from an earlier cart response.'
+      tags:
+      - cart
+      security:
+      - jwtAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Cart'
+          description: ''
+  /api/cart/items/:
+    post:
+      operationId: cart_items_create
+      description: 'Add to cart. A guest without a cart gets one: the response''s
+        token identifies it from then on.'
+      parameters:
+      - in: header
+        name: X-Cart-Token
+        schema:
+          type: string
+        description: 'Guests only: the token from an earlier cart response.'
+      tags:
+      - cart
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddItem'
+        required: true
+      security:
+      - jwtAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Cart'
+          description: ''
+        '400':
+          description: '{code, detail}: unavailable, out_of_stock, not_enough_stock
+            (+ available), over_limit (+ max_quantity), cart_not_active (reload the
+            cart). Or field errors for bad input.'
+  /api/cart/items/{item_id}/:
+    patch:
+      operationId: cart_items_partial_update
+      description: Change a line's quantity, or remove it.
+      parameters:
+      - in: header
+        name: X-Cart-Token
+        schema:
+          type: string
+        description: 'Guests only: the token from an earlier cart response.'
+      - in: path
+        name: item_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - cart
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedUpdateItem'
+      security:
+      - jwtAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Cart'
+          description: ''
+        '400':
+          description: '{code, detail}: unavailable, out_of_stock, not_enough_stock
+            (+ available), over_limit (+ max_quantity), cart_not_active (reload the
+            cart). Or field errors for bad input.'
+    delete:
+      operationId: cart_items_destroy
+      description: Change a line's quantity, or remove it.
+      parameters:
+      - in: header
+        name: X-Cart-Token
+        schema:
+          type: string
+        description: 'Guests only: the token from an earlier cart response.'
+      - in: path
+        name: item_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - cart
+      security:
+      - jwtAuth: []
+      - {}
+      responses:
+        '204':
+          description: No response body
+  /api/cart/merge/:
+    post:
+      operationId: cart_merge_create
+      description: |-
+        Call right after login, with the guest cart's X-Cart-Token: its items move into
+        the customer's cart and the guest token stops working.
+      parameters:
+      - in: header
+        name: X-Cart-Token
+        schema:
+          type: string
+        description: 'Guests only: the token from an earlier cart response.'
+      tags:
+      - cart
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Cart'
+          description: ''
+  /api/categories/:
+    get:
+      operationId: categories_tree
+      tags:
+      - categories
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CategoryTreeNode'
+          description: ''
+  /api/categories/{slug}/:
+    get:
+      operationId: categories_retrieve
+      description: 'One category''s name, description and parent: the header and SEO
+        tags of a category page.'
+      parameters:
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - categories
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CategoryDetail'
+          description: ''
+  /api/checkout/:
+    post:
+      operationId: checkout_create
+      description: |-
+        Place an order from a cart. Guests send X-Cart-Token; customers their JWT.
+
+        201: order created. 200: this cart was already ordered (double click, retried
+        request): the same order is returned, nothing new is created.
+        Refusals: {"code": ..., "detail": ...} plus details, e.g. new totals for price_changed.
+      parameters:
+      - in: header
+        name: X-Cart-Token
+        schema:
+          type: string
+        description: 'Guests only: the token from an earlier cart response.'
+      tags:
+      - checkout
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Checkout'
+        required: true
+      security:
+      - jwtAuth: []
+      - {}
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CheckoutOrder'
+          description: ''
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CheckoutOrder'
+          description: 'Already ordered: the existing order.'
+        '400':
+          description: Invalid input, or address_required / shipping_method_unavailable
+            / cart_empty / cart_not_active / discount_* (code not usable).
+        '404':
+          description: cart_not_found
+        '409':
+          description: price_changed (with new totals), out_of_stock, unavailable,
+            over_limit (+ max_quantity)
+        '429':
+          description: 'too_many_open_orders (+ limit): pending orders waiting for
+            a call'
+  /api/checkout/preview/:
+    post:
+      operationId: checkout_preview_create
+      description: |-
+        What checkout would charge right now, with an optional discount code. Call it when the
+        checkout page opens and whenever shipping method or code changes; send grand_total
+        back as expected_total. Nothing is saved.
+        Throttled harder than the cart: it answers "does this code exist?", so it must not
+        become a way to try thousands of codes.
+      parameters:
+      - in: header
+        name: X-Cart-Token
+        schema:
+          type: string
+        description: 'Guests only: the token from an earlier cart response.'
+      tags:
+      - checkout
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CheckoutPreview'
+        required: true
+      security:
+      - jwtAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Totals'
+          description: ''
+        '400':
+          description: '{code, detail}: discount_not_found, discount_expired, discount_min_order
+            (+ min_order_amount), discount_used_up, ...'
+        '404':
+          description: cart_not_found
+        '409':
+          description: unavailable
+  /api/collections/:
+    get:
+      operationId: collections_list
+      description: 'Active collections, for menus and the homepage. Products: /api/products/?collection=<slug>'
+      parameters:
+      - in: query
+        name: show_on_home
+        schema:
+          type: boolean
+        description: 'true: only the collections shown as rows on the homepage.'
+      tags:
+      - collections
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Collection'
+          description: ''
+  /api/collections/{slug}/:
+    get:
+      operationId: collections_retrieve
+      description: 'One collection''s name and description: the header and SEO tags
+        of a collection page.'
+      parameters:
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - collections
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Collection'
+          description: ''
+  /api/orders/:
+    get:
+      operationId: orders_list
+      description: The logged-in customer's orders, newest first.
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      tags:
+      - orders
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedOrderListList'
+          description: ''
+  /api/orders/{order_number}/:
+    get:
+      operationId: orders_retrieve
+      description: One of the customer's orders, by its number. Someone else's number
+        is a 404.
+      parameters:
+      - in: path
+        name: order_number
+        schema:
+          type: string
+        required: true
+      tags:
+      - orders
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+          description: ''
+  /api/orders/guest/:
+    get:
+      operationId: orders_guest_retrieve
+      description: |-
+        A guest's order, from the signed link in their confirmation email.
+
+        The frontend page reads the token from its own address and sends it here in the
+        X-Order-Token header, never in this URL: server access logs (nginx, the host's)
+        record every URL but not headers, and the token opens the order for as long as
+        it exists.
+      parameters:
+      - in: header
+        name: X-Order-Token
+        schema:
+          type: string
+        description: The token from the order link in the confirmation email.
+        required: true
+      tags:
+      - orders
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GuestOrder'
+          description: ''
+        '404':
+          description: Missing or invalid token.
+  /api/products/:
+    get:
+      operationId: products_list
+      parameters:
+      - in: query
+        name: category
+        schema:
+          type: string
+      - in: query
+        name: collection
+        schema:
+          type: string
+      - in: query
+        name: in_stock
+        schema:
+          type: boolean
+      - in: query
+        name: max_price
+        schema:
+          type: number
+      - in: query
+        name: min_price
+        schema:
+          type: number
+      - in: query
+        name: on_sale
+        schema:
+          type: boolean
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - products
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedProductListList'
+          description: ''
+  /api/products/{slug}/:
+    get:
+      operationId: products_retrieve
+      parameters:
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - products
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductDetail'
+          description: ''
+  /api/shipping-methods/:
+    get:
+      operationId: shipping_methods_list
+      description: Shipping methods the customer can pick at checkout.
+      parameters:
+      - in: query
+        name: subtotal
+        schema:
+          type: number
+          format: double
+        description: Cart subtotal; fills price_for_cart (0.00 when shipping is free).
+      tags:
+      - shipping-methods
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ShippingMethod'
+          description: ''
+  /api/sitemap/:
+    get:
+      operationId: sitemap_retrieve
+      description: Every public page's slug and last change, for the frontend's sitemap.xml.
+      tags:
+      - sitemap
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Sitemap'
+          description: ''
+  /api/staff/categories/:
+    get:
+      operationId: staff_categories_list
+      description: |-
+        Manage categories from the dashboard.
+
+        The list is flat and unpaginated (a shop has dozens of categories, not thousands);
+        each category carries its parent's id, so the dashboard builds the tree itself.
+      tags:
+      - staff
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/StaffCategory'
+          description: ''
+    post:
+      operationId: staff_categories_create
+      description: |-
+        Manage categories from the dashboard.
+
+        The list is flat and unpaginated (a shop has dozens of categories, not thousands);
+        each category carries its parent's id, so the dashboard builds the tree itself.
+      tags:
+      - staff
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StaffCategory'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffCategory'
+          description: ''
+  /api/staff/categories/{id}/:
+    get:
+      operationId: staff_categories_retrieve
+      description: |-
+        Manage categories from the dashboard.
+
+        The list is flat and unpaginated (a shop has dozens of categories, not thousands);
+        each category carries its parent's id, so the dashboard builds the tree itself.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this category.
+        required: true
+      tags:
+      - staff
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffCategory'
+          description: ''
+    patch:
+      operationId: staff_categories_partial_update
+      description: |-
+        Manage categories from the dashboard.
+
+        The list is flat and unpaginated (a shop has dozens of categories, not thousands);
+        each category carries its parent's id, so the dashboard builds the tree itself.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this category.
+        required: true
+      tags:
+      - staff
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedStaffCategory'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffCategory'
+          description: ''
+    delete:
+      operationId: staff_categories_destroy
+      description: |-
+        Manage categories from the dashboard.
+
+        The list is flat and unpaginated (a shop has dozens of categories, not thousands);
+        each category carries its parent's id, so the dashboard builds the tree itself.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this category.
+        required: true
+      tags:
+      - staff
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/staff/collections/:
+    get:
+      operationId: staff_collections_list
+      description: |-
+        Manage collections. Their products are set as a whole, in order, with
+        POST {id}/products/ and read with GET {id}/products/.
+      tags:
+      - staff
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/StaffCollection'
+          description: ''
+    post:
+      operationId: staff_collections_create
+      description: |-
+        Manage collections. Their products are set as a whole, in order, with
+        POST {id}/products/ and read with GET {id}/products/.
+      tags:
+      - staff
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StaffCollection'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffCollection'
+          description: ''
+  /api/staff/collections/{id}/:
+    get:
+      operationId: staff_collections_retrieve
+      description: |-
+        Manage collections. Their products are set as a whole, in order, with
+        POST {id}/products/ and read with GET {id}/products/.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this collection.
+        required: true
+      tags:
+      - staff
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffCollection'
+          description: ''
+    patch:
+      operationId: staff_collections_partial_update
+      description: |-
+        Manage collections. Their products are set as a whole, in order, with
+        POST {id}/products/ and read with GET {id}/products/.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this collection.
+        required: true
+      tags:
+      - staff
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedStaffCollection'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffCollection'
+          description: ''
+    delete:
+      operationId: staff_collections_destroy
+      description: |-
+        Manage collections. Their products are set as a whole, in order, with
+        POST {id}/products/ and read with GET {id}/products/.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this collection.
+        required: true
+      tags:
+      - staff
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/staff/collections/{id}/products/:
+    get:
+      operationId: staff_collections_products_list
+      description: |-
+        Manage collections. Their products are set as a whole, in order, with
+        POST {id}/products/ and read with GET {id}/products/.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this collection.
+        required: true
+      tags:
+      - staff
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/StaffCollectionProduct'
+          description: ''
+    post:
+      operationId: staff_collections_products_create
+      description: |-
+        Manage collections. Their products are set as a whole, in order, with
+        POST {id}/products/ and read with GET {id}/products/.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this collection.
+        required: true
+      tags:
+      - staff
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetCollectionProducts'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/StaffCollectionProduct'
+          description: ''
+  /api/staff/discount-codes/:
+    get:
+      operationId: staff_discount_codes_list
+      description: |-
+        Discount codes in the dashboard (Administrator only, through setup_groups).
+        A used code can't be deleted (deactivate it) and its code, type and value are fixed.
+      parameters:
+      - in: query
+        name: is_active
+        schema:
+          type: boolean
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - in: query
+        name: search
+        schema:
+          type: string
+      - in: query
+        name: type
+        schema:
+          type: string
+          enum:
+          - fixed_amount
+          - free_shipping
+          - percentage
+        description: |-
+          * `percentage` - Percentage
+          * `fixed_amount` - Fixed amount
+          * `free_shipping` - Free shipping
+      tags:
+      - staff
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedStaffDiscountCodeList'
+          description: ''
+    post:
+      operationId: staff_discount_codes_create
+      description: |-
+        Discount codes in the dashboard (Administrator only, through setup_groups).
+        A used code can't be deleted (deactivate it) and its code, type and value are fixed.
+      tags:
+      - staff
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StaffDiscountCode'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffDiscountCode'
+          description: ''
+  /api/staff/discount-codes/{id}/:
+    get:
+      operationId: staff_discount_codes_retrieve
+      description: |-
+        Discount codes in the dashboard (Administrator only, through setup_groups).
+        A used code can't be deleted (deactivate it) and its code, type and value are fixed.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this discount code.
+        required: true
+      tags:
+      - staff
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffDiscountCode'
+          description: ''
+    patch:
+      operationId: staff_discount_codes_partial_update
+      description: |-
+        Discount codes in the dashboard (Administrator only, through setup_groups).
+        A used code can't be deleted (deactivate it) and its code, type and value are fixed.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this discount code.
+        required: true
+      tags:
+      - staff
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedStaffDiscountCode'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffDiscountCode'
+          description: ''
+    delete:
+      operationId: staff_discount_codes_destroy
+      description: |-
+        Discount codes in the dashboard (Administrator only, through setup_groups).
+        A used code can't be deleted (deactivate it) and its code, type and value are fixed.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this discount code.
+        required: true
+      tags:
+      - staff
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+        '409':
+          description: Used codes can't be deleted.
+  /api/staff/discount-codes/{id}/usages/:
+    get:
+      operationId: staff_discount_codes_usages_list
+      description: Orders that used this code, newest first (cancelled ones included,
+        marked by order_status).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this discount code.
+        required: true
+      - in: query
+        name: is_active
+        schema:
+          type: boolean
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - in: query
+        name: search
+        schema:
+          type: string
+      - in: query
+        name: type
+        schema:
+          type: string
+          enum:
+          - fixed_amount
+          - free_shipping
+          - percentage
+        description: |-
+          * `percentage` - Percentage
+          * `fixed_amount` - Fixed amount
+          * `free_shipping` - Free shipping
+      tags:
+      - staff
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedDiscountUsageList'
+          description: ''
+  /api/staff/images/:
+    post:
+      operationId: staff_images_create
+      description: |-
+        Product images. Uploading happens in two steps, so files never pass through this server:
+
+          1. POST upload-signature/  -> the browser gets a short-lived signature
+          2. the browser uploads the file straight to Cloudinary with it, and gets back a public_id
+          3. POST /                  -> attach that public_id to a product (optionally a variant)
+
+        Then: PATCH to edit alt text, variant or position, POST reorder/ for the whole gallery,
+        DELETE to remove (also deletes the file from Cloudinary).
+      tags:
+      - staff
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StaffImage'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffImage'
+          description: ''
+  /api/staff/images/{id}/:
+    get:
+      operationId: staff_images_retrieve
+      description: |-
+        Product images. Uploading happens in two steps, so files never pass through this server:
+
+          1. POST upload-signature/  -> the browser gets a short-lived signature
+          2. the browser uploads the file straight to Cloudinary with it, and gets back a public_id
+          3. POST /                  -> attach that public_id to a product (optionally a variant)
+
+        Then: PATCH to edit alt text, variant or position, POST reorder/ for the whole gallery,
+        DELETE to remove (also deletes the file from Cloudinary).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this product image.
+        required: true
+      tags:
+      - staff
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffImage'
+          description: ''
+    patch:
+      operationId: staff_images_partial_update
+      description: |-
+        Product images. Uploading happens in two steps, so files never pass through this server:
+
+          1. POST upload-signature/  -> the browser gets a short-lived signature
+          2. the browser uploads the file straight to Cloudinary with it, and gets back a public_id
+          3. POST /                  -> attach that public_id to a product (optionally a variant)
+
+        Then: PATCH to edit alt text, variant or position, POST reorder/ for the whole gallery,
+        DELETE to remove (also deletes the file from Cloudinary).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this product image.
+        required: true
+      tags:
+      - staff
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedStaffImage'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffImage'
+          description: ''
+    delete:
+      operationId: staff_images_destroy
+      description: |-
+        Product images. Uploading happens in two steps, so files never pass through this server:
+
+          1. POST upload-signature/  -> the browser gets a short-lived signature
+          2. the browser uploads the file straight to Cloudinary with it, and gets back a public_id
+          3. POST /                  -> attach that public_id to a product (optionally a variant)
+
+        Then: PATCH to edit alt text, variant or position, POST reorder/ for the whole gallery,
+        DELETE to remove (also deletes the file from Cloudinary).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this product image.
+        required: true
+      tags:
+      - staff
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/staff/images/reorder/:
+    post:
+      operationId: staff_images_reorder_create
+      description: 'Set the gallery order: the first id becomes the main image.'
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      tags:
+      - staff
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReorderImages'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedStaffImageList'
+          description: ''
+  /api/staff/images/upload-signature/:
+    post:
+      operationId: staff_images_upload_signature_create
+      description: Sign one upload. The API secret never leaves the server; the signature
+        is only valid for ~1 hour.
+      tags:
+      - staff
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UploadSignature'
+          description: ''
+  /api/staff/me/:
+    get:
+      operationId: staff_me_retrieve
+      tags:
+      - staff
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffMe'
+          description: ''
+  /api/staff/orders/:
+    get:
+      operationId: staff_orders_list
+      description: |-
+        Orders in the dashboard. Reading needs view_order; each action its own permission
+        (manage_orders / fulfill_orders / manage_payments). Every action returns the full
+        order, so the dashboard just replaces what it shows.
+      parameters:
+      - in: query
+        name: created_from
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: created_to
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: is_guest
+        schema:
+          type: boolean
+      - in: query
+        name: missing_receipt
+        schema:
+          type: boolean
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - in: query
+        name: payment_status
+        schema:
+          type: string
+          enum:
+          - paid
+          - refunded
+          - unpaid
+        description: |-
+          * `unpaid` - Unpaid
+          * `paid` - Paid
+          * `refunded` - Refunded
+      - in: query
+        name: search
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - cancelled
+          - confirmed
+          - delivered
+          - packed
+          - pending
+          - returned
+          - shipped
+        description: |-
+          * `pending` - Pending
+          * `confirmed` - Confirmed
+          * `packed` - Packed
+          * `shipped` - Shipped
+          * `delivered` - Delivered
+          * `cancelled` - Cancelled
+          * `returned` - Returned
+      tags:
+      - staff
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedStaffOrderListList'
+          description: ''
+  /api/staff/orders/{order_number}/:
+    get:
+      operationId: staff_orders_retrieve
+      description: |-
+        Orders in the dashboard. Reading needs view_order; each action its own permission
+        (manage_orders / fulfill_orders / manage_payments). Every action returns the full
+        order, so the dashboard just replaces what it shows.
+      parameters:
+      - in: path
+        name: order_number
+        schema:
+          type: string
+        required: true
+      tags:
+      - staff
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffOrderDetail'
+          description: ''
+  /api/staff/orders/{order_number}/cancel/:
+    post:
+      operationId: staff_orders_cancel_create
+      description: 'Cancel before shipping: stock goes back, the COD payment fails.'
+      parameters:
+      - in: path
+        name: order_number
+        schema:
+          type: string
+        required: true
+      tags:
+      - staff
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Cancel'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffOrderDetail'
+          description: ''
+        '400':
+          description: '{code, detail}: bad input'
+        '409':
+          description: '{code, detail}: not allowed in the order''s current state'
+  /api/staff/orders/{order_number}/confirm/:
+    post:
+      operationId: staff_orders_confirm_create
+      description: pending → confirmed (staff checked it / called the customer).
+      parameters:
+      - in: path
+        name: order_number
+        schema:
+          type: string
+        required: true
+      tags:
+      - staff
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Note'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffOrderDetail'
+          description: ''
+        '400':
+          description: '{code, detail}: bad input'
+        '409':
+          description: '{code, detail}: not allowed in the order''s current state'
+  /api/staff/orders/{order_number}/deliver/:
+    post:
+      operationId: staff_orders_deliver_create
+      description: 'shipped → delivered (pickup orders: packed → delivered = collected).'
+      parameters:
+      - in: path
+        name: order_number
+        schema:
+          type: string
+        required: true
+      tags:
+      - staff
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Note'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffOrderDetail'
+          description: ''
+        '400':
+          description: '{code, detail}: bad input'
+        '409':
+          description: '{code, detail}: not allowed in the order''s current state'
+  /api/staff/orders/{order_number}/details/:
+    patch:
+      operationId: staff_orders_details_partial_update
+      description: Change phone, addresses or note. Only before packing.
+      parameters:
+      - in: path
+        name: order_number
+        schema:
+          type: string
+        required: true
+      tags:
+      - staff
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedUpdateDetails'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffOrderDetail'
+          description: ''
+        '400':
+          description: '{code, detail}: bad input'
+        '409':
+          description: '{code, detail}: not allowed in the order''s current state'
+  /api/staff/orders/{order_number}/fiscal-receipt/:
+    post:
+      operationId: staff_orders_fiscal_receipt_create
+      description: Record or correct the fiscal receipt number (packed and later).
+      parameters:
+      - in: path
+        name: order_number
+        schema:
+          type: string
+        required: true
+      tags:
+      - staff
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FiscalReceipt'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffOrderDetail'
+          description: ''
+        '400':
+          description: '{code, detail}: bad input'
+        '409':
+          description: '{code, detail}: not allowed in the order''s current state'
+  /api/staff/orders/{order_number}/mark-paid/:
+    post:
+      operationId: staff_orders_mark_paid_create
+      description: COD money arrived. Shipped or delivered orders, or returned ones
+        whose payment is still pending (withdrawal before the courier paid out).
+      parameters:
+      - in: path
+        name: order_number
+        schema:
+          type: string
+        required: true
+      tags:
+      - staff
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Note'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffOrderDetail'
+          description: ''
+        '400':
+          description: '{code, detail}: bad input'
+        '409':
+          description: '{code, detail}: not allowed in the order''s current state'
+  /api/staff/orders/{order_number}/mark-refunded/:
+    post:
+      operationId: staff_orders_mark_refunded_create
+      description: Money sent back. Only paid orders that were returned.
+      parameters:
+      - in: path
+        name: order_number
+        schema:
+          type: string
+        required: true
+      tags:
+      - staff
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Note'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffOrderDetail'
+          description: ''
+        '400':
+          description: '{code, detail}: bad input'
+        '409':
+          description: '{code, detail}: not allowed in the order''s current state'
+  /api/staff/orders/{order_number}/notes/:
+    post:
+      operationId: staff_orders_notes_create
+      description: Internal note on the timeline (customers never see it).
+      parameters:
+      - in: path
+        name: order_number
+        schema:
+          type: string
+        required: true
+      tags:
+      - staff
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RequiredNote'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffOrderDetail'
+          description: ''
+        '400':
+          description: '{code, detail}: bad input'
+        '409':
+          description: '{code, detail}: not allowed in the order''s current state'
+  /api/staff/orders/{order_number}/pack/:
+    post:
+      operationId: staff_orders_pack_create
+      description: confirmed → packed. Optionally with the fiscal receipt number.
+      parameters:
+      - in: path
+        name: order_number
+        schema:
+          type: string
+        required: true
+      tags:
+      - staff
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Pack'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffOrderDetail'
+          description: ''
+        '400':
+          description: '{code, detail}: bad input'
+        '409':
+          description: '{code, detail}: not allowed in the order''s current state'
+  /api/staff/orders/{order_number}/return/:
+    post:
+      operationId: staff_orders_return_create
+      description: Goods came back (undelivered or withdrawn). restock=false if damaged.
+      parameters:
+      - in: path
+        name: order_number
+        schema:
+          type: string
+        required: true
+      tags:
+      - staff
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Return'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffOrderDetail'
+          description: ''
+        '400':
+          description: '{code, detail}: bad input'
+        '409':
+          description: '{code, detail}: not allowed in the order''s current state'
+  /api/staff/orders/{order_number}/ship/:
+    post:
+      operationId: staff_orders_ship_create
+      description: packed → shipped. Creates the shipment; manual courier needs tracking_number.
+      parameters:
+      - in: path
+        name: order_number
+        schema:
+          type: string
+        required: true
+      tags:
+      - staff
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Ship'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffOrderDetail'
+          description: ''
+        '400':
+          description: '{code, detail}: bad input'
+        '409':
+          description: '{code, detail}: not allowed in the order''s current state'
+  /api/staff/products/:
+    get:
+      operationId: staff_products_list
+      description: |-
+        Manage products from the dashboard: every status, with stock numbers.
+
+        Products are never deleted (orders and stock history point at their variants):
+        set status to "archived" instead. Variants, stock and images have their own endpoints.
+      parameters:
+      - in: query
+        name: category
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: in_stock
+        schema:
+          type: boolean
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - in: query
+        name: search
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - active
+          - archived
+          - draft
+        description: |-
+          * `draft` - Draft
+          * `active` - Active
+          * `archived` - Archived
+      tags:
+      - staff
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedStaffProductListList'
+          description: ''
+    post:
+      operationId: staff_products_create
+      description: |-
+        Manage products from the dashboard: every status, with stock numbers.
+
+        Products are never deleted (orders and stock history point at their variants):
+        set status to "archived" instead. Variants, stock and images have their own endpoints.
+      tags:
+      - staff
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StaffProductCreate'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffProductDetail'
+          description: ''
+  /api/staff/products/{id}/:
+    get:
+      operationId: staff_products_retrieve
+      description: |-
+        Manage products from the dashboard: every status, with stock numbers.
+
+        Products are never deleted (orders and stock history point at their variants):
+        set status to "archived" instead. Variants, stock and images have their own endpoints.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this product.
+        required: true
+      tags:
+      - staff
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffProductDetail'
+          description: ''
+    patch:
+      operationId: staff_products_partial_update
+      description: |-
+        Manage products from the dashboard: every status, with stock numbers.
+
+        Products are never deleted (orders and stock history point at their variants):
+        set status to "archived" instead. Variants, stock and images have their own endpoints.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this product.
+        required: true
+      tags:
+      - staff
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedStaffProductUpdate'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffProductDetail'
+          description: ''
+  /api/staff/shipping-methods/:
+    get:
+      operationId: staff_shipping_methods_list
+      description: |-
+        No delete on purpose: set is_active=false instead. Orders keep their own copy
+        of the name and price, but old orders still point here.
+      tags:
+      - staff
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/StaffShippingMethod'
+          description: ''
+    post:
+      operationId: staff_shipping_methods_create
+      description: |-
+        No delete on purpose: set is_active=false instead. Orders keep their own copy
+        of the name and price, but old orders still point here.
+      tags:
+      - staff
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StaffShippingMethod'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffShippingMethod'
+          description: ''
+  /api/staff/shipping-methods/{id}/:
+    get:
+      operationId: staff_shipping_methods_retrieve
+      description: |-
+        No delete on purpose: set is_active=false instead. Orders keep their own copy
+        of the name and price, but old orders still point here.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this shipping method.
+        required: true
+      tags:
+      - staff
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffShippingMethod'
+          description: ''
+    put:
+      operationId: staff_shipping_methods_update
+      description: |-
+        No delete on purpose: set is_active=false instead. Orders keep their own copy
+        of the name and price, but old orders still point here.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this shipping method.
+        required: true
+      tags:
+      - staff
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StaffShippingMethod'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffShippingMethod'
+          description: ''
+    patch:
+      operationId: staff_shipping_methods_partial_update
+      description: |-
+        No delete on purpose: set is_active=false instead. Orders keep their own copy
+        of the name and price, but old orders still point here.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this shipping method.
+        required: true
+      tags:
+      - staff
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedStaffShippingMethod'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffShippingMethod'
+          description: ''
+  /api/staff/stock/low/:
+    get:
+      operationId: staff_stock_low_list
+      description: |-
+        Active variants of active products that are at or below their low-stock threshold
+        (sold out included), emptiest first: the dashboard's "needs reordering" list.
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      tags:
+      - staff
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedLowStockList'
+          description: ''
+  /api/staff/users/:
+    get:
+      operationId: staff_users_list
+      parameters:
+      - in: query
+        name: is_active
+        schema:
+          type: boolean
+      - in: query
+        name: is_staff
+        schema:
+          type: boolean
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - staff
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedStaffUserListList'
+          description: ''
+    post:
+      operationId: staff_users_create
+      tags:
+      - staff
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StaffUserDetail'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffUserDetail'
+          description: ''
+  /api/staff/users/{id}/:
+    get:
+      operationId: staff_users_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this user.
+        required: true
+      tags:
+      - staff
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffUserDetail'
+          description: ''
+    patch:
+      operationId: staff_users_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this user.
+        required: true
+      tags:
+      - staff
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedStaffUserDetail'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffUserDetail'
+          description: ''
+  /api/staff/users/{id}/activate/:
+    post:
+      operationId: staff_users_activate_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this user.
+        required: true
+      tags:
+      - staff
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StaffUserDetail'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffUserDetail'
+          description: ''
+  /api/staff/users/{id}/deactivate/:
+    post:
+      operationId: staff_users_deactivate_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this user.
+        required: true
+      tags:
+      - staff
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StaffUserDetail'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffUserDetail'
+          description: ''
+  /api/staff/users/{id}/resend-verification/:
+    post:
+      operationId: staff_users_resend_verification_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this user.
+        required: true
+      tags:
+      - staff
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StaffUserDetail'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailResponse'
+          description: ''
+        '503':
+          description: '{code: "email_not_sent", detail}: the mail server failed.
+            Nothing changed; try again in a few minutes.'
+  /api/staff/users/{id}/send-password-reset/:
+    post:
+      operationId: staff_users_send_password_reset_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this user.
+        required: true
+      tags:
+      - staff
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StaffUserDetail'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailResponse'
+          description: ''
+        '503':
+          description: '{code: "email_not_sent", detail}: the mail server failed.
+            Nothing changed; try again in a few minutes.'
+  /api/staff/users/{id}/set-groups/:
+    post:
+      operationId: staff_users_set_groups_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this user.
+        required: true
+      tags:
+      - staff
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StaffUserDetail'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffUserDetail'
+          description: ''
+  /api/staff/users/invite-staff/:
+    post:
+      operationId: staff_users_invite_staff_create
+      tags:
+      - staff
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StaffUserDetail'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffUserDetail'
+          description: ''
+  /api/staff/variants/:
+    post:
+      operationId: staff_variants_create
+      description: |-
+        Add a variant to a product, view it, edit it, deactivate it (PATCH is_active=false).
+
+        No list (a product's variants come with the product detail) and no delete:
+        stock history and orders point at variants, so they're deactivated instead.
+      tags:
+      - staff
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StaffVariantWrite'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffVariant'
+          description: ''
+  /api/staff/variants/{id}/:
+    get:
+      operationId: staff_variants_retrieve
+      description: |-
+        Add a variant to a product, view it, edit it, deactivate it (PATCH is_active=false).
+
+        No list (a product's variants come with the product detail) and no delete:
+        stock history and orders point at variants, so they're deactivated instead.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this product variant.
+        required: true
+      tags:
+      - staff
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffVariant'
+          description: ''
+    patch:
+      operationId: staff_variants_partial_update
+      description: |-
+        Add a variant to a product, view it, edit it, deactivate it (PATCH is_active=false).
+
+        No list (a product's variants come with the product detail) and no delete:
+        stock history and orders point at variants, so they're deactivated instead.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this product variant.
+        required: true
+      tags:
+      - staff
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedStaffVariantWrite'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffVariant'
+          description: ''
+  /api/staff/variants/{id}/adjust/:
+    post:
+      operationId: staff_variants_adjust_create
+      description: 'Stock count correction: set the shelf quantity to what was actually
+        counted.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this product variant.
+        required: true
+      tags:
+      - staff
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdjustStock'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffVariant'
+          description: ''
+  /api/staff/variants/{id}/receive/:
+    post:
+      operationId: staff_variants_receive_create
+      description: 'A delivery arrived: add units to the shelf.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this product variant.
+        required: true
+      tags:
+      - staff
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReceiveStock'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffVariant'
+          description: ''
+  /api/staff/variants/{id}/stock-history/:
+    get:
+      operationId: staff_variants_stock_history_list
+      description: Every stock change for this variant, newest first.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this product variant.
+        required: true
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      tags:
+      - staff
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedStockMovementList'
+          description: ''
+components:
+  schemas:
+    AccountDeletionConfirm:
+      type: object
+      properties:
+        uid:
+          type: string
+        token:
+          type: string
+      required:
+      - token
+      - uid
+    AddItem:
+      type: object
+      properties:
+        variant:
+          type: string
+          format: uuid
+        quantity:
+          type: integer
+          minimum: 1
+          default: 1
+      required:
+      - variant
+    Address:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        label:
+          type: string
+          maxLength: 150
+        full_name:
+          type: string
+          maxLength: 256
+        line1:
+          type: string
+          maxLength: 256
+        line2:
+          type: string
+          maxLength: 256
+        city:
+          type: string
+          maxLength: 256
+        state:
+          type: string
+          maxLength: 256
+        postal_code:
+          type: string
+          maxLength: 64
+        country:
+          $ref: '#/components/schemas/CountryEnum'
+        phone:
+          type: string
+          maxLength: 128
+        is_default_shipping:
+          type: boolean
+        is_default_billing:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - city
+      - created_at
+      - full_name
+      - id
+      - line1
+      - postal_code
+      - updated_at
+    AdjustStock:
+      type: object
+      properties:
+        quantity:
+          type: integer
+          minimum: 0
+          description: The real count on the shelf.
+        note:
+          type: string
+          default: ''
+          maxLength: 500
+      required:
+      - quantity
+    Cancel:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 1000
+      required:
+      - reason
+    Cart:
+      type: object
+      description: 'The cart as the customer sees it: always current prices, plus
+        any problems to fix before checkout.'
+      properties:
+        id:
+          type: string
+          format: uuid
+          nullable: true
+        token:
+          type: string
+          nullable: true
+          description: 'Guests only: send it back as X-Cart-Token.'
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CartItem'
+        item_count:
+          type: integer
+        subtotal:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+        has_issues:
+          type: boolean
+      required:
+      - has_issues
+      - id
+      - item_count
+      - items
+      - subtotal
+      - token
+    CartItem:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        variant_id:
+          type: string
+          format: uuid
+        sku:
+          type: string
+        attributes:
+          type: object
+          additionalProperties: {}
+        product_name:
+          type: string
+        product_slug:
+          type: string
+        image:
+          type: string
+          nullable: true
+          readOnly: true
+        quantity:
+          type: integer
+        unit_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+        compare_at_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+          nullable: true
+        price_at_add:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+        price_changed:
+          type: boolean
+          readOnly: true
+        line_total:
+          type: string
+          readOnly: true
+        available:
+          type: integer
+          readOnly: true
+        issue:
+          type: string
+          nullable: true
+          readOnly: true
+          description: null, "unavailable", "out_of_stock", "not_enough_stock" or
+            "over_limit"
+      required:
+      - attributes
+      - available
+      - compare_at_price
+      - id
+      - image
+      - issue
+      - line_total
+      - price_at_add
+      - price_changed
+      - product_name
+      - product_slug
+      - quantity
+      - sku
+      - unit_price
+      - variant_id
+    Category:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 128
+        slug:
+          type: string
+          maxLength: 128
+          pattern: ^[-a-zA-Z0-9_]+$
+      required:
+      - name
+      - slug
+    CategoryDetail:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+          maxLength: 128
+        slug:
+          type: string
+          maxLength: 128
+          pattern: ^[-a-zA-Z0-9_]+$
+        description:
+          type: string
+        parent:
+          allOf:
+          - $ref: '#/components/schemas/ParentCategory'
+          readOnly: true
+      required:
+      - id
+      - name
+      - parent
+      - slug
+    CategoryTreeNode:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        slug:
+          type: string
+        image:
+          type: string
+          nullable: true
+          description: Cloudinary public_id, or null when there's no picture.
+        children:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+          description: Nested categories, same shape.
+      required:
+      - children
+      - id
+      - image
+      - name
+      - slug
+    CategoryWithParent:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 128
+        slug:
+          type: string
+          maxLength: 128
+          pattern: ^[-a-zA-Z0-9_]+$
+        parent:
+          allOf:
+          - $ref: '#/components/schemas/ParentCategory'
+          readOnly: true
+      required:
+      - name
+      - parent
+      - slug
+    ChangePassword:
+      type: object
+      properties:
+        old_password:
+          type: string
+          writeOnly: true
+        new_password:
+          type: string
+          writeOnly: true
+      required:
+      - new_password
+      - old_password
+    Checkout:
+      type: object
+      properties:
+        cart_id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+          description: Required for guests; customers default to their account email.
+        phone:
+          type: string
+          description: Required unless the account has a phone. Couriers call before
+            delivery.
+        shipping_method:
+          type: string
+          format: uuid
+        shipping_address:
+          allOf:
+          - $ref: '#/components/schemas/CheckoutAddress'
+          description: Required unless the method is in-store pickup.
+        billing_same_as_shipping:
+          type: boolean
+          default: true
+        billing_address:
+          allOf:
+          - $ref: '#/components/schemas/CheckoutAddress'
+          description: Required when billing_same_as_shipping is false, or for pickup.
+        customer_note:
+          type: string
+          default: ''
+          maxLength: 500
+        discount_code:
+          type: string
+          default: ''
+          maxLength: 50
+        expected_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+          description: The grand total the customer was shown (from preview).
+      required:
+      - cart_id
+      - expected_total
+      - shipping_method
+    CheckoutAddress:
+      type: object
+      description: |-
+        An address typed at checkout, stored on the order as a JSON snapshot. Not the same
+        thing as a saved address (accounts.AddressSerializer, with label, phone and default
+        flags): different names, so the API schema keeps them as two components.
+      properties:
+        full_name:
+          type: string
+          maxLength: 256
+        line1:
+          type: string
+          maxLength: 256
+        line2:
+          type: string
+          default: ''
+          maxLength: 256
+        city:
+          type: string
+          maxLength: 256
+        postal_code:
+          type: string
+          maxLength: 64
+        country:
+          $ref: '#/components/schemas/CountryEnum'
+      required:
+      - city
+      - country
+      - full_name
+      - line1
+      - postal_code
+    CheckoutOrder:
+      type: object
+      description: 'The checkout response: the order, plus the guest''s "view your
+        order" token.'
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        order_number:
+          type: string
+          maxLength: 12
+        status:
+          $ref: '#/components/schemas/OrderStatusEnum'
+        payment_method:
+          $ref: '#/components/schemas/PaymentMethodEnum'
+        payment_status:
+          $ref: '#/components/schemas/PaymentStatusEnum'
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        phone:
+          type: string
+          maxLength: 128
+        shipping_address: {}
+        billing_address: {}
+        shipping_method_name:
+          type: string
+          maxLength: 100
+        customer_note:
+          type: string
+        discount_code:
+          type: string
+          maxLength: 50
+        subtotal:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+        discount_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+        shipping_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+        grand_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+        tax_rate:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+        tax_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+        currency:
+          type: string
+          maxLength: 3
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrderItem'
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        guest_token:
+          type: string
+          nullable: true
+          readOnly: true
+      required:
+      - billing_address
+      - created_at
+      - email
+      - grand_total
+      - guest_token
+      - id
+      - items
+      - order_number
+      - phone
+      - shipping_method_name
+      - subtotal
+      - tax_rate
+      - tax_total
+    CheckoutPreview:
+      type: object
+      properties:
+        cart_id:
+          type: string
+          format: uuid
+        shipping_method:
+          type: string
+          format: uuid
+        discount_code:
+          type: string
+          default: ''
+          maxLength: 50
+        email:
+          description: If known, the per-customer limit of the code is checked too.
+          oneOf:
+          - type: string
+            format: email
+            default: ''
+          - type: string
+            maxLength: 0
+      required:
+      - cart_id
+      - shipping_method
+    Collection:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+          maxLength: 128
+        slug:
+          type: string
+          maxLength: 128
+          pattern: ^[-a-zA-Z0-9_]+$
+        description:
+          type: string
+      required:
+      - id
+      - name
+      - slug
+    CountryEnum:
+      enum:
+      - AF
+      - AX
+      - AL
+      - DZ
+      - AS
+      - AD
+      - AO
+      - AI
+      - AQ
+      - AG
+      - AR
+      - AM
+      - AW
+      - AU
+      - AT
+      - AZ
+      - BS
+      - BH
+      - BD
+      - BB
+      - BY
+      - BE
+      - BZ
+      - BJ
+      - BM
+      - BT
+      - BO
+      - BQ
+      - BA
+      - BW
+      - BV
+      - BR
+      - IO
+      - BN
+      - BG
+      - BF
+      - BI
+      - CV
+      - KH
+      - CM
+      - CA
+      - KY
+      - CF
+      - TD
+      - CL
+      - CN
+      - CX
+      - CC
+      - CO
+      - KM
+      - CG
+      - CK
+      - CR
+      - CI
+      - HR
+      - CU
+      - CW
+      - CY
+      - CZ
+      - CD
+      - DK
+      - DJ
+      - DM
+      - DO
+      - EC
+      - EG
+      - SV
+      - GQ
+      - ER
+      - EE
+      - SZ
+      - ET
+      - FK
+      - FO
+      - FJ
+      - FI
+      - FR
+      - GF
+      - PF
+      - TF
+      - GA
+      - GM
+      - GE
+      - DE
+      - GH
+      - GI
+      - GR
+      - GL
+      - GD
+      - GP
+      - GU
+      - GT
+      - GG
+      - GN
+      - GW
+      - GY
+      - HT
+      - HM
+      - HN
+      - HK
+      - HU
+      - IS
+      - IN
+      - ID
+      - IR
+      - IQ
+      - IE
+      - IM
+      - IL
+      - IT
+      - JM
+      - JP
+      - JE
+      - JO
+      - KZ
+      - KE
+      - KI
+      - KW
+      - KG
+      - LA
+      - LV
+      - LB
+      - LS
+      - LR
+      - LY
+      - LI
+      - LT
+      - LU
+      - MO
+      - MG
+      - MW
+      - MY
+      - MV
+      - ML
+      - MT
+      - MH
+      - MQ
+      - MR
+      - MU
+      - YT
+      - MX
+      - FM
+      - MD
+      - MC
+      - MN
+      - ME
+      - MS
+      - MA
+      - MZ
+      - MM
+      - NA
+      - NR
+      - NP
+      - NL
+      - NC
+      - NZ
+      - NI
+      - NE
+      - NG
+      - NU
+      - NF
+      - KP
+      - MK
+      - MP
+      - 'NO'
+      - OM
+      - PK
+      - PW
+      - PS
+      - PA
+      - PG
+      - PY
+      - PE
+      - PH
+      - PN
+      - PL
+      - PT
+      - PR
+      - QA
+      - RE
+      - RO
+      - RU
+      - RW
+      - BL
+      - SH
+      - KN
+      - LC
+      - MF
+      - PM
+      - VC
+      - WS
+      - SM
+      - ST
+      - SA
+      - SN
+      - RS
+      - SC
+      - SL
+      - SG
+      - SX
+      - SK
+      - SI
+      - SB
+      - SO
+      - ZA
+      - GS
+      - KR
+      - SS
+      - ES
+      - LK
+      - SD
+      - SR
+      - SJ
+      - SE
+      - CH
+      - SY
+      - TW
+      - TJ
+      - TZ
+      - TH
+      - TL
+      - TG
+      - TK
+      - TO
+      - TT
+      - TN
+      - TR
+      - TM
+      - TC
+      - TV
+      - UG
+      - UA
+      - AE
+      - GB
+      - UM
+      - US
+      - UY
+      - UZ
+      - VU
+      - VA
+      - VE
+      - VN
+      - VG
+      - VI
+      - WF
+      - EH
+      - YE
+      - ZM
+      - ZW
+      type: string
+      description: |-
+        * `AF` - Afghanistan
+        * `AX` - Åland Islands
+        * `AL` - Albania
+        * `DZ` - Algeria
+        * `AS` - American Samoa
+        * `AD` - Andorra
+        * `AO` - Angola
+        * `AI` - Anguilla
+        * `AQ` - Antarctica
+        * `AG` - Antigua and Barbuda
+        * `AR` - Argentina
+        * `AM` - Armenia
+        * `AW` - Aruba
+        * `AU` - Australia
+        * `AT` - Austria
+        * `AZ` - Azerbaijan
+        * `BS` - Bahamas (The)
+        * `BH` - Bahrain
+        * `BD` - Bangladesh
+        * `BB` - Barbados
+        * `BY` - Belarus
+        * `BE` - Belgium
+        * `BZ` - Belize
+        * `BJ` - Benin
+        * `BM` - Bermuda
+        * `BT` - Bhutan
+        * `BO` - Bolivia
+        * `BQ` - Bonaire, Sint Eustatius and Saba
+        * `BA` - Bosnia and Herzegovina
+        * `BW` - Botswana
+        * `BV` - Bouvet Island
+        * `BR` - Brazil
+        * `IO` - British Indian Ocean Territory
+        * `BN` - Brunei
+        * `BG` - Bulgaria
+        * `BF` - Burkina Faso
+        * `BI` - Burundi
+        * `CV` - Cabo Verde
+        * `KH` - Cambodia
+        * `CM` - Cameroon
+        * `CA` - Canada
+        * `KY` - Cayman Islands
+        * `CF` - Central African Republic
+        * `TD` - Chad
+        * `CL` - Chile
+        * `CN` - China
+        * `CX` - Christmas Island
+        * `CC` - Cocos (Keeling) Islands
+        * `CO` - Colombia
+        * `KM` - Comoros
+        * `CG` - Congo
+        * `CK` - Cook Islands
+        * `CR` - Costa Rica
+        * `CI` - Côte d'Ivoire
+        * `HR` - Croatia
+        * `CU` - Cuba
+        * `CW` - Curaçao
+        * `CY` - Cyprus
+        * `CZ` - Czechia
+        * `CD` - Democratic Republic of the Congo
+        * `DK` - Denmark
+        * `DJ` - Djibouti
+        * `DM` - Dominica
+        * `DO` - Dominican Republic
+        * `EC` - Ecuador
+        * `EG` - Egypt
+        * `SV` - El Salvador
+        * `GQ` - Equatorial Guinea
+        * `ER` - Eritrea
+        * `EE` - Estonia
+        * `SZ` - Eswatini
+        * `ET` - Ethiopia
+        * `FK` - Falkland Islands (Malvinas)
+        * `FO` - Faroe Islands
+        * `FJ` - Fiji
+        * `FI` - Finland
+        * `FR` - France
+        * `GF` - French Guiana
+        * `PF` - French Polynesia
+        * `TF` - French Southern Territories
+        * `GA` - Gabon
+        * `GM` - Gambia
+        * `GE` - Georgia
+        * `DE` - Germany
+        * `GH` - Ghana
+        * `GI` - Gibraltar
+        * `GR` - Greece
+        * `GL` - Greenland
+        * `GD` - Grenada
+        * `GP` - Guadeloupe
+        * `GU` - Guam
+        * `GT` - Guatemala
+        * `GG` - Guernsey
+        * `GN` - Guinea
+        * `GW` - Guinea-Bissau
+        * `GY` - Guyana
+        * `HT` - Haiti
+        * `HM` - Heard Island and McDonald Islands
+        * `HN` - Honduras
+        * `HK` - Hong Kong
+        * `HU` - Hungary
+        * `IS` - Iceland
+        * `IN` - India
+        * `ID` - Indonesia
+        * `IR` - Iran
+        * `IQ` - Iraq
+        * `IE` - Ireland
+        * `IM` - Isle of Man
+        * `IL` - Israel
+        * `IT` - Italy
+        * `JM` - Jamaica
+        * `JP` - Japan
+        * `JE` - Jersey
+        * `JO` - Jordan
+        * `KZ` - Kazakhstan
+        * `KE` - Kenya
+        * `KI` - Kiribati
+        * `KW` - Kuwait
+        * `KG` - Kyrgyzstan
+        * `LA` - Laos
+        * `LV` - Latvia
+        * `LB` - Lebanon
+        * `LS` - Lesotho
+        * `LR` - Liberia
+        * `LY` - Libya
+        * `LI` - Liechtenstein
+        * `LT` - Lithuania
+        * `LU` - Luxembourg
+        * `MO` - Macao
+        * `MG` - Madagascar
+        * `MW` - Malawi
+        * `MY` - Malaysia
+        * `MV` - Maldives
+        * `ML` - Mali
+        * `MT` - Malta
+        * `MH` - Marshall Islands
+        * `MQ` - Martinique
+        * `MR` - Mauritania
+        * `MU` - Mauritius
+        * `YT` - Mayotte
+        * `MX` - Mexico
+        * `FM` - Micronesia
+        * `MD` - Moldova
+        * `MC` - Monaco
+        * `MN` - Mongolia
+        * `ME` - Montenegro
+        * `MS` - Montserrat
+        * `MA` - Morocco
+        * `MZ` - Mozambique
+        * `MM` - Myanmar
+        * `NA` - Namibia
+        * `NR` - Naoero
+        * `NP` - Nepal
+        * `NL` - Netherlands
+        * `NC` - New Caledonia
+        * `NZ` - New Zealand
+        * `NI` - Nicaragua
+        * `NE` - Niger
+        * `NG` - Nigeria
+        * `NU` - Niue
+        * `NF` - Norfolk Island
+        * `KP` - North Korea
+        * `MK` - North Macedonia
+        * `MP` - Northern Mariana Islands
+        * `NO` - Norway
+        * `OM` - Oman
+        * `PK` - Pakistan
+        * `PW` - Palau
+        * `PS` - Palestine
+        * `PA` - Panama
+        * `PG` - Papua New Guinea
+        * `PY` - Paraguay
+        * `PE` - Peru
+        * `PH` - Philippines
+        * `PN` - Pitcairn
+        * `PL` - Poland
+        * `PT` - Portugal
+        * `PR` - Puerto Rico
+        * `QA` - Qatar
+        * `RE` - Réunion
+        * `RO` - Romania
+        * `RU` - Russia
+        * `RW` - Rwanda
+        * `BL` - Saint Barthélemy
+        * `SH` - Saint Helena
+        * `KN` - Saint Kitts and Nevis
+        * `LC` - Saint Lucia
+        * `MF` - Saint Martin (French part)
+        * `PM` - Saint Pierre and Miquelon
+        * `VC` - Saint Vincent and the Grenadines
+        * `WS` - Samoa
+        * `SM` - San Marino
+        * `ST` - Sao Tome and Principe
+        * `SA` - Saudi Arabia
+        * `SN` - Senegal
+        * `RS` - Serbia
+        * `SC` - Seychelles
+        * `SL` - Sierra Leone
+        * `SG` - Singapore
+        * `SX` - Sint Maarten (Dutch part)
+        * `SK` - Slovakia
+        * `SI` - Slovenia
+        * `SB` - Solomon Islands
+        * `SO` - Somalia
+        * `ZA` - South Africa
+        * `GS` - South Georgia
+        * `KR` - South Korea
+        * `SS` - South Sudan
+        * `ES` - Spain
+        * `LK` - Sri Lanka
+        * `SD` - Sudan
+        * `SR` - Suriname
+        * `SJ` - Svalbard and Jan Mayen
+        * `SE` - Sweden
+        * `CH` - Switzerland
+        * `SY` - Syria
+        * `TW` - Taiwan
+        * `TJ` - Tajikistan
+        * `TZ` - Tanzania
+        * `TH` - Thailand
+        * `TL` - Timor-Leste
+        * `TG` - Togo
+        * `TK` - Tokelau
+        * `TO` - Tonga
+        * `TT` - Trinidad and Tobago
+        * `TN` - Tunisia
+        * `TR` - Türkiye
+        * `TM` - Turkmenistan
+        * `TC` - Turks and Caicos Islands
+        * `TV` - Tuvalu
+        * `UG` - Uganda
+        * `UA` - Ukraine
+        * `AE` - United Arab Emirates
+        * `GB` - United Kingdom
+        * `UM` - United States Minor Outlying Islands
+        * `US` - United States of America
+        * `UY` - Uruguay
+        * `UZ` - Uzbekistan
+        * `VU` - Vanuatu
+        * `VA` - Vatican City
+        * `VE` - Venezuela
+        * `VN` - Vietnam
+        * `VG` - Virgin Islands (British)
+        * `VI` - Virgin Islands (U.S.)
+        * `WF` - Wallis and Futuna
+        * `EH` - Western Sahara
+        * `YE` - Yemen
+        * `ZM` - Zambia
+        * `ZW` - Zimbabwe
+    CourierEnum:
+      enum:
+      - manual
+      type: string
+      description: '* `manual` - Ručno (unos broja pošiljke)'
+    CsrfToken:
+      type: object
+      properties:
+        csrf_token:
+          type: string
+      required:
+      - csrf_token
+    DetailResponse:
+      type: object
+      properties:
+        detail:
+          type: string
+      required:
+      - detail
+    DiscountUsage:
+      type: object
+      description: One order that used the code.
+      properties:
+        order_number:
+          type: string
+        order_status:
+          type: string
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        discount_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+        grand_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - discount_total
+      - email
+      - grand_total
+      - order_number
+      - order_status
+    FiscalReceipt:
+      type: object
+      properties:
+        fiscal_receipt_number:
+          type: string
+          maxLength: 64
+      required:
+      - fiscal_receipt_number
+    GoogleLogin:
+      type: object
+      properties:
+        credential:
+          type: string
+      required:
+      - credential
+    GuestOrder:
+      type: object
+      description: |-
+        What a guest link shows. The link has no expiry and emails get forwarded, so it
+        shows what the guest needs (status, items, totals, where it's going) but not
+        how to reach them: no phone, email masked.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        order_number:
+          type: string
+          maxLength: 12
+        status:
+          $ref: '#/components/schemas/OrderStatusEnum'
+        payment_method:
+          $ref: '#/components/schemas/PaymentMethodEnum'
+        payment_status:
+          $ref: '#/components/schemas/PaymentStatusEnum'
+        email:
+          type: string
+          readOnly: true
+        shipping_address: {}
+        billing_address: {}
+        shipping_method_name:
+          type: string
+          maxLength: 100
+        customer_note:
+          type: string
+        discount_code:
+          type: string
+          maxLength: 50
+        subtotal:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+        discount_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+        shipping_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+        grand_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+        tax_rate:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+        tax_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+        currency:
+          type: string
+          maxLength: 3
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrderItem'
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - billing_address
+      - created_at
+      - email
+      - grand_total
+      - id
+      - items
+      - order_number
+      - shipping_method_name
+      - subtotal
+      - tax_rate
+      - tax_total
+    LowStock:
+      type: object
+      description: A variant that's running out, for the dashboard's 'needs reordering'
+        list.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        sku:
+          type: string
+          maxLength: 255
+        attributes: {}
+        product:
+          allOf:
+          - $ref: '#/components/schemas/StaffProductRef'
+          readOnly: true
+        quantity:
+          type: integer
+          readOnly: true
+        reserved_quantity:
+          type: integer
+          readOnly: true
+        available:
+          type: integer
+          readOnly: true
+        low_stock_threshold:
+          type: integer
+          readOnly: true
+      required:
+      - available
+      - id
+      - low_stock_threshold
+      - product
+      - quantity
+      - reserved_quantity
+      - sku
+    MyTokenObtainPair:
+      type: object
+      properties:
+        email:
+          type: string
+          writeOnly: true
+        password:
+          type: string
+          writeOnly: true
+      required:
+      - email
+      - password
+    Note:
+      type: object
+      description: 'confirm, pack, deliver, mark-paid, mark-refunded: an optional
+        note for the timeline.'
+      properties:
+        note:
+          type: string
+          default: ''
+          maxLength: 1000
+    Order:
+      type: object
+      description: 'An order as its customer sees it: checkout response now, order
+        pages in the next step.'
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        order_number:
+          type: string
+          maxLength: 12
+        status:
+          $ref: '#/components/schemas/OrderStatusEnum'
+        payment_method:
+          $ref: '#/components/schemas/PaymentMethodEnum'
+        payment_status:
+          $ref: '#/components/schemas/PaymentStatusEnum'
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        phone:
+          type: string
+          maxLength: 128
+        shipping_address: {}
+        billing_address: {}
+        shipping_method_name:
+          type: string
+          maxLength: 100
+        customer_note:
+          type: string
+        discount_code:
+          type: string
+          maxLength: 50
+        subtotal:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+        discount_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+        shipping_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+        grand_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+        tax_rate:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+        tax_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+        currency:
+          type: string
+          maxLength: 3
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrderItem'
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - billing_address
+      - created_at
+      - email
+      - grand_total
+      - id
+      - items
+      - order_number
+      - phone
+      - shipping_method_name
+      - subtotal
+      - tax_rate
+      - tax_total
+    OrderEvent:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        type:
+          $ref: '#/components/schemas/OrderEventTypeEnum'
+        from_value:
+          type: string
+          maxLength: 16
+        to_value:
+          type: string
+          maxLength: 16
+        note:
+          type: string
+        created_by:
+          type: string
+          nullable: true
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - created_by
+      - id
+      - type
+    OrderEventTypeEnum:
+      enum:
+      - status_changed
+      - payment_changed
+      - shipment_created
+      - note
+      type: string
+      description: |-
+        * `status_changed` - Status changed
+        * `payment_changed` - Payment changed
+        * `shipment_created` - Shipment created
+        * `note` - Note
+    OrderItem:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        product_name:
+          type: string
+          maxLength: 255
+        sku:
+          type: string
+          maxLength: 255
+        variant_attributes: {}
+        image:
+          type: string
+          maxLength: 255
+        unit_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+        quantity:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        line_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+      required:
+      - id
+      - line_total
+      - product_name
+      - quantity
+      - sku
+      - unit_price
+    OrderList:
+      type: object
+      description: One row in "my orders". Reads the prefetched items, so the whole
+        page is 2 queries.
+      properties:
+        order_number:
+          type: string
+          maxLength: 12
+        status:
+          $ref: '#/components/schemas/OrderStatusEnum'
+        payment_status:
+          $ref: '#/components/schemas/PaymentStatusEnum'
+        grand_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+        currency:
+          type: string
+          maxLength: 3
+        item_count:
+          type: integer
+          readOnly: true
+        image:
+          type: string
+          nullable: true
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - grand_total
+      - image
+      - item_count
+      - order_number
+    OrderStatusEnum:
+      enum:
+      - pending
+      - confirmed
+      - packed
+      - shipped
+      - delivered
+      - cancelled
+      - returned
+      type: string
+      description: |-
+        * `pending` - Pending
+        * `confirmed` - Confirmed
+        * `packed` - Packed
+        * `shipped` - Shipped
+        * `delivered` - Delivered
+        * `cancelled` - Cancelled
+        * `returned` - Returned
+    Pack:
+      type: object
+      description: 'confirm, pack, deliver, mark-paid, mark-refunded: an optional
+        note for the timeline.'
+      properties:
+        note:
+          type: string
+          default: ''
+          maxLength: 1000
+        fiscal_receipt_number:
+          type: string
+          default: ''
+          description: The receipt issued in the fiscal system, if done now.
+          maxLength: 64
+    PaginatedAddressList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Address'
+    PaginatedDiscountUsageList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/DiscountUsage'
+    PaginatedLowStockList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/LowStock'
+    PaginatedOrderListList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrderList'
+    PaginatedProductListList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProductList'
+    PaginatedStaffDiscountCodeList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/StaffDiscountCode'
+    PaginatedStaffImageList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/StaffImage'
+    PaginatedStaffOrderListList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/StaffOrderList'
+    PaginatedStaffProductListList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/StaffProductList'
+    PaginatedStaffUserListList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/StaffUserList'
+    PaginatedStockMovementList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/StockMovement'
+    ParentCategory:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 128
+        slug:
+          type: string
+          maxLength: 128
+          pattern: ^[-a-zA-Z0-9_]+$
+      required:
+      - name
+      - slug
+    PasswordResetConfirm:
+      type: object
+      properties:
+        uid:
+          type: string
+        token:
+          type: string
+        password:
+          type: string
+          writeOnly: true
+      required:
+      - password
+      - token
+      - uid
+    PasswordResetRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+      required:
+      - email
+    PatchedAddress:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        label:
+          type: string
+          maxLength: 150
+        full_name:
+          type: string
+          maxLength: 256
+        line1:
+          type: string
+          maxLength: 256
+        line2:
+          type: string
+          maxLength: 256
+        city:
+          type: string
+          maxLength: 256
+        state:
+          type: string
+          maxLength: 256
+        postal_code:
+          type: string
+          maxLength: 64
+        country:
+          $ref: '#/components/schemas/CountryEnum'
+        phone:
+          type: string
+          maxLength: 128
+        is_default_shipping:
+          type: boolean
+        is_default_billing:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+    PatchedStaffCategory:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+          maxLength: 128
+        slug:
+          type: string
+          maxLength: 128
+          pattern: ^[-a-zA-Z0-9_]+$
+        description:
+          type: string
+        parent:
+          type: string
+          format: uuid
+          nullable: true
+        image:
+          type: string
+          nullable: true
+          maxLength: 255
+        sort_order:
+          type: integer
+          maximum: 2147483647
+          minimum: -2147483648
+        product_count:
+          type: integer
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+    PatchedStaffCollection:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+          maxLength: 128
+        slug:
+          type: string
+          maxLength: 128
+          pattern: ^[-a-zA-Z0-9_]+$
+        description:
+          type: string
+        is_active:
+          type: boolean
+        show_on_home:
+          type: boolean
+        sort_order:
+          type: integer
+          maximum: 2147483647
+          minimum: -2147483648
+        product_count:
+          type: integer
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+    PatchedStaffDiscountCode:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        code:
+          type: string
+          maxLength: 50
+        description:
+          type: string
+          maxLength: 255
+        type:
+          $ref: '#/components/schemas/StaffDiscountCodeTypeEnum'
+        value:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+        min_order_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+          nullable: true
+        starts_at:
+          type: string
+          format: date-time
+          nullable: true
+        ends_at:
+          type: string
+          format: date-time
+          nullable: true
+        usage_limit:
+          type: integer
+          maximum: 2147483647
+          minimum: 1
+          nullable: true
+        usage_limit_per_email:
+          type: integer
+          maximum: 2147483647
+          minimum: 1
+          nullable: true
+        is_active:
+          type: boolean
+        times_used:
+          type: integer
+          readOnly: true
+          description: 'Uses that count: cancelled orders excluded.'
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+    PatchedStaffImage:
+      type: object
+      description: |-
+        Attach an uploaded image (POST with `product` and the `public_id` Cloudinary returned),
+        or edit one (PATCH alt_text, variant, sort_order). To replace a photo, delete and attach a new one.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        product:
+          type: string
+          format: uuid
+        variant:
+          type: string
+          format: uuid
+          nullable: true
+        public_id:
+          type: string
+          writeOnly: true
+          maxLength: 255
+        alt_text:
+          type: string
+          maxLength: 255
+        sort_order:
+          type: integer
+          minimum: 0
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+    PatchedStaffProductUpdate:
+      type: object
+      description: Edit the product itself. Variants, stock and images have their
+        own endpoints.
+      properties:
+        name:
+          type: string
+          maxLength: 255
+        slug:
+          type: string
+          maxLength: 128
+          pattern: ^[-a-zA-Z0-9_]+$
+        status:
+          $ref: '#/components/schemas/ProductStatusEnum'
+        category:
+          type: string
+          format: uuid
+          nullable: true
+        description:
+          type: string
+        attributes: {}
+        meta_title:
+          type: string
+          maxLength: 128
+        meta_description:
+          type: string
+    PatchedStaffShippingMethod:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+          maxLength: 100
+        description:
+          type: string
+          maxLength: 255
+        estimated_days_min:
+          type: integer
+          maximum: 32767
+          minimum: 0
+          nullable: true
+        estimated_days_max:
+          type: integer
+          maximum: 32767
+          minimum: 0
+          nullable: true
+        price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+        free_over:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+          nullable: true
+          description: Free when the cart subtotal is at least this much. Empty =
+            never free.
+        requires_address:
+          type: boolean
+        courier:
+          allOf:
+          - $ref: '#/components/schemas/CourierEnum'
+          default: manual
+        is_active:
+          type: boolean
+        sort_order:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+    PatchedStaffUserDetail:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        email:
+          type: string
+          format: email
+          readOnly: true
+        first_name:
+          type: string
+          maxLength: 150
+        last_name:
+          type: string
+          maxLength: 150
+        phone:
+          type: string
+        is_staff:
+          type: boolean
+          readOnly: true
+          title: Staff status
+          description: Designates whether the user can log into this admin site.
+        is_active:
+          type: boolean
+          readOnly: true
+          title: Active
+          description: Designates whether this user should be treated as active. Unselect
+            this instead of deleting accounts.
+        groups:
+          type: array
+          items:
+            type: string
+          readOnly: true
+        email_verified_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        has_password:
+          type: boolean
+          readOnly: true
+        has_google:
+          type: boolean
+          readOnly: true
+        last_login:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+    PatchedStaffVariantWrite:
+      type: object
+      description: |-
+        Create a variant for an existing product (POST, with `product` and optional starting `stock`)
+        or edit one (PATCH). Stock can't be changed here: use the stock endpoints, so it's logged.
+      properties:
+        product:
+          type: string
+          format: uuid
+        sku:
+          type: string
+          maxLength: 255
+        price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+        compare_at_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+          nullable: true
+        attributes: {}
+        weight_grams:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+          nullable: true
+        is_active:
+          type: boolean
+        stock:
+          type: integer
+          minimum: 0
+          writeOnly: true
+          default: 0
+    PatchedUpdateDetails:
+      type: object
+      description: The customer called with a change. Send only what changes.
+      properties:
+        phone:
+          type: string
+        shipping_address:
+          $ref: '#/components/schemas/CheckoutAddress'
+        billing_address:
+          $ref: '#/components/schemas/CheckoutAddress'
+        customer_note:
+          type: string
+          maxLength: 500
+    PatchedUpdateItem:
+      type: object
+      properties:
+        quantity:
+          type: integer
+          minimum: 1
+    PatchedUser:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        first_name:
+          type: string
+          maxLength: 150
+        last_name:
+          type: string
+          maxLength: 150
+        email:
+          type: string
+          format: email
+          readOnly: true
+        phone:
+          type: string
+        email_verified_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        has_password:
+          type: boolean
+          readOnly: true
+    Payment:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        provider:
+          type: string
+          maxLength: 20
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+        currency:
+          type: string
+          maxLength: 3
+        status:
+          $ref: '#/components/schemas/PaymentStatusEnum'
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - amount
+      - created_at
+      - id
+      - provider
+      - updated_at
+    PaymentMethodEnum:
+      enum:
+      - cod
+      - card
+      type: string
+      description: |-
+        * `cod` - Cash on delivery
+        * `card` - Card
+    PaymentStatusEnum:
+      enum:
+      - unpaid
+      - paid
+      - refunded
+      type: string
+      description: |-
+        * `unpaid` - Unpaid
+        * `paid` - Paid
+        * `refunded` - Refunded
+    ProductDetail:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+          maxLength: 255
+        slug:
+          type: string
+          maxLength: 128
+          pattern: ^[-a-zA-Z0-9_]+$
+        description:
+          type: string
+        attributes: {}
+        meta_title:
+          type: string
+          maxLength: 128
+        meta_description:
+          type: string
+        category:
+          allOf:
+          - $ref: '#/components/schemas/CategoryWithParent'
+          readOnly: true
+        images:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProductDetailImage'
+          readOnly: true
+        variants:
+          type: array
+          items:
+            $ref: '#/components/schemas/Variant'
+          readOnly: true
+      required:
+      - category
+      - id
+      - images
+      - name
+      - slug
+      - variants
+    ProductDetailImage:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        public_id:
+          type: string
+          nullable: true
+          readOnly: true
+        alt_text:
+          type: string
+          maxLength: 255
+        variant_id:
+          type: string
+          format: uuid
+          nullable: true
+          readOnly: true
+      required:
+      - id
+      - public_id
+      - variant_id
+    ProductImage:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        public_id:
+          type: string
+          nullable: true
+          readOnly: true
+        alt_text:
+          type: string
+          maxLength: 255
+      required:
+      - id
+      - public_id
+    ProductList:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+          maxLength: 255
+        slug:
+          type: string
+          maxLength: 128
+          pattern: ^[-a-zA-Z0-9_]+$
+        category:
+          allOf:
+          - $ref: '#/components/schemas/Category'
+          readOnly: true
+        min_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+          readOnly: true
+        max_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+          readOnly: true
+        compare_at_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+          readOnly: true
+          nullable: true
+        in_stock:
+          type: boolean
+          readOnly: true
+        image:
+          allOf:
+          - $ref: '#/components/schemas/ProductImage'
+          nullable: true
+          readOnly: true
+      required:
+      - category
+      - compare_at_price
+      - id
+      - image
+      - in_stock
+      - max_price
+      - min_price
+      - name
+      - slug
+    ProductStatusEnum:
+      enum:
+      - draft
+      - active
+      - archived
+      type: string
+      description: |-
+        * `draft` - Draft
+        * `active` - Active
+        * `archived` - Archived
+    ReasonEnum:
+      enum:
+      - received
+      - sale
+      - reservation
+      - release
+      - return
+      - correction
+      type: string
+      description: |-
+        * `received` - Received
+        * `sale` - Sale
+        * `reservation` - Reservation
+        * `release` - Release
+        * `return` - Return
+        * `correction` - Correction
+    ReceiveStock:
+      type: object
+      properties:
+        quantity:
+          type: integer
+          minimum: 1
+          description: Units that arrived.
+        note:
+          type: string
+          default: ''
+          maxLength: 500
+      required:
+      - quantity
+    RefreshTokenBody:
+      type: object
+      properties:
+        refresh:
+          type: string
+          description: Only for clients without cookies.
+    Register:
+      type: object
+      properties:
+        first_name:
+          type: string
+          maxLength: 150
+        last_name:
+          type: string
+          maxLength: 150
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          writeOnly: true
+        phone:
+          type: string
+      required:
+      - email
+      - first_name
+      - last_name
+      - password
+    ReorderImages:
+      type: object
+      properties:
+        product:
+          type: string
+          format: uuid
+        image_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          description: All of the product's image ids, in the new order.
+      required:
+      - image_ids
+      - product
+    RequiredNote:
+      type: object
+      properties:
+        note:
+          type: string
+          maxLength: 1000
+      required:
+      - note
+    Return:
+      type: object
+      description: 'confirm, pack, deliver, mark-paid, mark-refunded: an optional
+        note for the timeline.'
+      properties:
+        note:
+          type: string
+          default: ''
+          maxLength: 1000
+        restock:
+          type: boolean
+          default: true
+          description: False if the goods came back damaged.
+    SetCollectionProducts:
+      type: object
+      properties:
+        product_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          description: Every product that should be in the collection, in display
+            order. Replaces the current list.
+      required:
+      - product_ids
+    Ship:
+      type: object
+      description: 'confirm, pack, deliver, mark-paid, mark-refunded: an optional
+        note for the timeline.'
+      properties:
+        note:
+          type: string
+          default: ''
+          maxLength: 1000
+        tracking_number:
+          type: string
+          default: ''
+          maxLength: 64
+    Shipment:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        courier:
+          type: string
+          maxLength: 30
+        tracking_number:
+          type: string
+          default: ''
+          maxLength: 64
+        status:
+          $ref: '#/components/schemas/ShipmentStatusEnum'
+        cod_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+        label_url:
+          oneOf:
+          - type: string
+            format: uri
+            maxLength: 500
+          - type: string
+            maxLength: 0
+        shipped_at:
+          type: string
+          format: date-time
+          nullable: true
+        delivered_at:
+          type: string
+          format: date-time
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - courier
+      - created_at
+      - id
+    ShipmentStatusEnum:
+      enum:
+      - created
+      - in_transit
+      - delivered
+      - returned
+      - cancelled
+      type: string
+      description: |-
+        * `created` - Created
+        * `in_transit` - In transit
+        * `delivered` - Delivered
+        * `returned` - Returned
+        * `cancelled` - Cancelled
+    ShippingMethod:
+      type: object
+      description: Public. price_for_cart is only filled when the request has ?subtotal=.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+          maxLength: 100
+        description:
+          type: string
+          maxLength: 255
+        estimated_days_min:
+          type: integer
+          maximum: 32767
+          minimum: 0
+          nullable: true
+        estimated_days_max:
+          type: integer
+          maximum: 32767
+          minimum: 0
+          nullable: true
+        price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+        free_over:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+          nullable: true
+          description: Free when the cart subtotal is at least this much. Empty =
+            never free.
+        requires_address:
+          type: boolean
+        price_for_cart:
+          type: string
+          nullable: true
+          readOnly: true
+      required:
+      - id
+      - name
+      - price
+      - price_for_cart
+    Sitemap:
+      type: object
+      properties:
+        products:
+          type: array
+          items:
+            $ref: '#/components/schemas/SitemapEntry'
+        categories:
+          type: array
+          items:
+            $ref: '#/components/schemas/SitemapEntry'
+        collections:
+          type: array
+          items:
+            $ref: '#/components/schemas/SitemapEntry'
+      required:
+      - categories
+      - collections
+      - products
+    SitemapEntry:
+      type: object
+      properties:
+        slug:
+          type: string
+        updated_at:
+          type: string
+          format: date-time
+      required:
+      - slug
+      - updated_at
+    StaffCategory:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+          maxLength: 128
+        slug:
+          type: string
+          maxLength: 128
+          pattern: ^[-a-zA-Z0-9_]+$
+        description:
+          type: string
+        parent:
+          type: string
+          format: uuid
+          nullable: true
+        image:
+          type: string
+          nullable: true
+          maxLength: 255
+        sort_order:
+          type: integer
+          maximum: 2147483647
+          minimum: -2147483648
+        product_count:
+          type: integer
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - id
+      - name
+      - product_count
+      - slug
+      - updated_at
+    StaffCategoryRef:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+          maxLength: 128
+      required:
+      - id
+      - name
+    StaffCollection:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+          maxLength: 128
+        slug:
+          type: string
+          maxLength: 128
+          pattern: ^[-a-zA-Z0-9_]+$
+        description:
+          type: string
+        is_active:
+          type: boolean
+        show_on_home:
+          type: boolean
+        sort_order:
+          type: integer
+          maximum: 2147483647
+          minimum: -2147483648
+        product_count:
+          type: integer
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - id
+      - name
+      - product_count
+      - slug
+      - updated_at
+    StaffCollectionProduct:
+      type: object
+      description: One product in a collection, in order.
+      properties:
+        product:
+          allOf:
+          - $ref: '#/components/schemas/StaffProductRef'
+          readOnly: true
+        sort_order:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+      required:
+      - product
+    StaffDiscountCode:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        code:
+          type: string
+          maxLength: 50
+        description:
+          type: string
+          maxLength: 255
+        type:
+          $ref: '#/components/schemas/StaffDiscountCodeTypeEnum'
+        value:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+        min_order_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+          nullable: true
+        starts_at:
+          type: string
+          format: date-time
+          nullable: true
+        ends_at:
+          type: string
+          format: date-time
+          nullable: true
+        usage_limit:
+          type: integer
+          maximum: 2147483647
+          minimum: 1
+          nullable: true
+        usage_limit_per_email:
+          type: integer
+          maximum: 2147483647
+          minimum: 1
+          nullable: true
+        is_active:
+          type: boolean
+        times_used:
+          type: integer
+          readOnly: true
+          description: 'Uses that count: cancelled orders excluded.'
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - code
+      - created_at
+      - id
+      - times_used
+      - type
+      - updated_at
+    StaffDiscountCodeTypeEnum:
+      enum:
+      - percentage
+      - fixed_amount
+      - free_shipping
+      type: string
+      description: |-
+        * `percentage` - Percentage
+        * `fixed_amount` - Fixed amount
+        * `free_shipping` - Free shipping
+    StaffImage:
+      type: object
+      description: |-
+        Attach an uploaded image (POST with `product` and the `public_id` Cloudinary returned),
+        or edit one (PATCH alt_text, variant, sort_order). To replace a photo, delete and attach a new one.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        product:
+          type: string
+          format: uuid
+        variant:
+          type: string
+          format: uuid
+          nullable: true
+        public_id:
+          type: string
+          writeOnly: true
+          maxLength: 255
+        alt_text:
+          type: string
+          maxLength: 255
+        sort_order:
+          type: integer
+          minimum: 0
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - id
+      - product
+      - public_id
+    StaffMe:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        email:
+          type: string
+          format: email
+          readOnly: true
+        first_name:
+          type: string
+          readOnly: true
+        last_name:
+          type: string
+          readOnly: true
+        is_superuser:
+          type: boolean
+          readOnly: true
+          title: Superuser status
+          description: Designates that this user has all permissions without explicitly
+            assigning them.
+        groups:
+          type: array
+          items:
+            type: string
+          readOnly: true
+        permissions:
+          type: array
+          items:
+            type: string
+          readOnly: true
+      required:
+      - email
+      - first_name
+      - groups
+      - id
+      - is_superuser
+      - last_name
+      - permissions
+    StaffOrderDetail:
+      type: object
+      description: Everything about one order, plus which buttons the dashboard should
+        show.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        order_number:
+          type: string
+          maxLength: 12
+        status:
+          $ref: '#/components/schemas/OrderStatusEnum'
+        payment_method:
+          $ref: '#/components/schemas/PaymentMethodEnum'
+        payment_status:
+          $ref: '#/components/schemas/PaymentStatusEnum'
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        phone:
+          type: string
+          maxLength: 128
+        customer_account:
+          type: string
+          nullable: true
+          readOnly: true
+        shipping_address: {}
+        billing_address: {}
+        shipping_method_name:
+          type: string
+          maxLength: 100
+        requires_address:
+          type: boolean
+        customer_note:
+          type: string
+        discount_code:
+          type: string
+          maxLength: 50
+        fiscal_receipt_number:
+          type: string
+          maxLength: 64
+        subtotal:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+        discount_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+        shipping_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+        grand_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+        tax_rate:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+        tax_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+        currency:
+          type: string
+          maxLength: 3
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrderItem'
+        events:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrderEvent'
+        shipments:
+          type: array
+          items:
+            $ref: '#/components/schemas/Shipment'
+        payments:
+          type: array
+          items:
+            $ref: '#/components/schemas/Payment'
+        allowed_actions:
+          type: array
+          items:
+            type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - allowed_actions
+      - billing_address
+      - created_at
+      - customer_account
+      - email
+      - events
+      - grand_total
+      - id
+      - items
+      - order_number
+      - payments
+      - phone
+      - requires_address
+      - shipments
+      - shipping_method_name
+      - subtotal
+      - tax_rate
+      - tax_total
+      - updated_at
+    StaffOrderList:
+      type: object
+      description: One row in the dashboard's order list.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        order_number:
+          type: string
+          maxLength: 12
+        status:
+          $ref: '#/components/schemas/OrderStatusEnum'
+        payment_method:
+          $ref: '#/components/schemas/PaymentMethodEnum'
+        payment_status:
+          $ref: '#/components/schemas/PaymentStatusEnum'
+        customer_name:
+          type: string
+          readOnly: true
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        phone:
+          type: string
+          maxLength: 128
+        grand_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+        item_count:
+          type: integer
+          readOnly: true
+        shipping_method_name:
+          type: string
+          maxLength: 100
+        is_guest:
+          type: boolean
+          readOnly: true
+        fiscal_receipt_number:
+          type: string
+          maxLength: 64
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - customer_name
+      - email
+      - grand_total
+      - id
+      - is_guest
+      - item_count
+      - order_number
+      - phone
+      - shipping_method_name
+    StaffProductCreate:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 255
+        slug:
+          type: string
+          maxLength: 128
+          pattern: ^[-a-zA-Z0-9_]+$
+        status:
+          $ref: '#/components/schemas/ProductStatusEnum'
+        category:
+          type: string
+          format: uuid
+          nullable: true
+        description:
+          type: string
+        attributes: {}
+        meta_title:
+          type: string
+          maxLength: 128
+        meta_description:
+          type: string
+        variants:
+          type: array
+          items:
+            $ref: '#/components/schemas/VariantInput'
+      required:
+      - name
+      - slug
+      - variants
+    StaffProductDetail:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+          maxLength: 255
+        slug:
+          type: string
+          maxLength: 128
+          pattern: ^[-a-zA-Z0-9_]+$
+        status:
+          $ref: '#/components/schemas/ProductStatusEnum'
+        category:
+          allOf:
+          - $ref: '#/components/schemas/StaffCategoryRef'
+          readOnly: true
+        description:
+          type: string
+        attributes: {}
+        meta_title:
+          type: string
+          maxLength: 128
+        meta_description:
+          type: string
+        variants:
+          type: array
+          items:
+            $ref: '#/components/schemas/StaffVariant'
+          readOnly: true
+        images:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProductDetailImage'
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - category
+      - created_at
+      - id
+      - images
+      - name
+      - slug
+      - updated_at
+      - variants
+    StaffProductList:
+      type: object
+      description: One row in the dashboard's product table. Staff see stock numbers;
+        customers never do.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+          maxLength: 255
+        slug:
+          type: string
+          maxLength: 128
+          pattern: ^[-a-zA-Z0-9_]+$
+        status:
+          $ref: '#/components/schemas/ProductStatusEnum'
+        category:
+          allOf:
+          - $ref: '#/components/schemas/StaffCategoryRef'
+          readOnly: true
+        min_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+          readOnly: true
+        max_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+          readOnly: true
+        variant_count:
+          type: integer
+          readOnly: true
+        available_stock:
+          type: integer
+          readOnly: true
+        image:
+          type: string
+          nullable: true
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - available_stock
+      - category
+      - created_at
+      - id
+      - image
+      - max_price
+      - min_price
+      - name
+      - slug
+      - updated_at
+      - variant_count
+    StaffProductRef:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+          maxLength: 255
+        slug:
+          type: string
+          maxLength: 128
+          pattern: ^[-a-zA-Z0-9_]+$
+      required:
+      - id
+      - name
+      - slug
+    StaffShippingMethod:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+          maxLength: 100
+        description:
+          type: string
+          maxLength: 255
+        estimated_days_min:
+          type: integer
+          maximum: 32767
+          minimum: 0
+          nullable: true
+        estimated_days_max:
+          type: integer
+          maximum: 32767
+          minimum: 0
+          nullable: true
+        price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+        free_over:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+          nullable: true
+          description: Free when the cart subtotal is at least this much. Empty =
+            never free.
+        requires_address:
+          type: boolean
+        courier:
+          allOf:
+          - $ref: '#/components/schemas/CourierEnum'
+          default: manual
+        is_active:
+          type: boolean
+        sort_order:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - id
+      - name
+      - price
+      - updated_at
+    StaffUserDetail:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        email:
+          type: string
+          format: email
+          readOnly: true
+        first_name:
+          type: string
+          maxLength: 150
+        last_name:
+          type: string
+          maxLength: 150
+        phone:
+          type: string
+        is_staff:
+          type: boolean
+          readOnly: true
+          title: Staff status
+          description: Designates whether the user can log into this admin site.
+        is_active:
+          type: boolean
+          readOnly: true
+          title: Active
+          description: Designates whether this user should be treated as active. Unselect
+            this instead of deleting accounts.
+        groups:
+          type: array
+          items:
+            type: string
+          readOnly: true
+        email_verified_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        has_password:
+          type: boolean
+          readOnly: true
+        has_google:
+          type: boolean
+          readOnly: true
+        last_login:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - email
+      - email_verified_at
+      - first_name
+      - groups
+      - has_google
+      - has_password
+      - id
+      - is_active
+      - is_staff
+      - last_login
+      - last_name
+      - updated_at
+    StaffUserList:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        email:
+          type: string
+          format: email
+          readOnly: true
+        first_name:
+          type: string
+          readOnly: true
+        last_name:
+          type: string
+          readOnly: true
+        phone:
+          type: string
+          readOnly: true
+        is_staff:
+          type: boolean
+          readOnly: true
+          title: Staff status
+          description: Designates whether the user can log into this admin site.
+        is_active:
+          type: boolean
+          readOnly: true
+          title: Active
+          description: Designates whether this user should be treated as active. Unselect
+            this instead of deleting accounts.
+        email_verified_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - email
+      - email_verified_at
+      - first_name
+      - id
+      - is_active
+      - is_staff
+      - last_name
+      - phone
+    StaffVariant:
+      type: object
+      description: 'A variant as staff see it: every variant, active or not, with
+        its stock numbers.'
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        sku:
+          type: string
+          maxLength: 255
+        price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+        compare_at_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+          nullable: true
+        attributes: {}
+        weight_grams:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+          nullable: true
+        is_active:
+          type: boolean
+        quantity:
+          type: integer
+          readOnly: true
+        reserved_quantity:
+          type: integer
+          readOnly: true
+        available:
+          type: integer
+          readOnly: true
+        low_stock_threshold:
+          type: integer
+          nullable: true
+          readOnly: true
+      required:
+      - available
+      - id
+      - low_stock_threshold
+      - price
+      - quantity
+      - reserved_quantity
+      - sku
+    StaffVariantWrite:
+      type: object
+      description: |-
+        Create a variant for an existing product (POST, with `product` and optional starting `stock`)
+        or edit one (PATCH). Stock can't be changed here: use the stock endpoints, so it's logged.
+      properties:
+        product:
+          type: string
+          format: uuid
+        sku:
+          type: string
+          maxLength: 255
+        price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+        compare_at_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+          nullable: true
+        attributes: {}
+        weight_grams:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+          nullable: true
+        is_active:
+          type: boolean
+        stock:
+          type: integer
+          minimum: 0
+          writeOnly: true
+          default: 0
+      required:
+      - price
+      - product
+      - sku
+    StockMovement:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        reason:
+          $ref: '#/components/schemas/ReasonEnum'
+        quantity_change:
+          type: integer
+          maximum: 2147483647
+          minimum: -2147483648
+        reserved_change:
+          type: integer
+          maximum: 2147483647
+          minimum: -2147483648
+        quantity_after:
+          type: integer
+          maximum: 2147483647
+          minimum: -2147483648
+        reserved_after:
+          type: integer
+          maximum: 2147483647
+          minimum: -2147483648
+        note:
+          type: string
+        created_by:
+          type: string
+          nullable: true
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - created_by
+      - id
+      - quantity_after
+      - reason
+      - reserved_after
+    TokenPair:
+      type: object
+      properties:
+        access:
+          type: string
+        refresh:
+          type: string
+      required:
+      - access
+      - refresh
+    Totals:
+      type: object
+      description: 'The preview response: what checkout would charge right now.'
+      properties:
+        subtotal:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+        discount_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+        shipping_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+        grand_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+          description: Send back as expected_total.
+        tax_rate:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+        tax_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+        discount_code:
+          type: string
+          nullable: true
+          description: The applied code, normalised, or null.
+      required:
+      - discount_code
+      - discount_total
+      - grand_total
+      - shipping_total
+      - subtotal
+      - tax_rate
+      - tax_total
+    UploadSignature:
+      type: object
+      description: What the browser needs to upload one file straight to Cloudinary.
+      properties:
+        upload_url:
+          type: string
+          format: uri
+        api_key:
+          type: string
+        timestamp:
+          type: integer
+        folder:
+          type: string
+        allowed_formats:
+          type: string
+          description: 'Signed: send it to Cloudinary unchanged.'
+        signature:
+          type: string
+      required:
+      - allowed_formats
+      - api_key
+      - folder
+      - signature
+      - timestamp
+      - upload_url
+    User:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        first_name:
+          type: string
+          maxLength: 150
+        last_name:
+          type: string
+          maxLength: 150
+        email:
+          type: string
+          format: email
+          readOnly: true
+        phone:
+          type: string
+        email_verified_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        has_password:
+          type: boolean
+          readOnly: true
+      required:
+      - created_at
+      - email
+      - email_verified_at
+      - first_name
+      - has_password
+      - id
+      - last_name
+      - updated_at
+    UserResponse:
+      type: object
+      properties:
+        user:
+          $ref: '#/components/schemas/User'
+      required:
+      - user
+    Variant:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        sku:
+          type: string
+          maxLength: 255
+        price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+        compare_at_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+          nullable: true
+        attributes: {}
+        in_stock:
+          type: boolean
+          readOnly: true
+        low_stock:
+          type: boolean
+          readOnly: true
+      required:
+      - id
+      - in_stock
+      - low_stock
+      - price
+      - sku
+    VariantInput:
+      type: object
+      description: One variant in the create-product request.
+      properties:
+        sku:
+          type: string
+          maxLength: 255
+        price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+        compare_at_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+          nullable: true
+        attributes:
+          type: object
+          additionalProperties: {}
+        weight_grams:
+          type: integer
+          minimum: 0
+          nullable: true
+        is_active:
+          type: boolean
+          default: true
+        stock:
+          type: integer
+          minimum: 0
+          default: 0
+      required:
+      - price
+      - sku
+    VerifyEmail:
+      type: object
+      properties:
+        uid:
+          type: string
+        token:
+          type: string
+      required:
+      - token
+      - uid
+  securitySchemes:
+    jwtAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
