@@ -379,7 +379,7 @@ def test_same_receipt_number_again_adds_no_timeline_entry(shop, staff):
 
     services.set_fiscal_receipt(order, by=staff, fiscal_receipt_number=" FR-1 ")   # same, typed with spaces
 
-    assert order.events.filter(type="note", note__startswith="Fiscal receipt").count() == 1
+    assert order.events.filter(type="note", note__startswith="Fiskalni račun").count() == 1
 
 
 def test_edit_details_before_packing(shop, staff):
@@ -392,7 +392,7 @@ def test_edit_details_before_packing(shop, staff):
     order.refresh_from_db()
     assert order.phone == "+381641112233"
     assert order.shipping_address["line1"] == "Bulevar oslobođenja 10"
-    assert order.events.get(type="note").note == "Changed: phone, shipping address"   # unchanged note not listed
+    assert order.events.get(type="note").note == "Izmenjeno: telefon, adresa za dostavu"   # unchanged note not listed
 
 
 def test_no_edits_after_packing(shop, staff):

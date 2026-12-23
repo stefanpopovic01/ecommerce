@@ -292,7 +292,7 @@ def place_order(*, cart_id, user, cart_token, email, phone, shipping_method_id,
         #    reserve_stock locks the inventory rows sorted by variant and re-checks under the lock;
         #    if it raises, everything above rolls back with it: no order, no stock change.
         quantities = {i.variant_id: i.quantity for i in items}
-        note = f"Order {order.order_number}"
+        note = f"Porudžbina {order.order_number}"
         try:
             reserve_stock(quantities, note=note, order=order)
         except InsufficientStock:
@@ -317,7 +317,7 @@ def place_order(*, cart_id, user, cart_token, email, phone, shipping_method_id,
             DiscountUsage.objects.create(discount_code=discount, order=order, email=email.strip().lower(),
                                          email_key=email_key(email))
         OrderEvent.objects.create(order=order, type=OrderEvent.Type.STATUS_CHANGED,
-                                  to_value=Order.Status.PENDING, note="Order placed.")
+                                  to_value=Order.Status.PENDING, note="Porudžbina je primljena.")
 
         # 7. The cart is done. A retry now finds it converted and gets this order (step 1).
         cart.status = Cart.Status.CONVERTED
@@ -487,8 +487,8 @@ def pack_order(order, *, by, note="", fiscal_receipt_number=""):
 def _set_receipt(order, number, by):
     old, order.fiscal_receipt_number = order.fiscal_receipt_number, number.strip()
     order.save(update_fields=["fiscal_receipt_number", "updated_at"])
-    text = f"Fiscal receipt: {order.fiscal_receipt_number}"
-    _event(order, OrderEvent.Type.NOTE, by, note=f"{text} (was {old})" if old else text)
+    text = f"Fiskalni račun: {order.fiscal_receipt_number}"
+    _event(order, OrderEvent.Type.NOTE, by, note=f"{text} (ranije {old})" if old else text)
 
 
 @transaction.atomic
@@ -565,7 +565,7 @@ def cancel_order(order, *, by, reason):
         raise OrderActionError("Give a reason for cancelling.", "reason_required")
     order = _lock(order)
     _move(order, S.CANCELLED, by, reason)
-    return_stock(_quantities(order), user=by, note=f"Order {order.order_number} cancelled", order=order)
+    return_stock(_quantities(order), user=by, note=f"Porudžbina {order.order_number} je otkazana", order=order)
     order.payments.filter(status=Payment.Status.PENDING).update(status=Payment.Status.FAILED,
                                                                 updated_at=timezone.now())
     transaction.on_commit(lambda: emails.send_order_cancelled(order), robust=True)
@@ -590,7 +590,7 @@ def return_order(order, *, by, restock=True, note=""):
         order.payments.filter(status=Payment.Status.PENDING).update(status=Payment.Status.FAILED,
                                                                     updated_at=timezone.now())
     if restock:
-        return_stock(_quantities(order), user=by, note=f"Order {order.order_number} returned", order=order)
+        return_stock(_quantities(order), user=by, note=f"Porudžbina {order.order_number} je vraćena", order=order)
     return order
 
 
@@ -641,6 +641,11 @@ def add_note(order, *, by, note):
     _event(order, OrderEvent.Type.NOTE, by, note=note)
 
 
+# How update_order_details names a changed field in the history.
+DETAIL_NAMES = {"phone": "telefon", "shipping_address": "adresa za dostavu",
+                "billing_address": "adresa za račun", "customer_note": "napomena kupca"}
+
+
 @transaction.atomic
 def update_order_details(order, *, by, **changes):
     """
@@ -658,5 +663,5 @@ def update_order_details(order, *, by, **changes):
     for field in changed:
         setattr(order, field, changes[field])
     order.save(update_fields=[*changed, "updated_at"])
-    _event(order, OrderEvent.Type.NOTE, by, note="Changed: " + ", ".join(f.replace("_", " ") for f in changed))
+    _event(order, OrderEvent.Type.NOTE, by, note="Izmenjeno: " + ", ".join(DETAIL_NAMES[field] for field in changed))
     return order

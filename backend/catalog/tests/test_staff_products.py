@@ -183,7 +183,7 @@ def test_create_product_with_variants_inventory_and_stock_history(manager, shop)
     assert product.category == shop["shirts"]
     assert Inventory.objects.filter(variant__product=product).count() == 2
     movement = StockMovement.objects.get(variant__sku="DUKS-M")
-    assert movement.note == "Initial stock"
+    assert movement.note == "Početno stanje"
     assert movement.created_by is not None                 # the staff member who created it
 
 

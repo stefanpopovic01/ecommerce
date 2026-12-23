@@ -172,7 +172,7 @@ def test_history_newest_first_with_staff_email(warehouse, product):
     assert [r["reason"] for r in rows] == ["correction", "received", "received"]
     assert rows[0]["quantity_change"] == -1
     assert rows[0]["created_by"] == warehouse.user.email
-    assert rows[-1]["note"] == "Initial stock"
+    assert rows[-1]["note"] == "Početno stanje"
     assert rows[-1]["created_by"] is None              # created by the system (no user)
 
 

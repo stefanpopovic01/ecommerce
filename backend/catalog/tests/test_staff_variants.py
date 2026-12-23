@@ -89,7 +89,7 @@ def test_add_variant_with_inventory_and_logged_starting_stock(manager, product):
     assert variant.product == product
     assert Inventory.objects.get(variant=variant).quantity == 4
     movement = StockMovement.objects.get(variant=variant)
-    assert (movement.reason, movement.quantity_change, movement.note) == ("received", 4, "Initial stock")
+    assert (movement.reason, movement.quantity_change, movement.note) == ("received", 4, "Početno stanje")
     assert movement.created_by is not None
 
 

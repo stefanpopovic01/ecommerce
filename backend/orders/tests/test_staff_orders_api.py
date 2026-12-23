@@ -337,7 +337,7 @@ def test_receipt_number_given_when_packing(place, admin):
     response = admin.post(detail(order) + "pack/", {"fiscal_receipt_number": "ABCD1234-ABCD1234-100"}, format="json")
     assert response.status_code == 200
     assert response.data["fiscal_receipt_number"] == "ABCD1234-ABCD1234-100"
-    assert response.data["events"][-1]["note"] == "Fiscal receipt: ABCD1234-ABCD1234-100"
+    assert response.data["events"][-1]["note"] == "Fiskalni račun: ABCD1234-ABCD1234-100"
 
 
 def test_receipt_number_added_later_and_corrected(place, admin):
@@ -349,7 +349,7 @@ def test_receipt_number_added_later_and_corrected(place, admin):
     response = admin.post(detail(order) + "fiscal-receipt/", {"fiscal_receipt_number": "ABC-101"}, format="json")
 
     assert response.data["fiscal_receipt_number"] == "ABC-101"
-    assert response.data["events"][-1]["note"] == "Fiscal receipt: ABC-101 (was ABC-100)"
+    assert response.data["events"][-1]["note"] == "Fiskalni račun: ABC-101 (ranije ABC-100)"
 
 
 def test_receipt_number_not_before_packing(place, admin):

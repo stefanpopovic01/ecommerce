@@ -14,7 +14,7 @@ def add_variant(product, *, sku, price, compare_at_price=None, attributes=None,
     )
     Inventory.objects.create(variant=variant)
     if stock > 0:
-        receive_stock(variant, stock, user=user, note="Initial stock")
+        receive_stock(variant, stock, user=user, note="Početno stanje")
     return variant
 
 
