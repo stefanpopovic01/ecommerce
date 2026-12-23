@@ -13,10 +13,12 @@ from core.permissions import StrictModelPermissions, require_perm
 from . import services
 from .models import Order, OrderEvent, OrderItem
 from .services import OrderActionError
+from .stats import order_stats
 from .staff_serializers import (
     CancelSerializer,
     FiscalReceiptSerializer,
     NoteSerializer,
+    OrderStatsSerializer,
     OrderSummarySerializer,
     PackSerializer,
     RequiredNoteSerializer,
@@ -133,6 +135,16 @@ class StaffOrderViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewse
             "missing_receipt": counts.pop("missing_receipt"),
             "by_status": counts,        # what's left: one count per status
         })
+
+    @extend_schema(responses=OrderStatsSerializer)
+    @action(detail=False, methods=["get"])
+    def stats(self, request):
+        """
+        Order count and value for today, the last 7 days and this month, day by day for the
+        last 30 days, and the COD money still with couriers. Cancelled and returned orders
+        don't count. The work is in orders/stats.py.
+        """
+        return Response(OrderStatsSerializer(order_stats()).data)
 
     def _run(self, request, action_fn, input_serializer=None):
         """Validate input, run the service, answer with the fresh order or {code, detail}."""

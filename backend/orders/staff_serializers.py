@@ -49,6 +49,25 @@ class OrderSummarySerializer(serializers.Serializer):
     by_status = OrderStatusCountsSerializer()
 
 
+class OrderCountValueSerializer(serializers.Serializer):
+    """How many orders, and what they add up to (grand totals, VAT included)."""
+    orders = serializers.IntegerField()
+    value = serializers.DecimalField(max_digits=12, decimal_places=2)
+
+
+class OrderDaySerializer(OrderCountValueSerializer):
+    date = serializers.DateField()
+
+
+class OrderStatsSerializer(serializers.Serializer):
+    """The dashboard's home page numbers (GET /api/staff/orders/stats/). Days are the shop's days."""
+    today = OrderCountValueSerializer()
+    last_7_days = OrderCountValueSerializer()
+    this_month = OrderCountValueSerializer()
+    with_couriers = OrderCountValueSerializer(help_text="COD orders shipped or delivered, not marked paid yet.")
+    daily = OrderDaySerializer(many=True, help_text="The last 30 days, oldest first, days without orders as 0.")
+
+
 class OrderEventSerializer(serializers.ModelSerializer):
     created_by = serializers.SerializerMethodField()
 

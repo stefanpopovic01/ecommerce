@@ -1,8 +1,9 @@
 """
 Step 7b: the staff order API.
 """
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
+from zoneinfo import ZoneInfo
 
 import pytest
 from django.contrib.auth.models import Permission
@@ -14,6 +15,7 @@ from catalog.services import create_product
 from orders import services
 from orders.models import Order
 from orders.services import place_order
+from orders.stats import order_stats
 from shipping.models import ShippingMethod
 
 pytestmark = pytest.mark.django_db
@@ -434,3 +436,111 @@ def test_summary_is_one_query(place, admin, django_assert_num_queries):
     # 3 staff permission queries + one aggregate, however many orders there are
     with django_assert_num_queries(4):
         admin.get(SUMMARY)
+
+
+# --- Stats (the dashboard's home page) ------------------------------------------------------
+
+STATS = URL + "stats/"
+BELGRADE = ZoneInfo("Europe/Belgrade")
+NOW = datetime(2026, 12, 15, 12, 0, tzinfo=BELGRADE)
+MAJICA, DUKS = D("2440.00"), D("4940.00")      # grand totals with 450 delivery
+
+
+def placed_at(order, moment):
+    """Move an order's created_at (auto_now_add can't be set on create)."""
+    Order.objects.filter(pk=order.pk).update(created_at=moment)
+    return order
+
+
+def test_stats_counts_and_values_per_period(place):
+    placed_at(place(), NOW - timedelta(hours=1))                     # today
+    placed_at(place("duks"), NOW - timedelta(days=3))                # last 7 days
+    placed_at(place(), NOW - timedelta(days=10))                     # this month
+    placed_at(place("duks"), NOW - timedelta(days=20))               # 25 Nov: only in the daily series
+    cancelled = placed_at(place("duks"), NOW - timedelta(hours=2))   # never counts
+    services.cancel_order(cancelled, by=None, reason="Kupac odustao")
+
+    stats = order_stats(NOW)
+
+    assert stats["today"] == {"orders": 1, "value": MAJICA}
+    assert stats["last_7_days"] == {"orders": 2, "value": MAJICA + DUKS}
+    assert stats["this_month"] == {"orders": 3, "value": 2 * MAJICA + DUKS}
+    assert sum(day["orders"] for day in stats["daily"]) == 4
+    assert sum(day["value"] for day in stats["daily"]) == 2 * MAJICA + 2 * DUKS
+
+
+def test_stats_days_follow_belgrade_time_not_utc(place):
+    """00:30 in Belgrade is 23:30 UTC the day before; staff call that order today's."""
+    placed_at(place(), datetime(2026, 12, 14, 23, 30, tzinfo=UTC))                    # 15 Dec 00:30 local
+    placed_at(place("duks"), datetime(2026, 12, 14, 22, 30, tzinfo=UTC))               # 14 Dec 23:30 local
+
+    stats = order_stats(NOW)
+
+    assert stats["today"] == {"orders": 1, "value": MAJICA}
+    days = {day["date"]: day for day in stats["daily"]}
+    # By UTC dates, 14 Dec would have both orders.
+    assert days[date(2026, 12, 14)] == {"date": date(2026, 12, 14), "orders": 1, "value": DUKS}
+    assert days[date(2026, 12, 15)]["orders"] == 1
+
+
+def test_stats_daily_has_30_days_oldest_first_with_zeros(place):
+    placed_at(place(), NOW - timedelta(days=40))                     # too old for the series
+
+    daily = order_stats(NOW)["daily"]
+
+    assert len(daily) == 30
+    assert daily[0]["date"] == date(2026, 11, 16)
+    assert daily[-1]["date"] == date(2026, 12, 15)
+    assert all(day["orders"] == 0 and day["value"] == 0 for day in daily)
+
+
+def test_stats_month_starts_on_the_first_even_inside_the_last_7_days(place):
+    early = datetime(2026, 12, 2, 9, 0, tzinfo=BELGRADE)
+    placed_at(place(), datetime(2026, 11, 29, 9, 0, tzinfo=BELGRADE))
+
+    stats = order_stats(early)
+
+    assert stats["last_7_days"]["orders"] == 1      # 26 Nov to 2 Dec
+    assert stats["this_month"]["orders"] == 0       # December only
+
+
+def test_stats_money_with_couriers(place):
+    """COD, shipped or delivered, not marked paid: the courier still has the cash."""
+    shipped, delivered, paid, packed = place(), place("duks"), place(), place()
+    for order in (shipped, delivered, paid, packed):
+        services.confirm_order(order, by=None)
+        services.pack_order(order, by=None)
+    for number, order in enumerate((shipped, delivered, paid)):
+        services.ship_order(order, by=None, tracking_number=f"DE{number}")
+    for order in (delivered, paid):
+        services.deliver_order(order, by=None)
+    services.mark_paid(paid, by=None)
+
+    assert order_stats()["with_couriers"] == {"orders": 2, "value": MAJICA + DUKS}
+
+
+def test_stats_endpoint_returns_money_as_strings(place, admin):
+    place()
+
+    data = admin.get(STATS).json()
+
+    assert data["today"] == {"orders": 1, "value": "2440.00"}
+    assert data["with_couriers"] == {"orders": 0, "value": "0.00"}
+    assert len(data["daily"]) == 30
+    assert data["daily"][-1] == {"date": timezone.localdate().isoformat(), "orders": 1, "value": "2440.00"}
+
+
+def test_stats_needs_staff_and_view_permission(client_for, customer, staff_with):
+    assert client_for(customer).get(STATS).status_code == 403
+    client, _ = staff_with()
+    assert client.get(STATS).status_code == 403
+    client, _ = staff_with("view_order")
+    assert client.get(STATS).status_code == 200
+
+
+def test_stats_is_two_queries(place, admin, django_assert_num_queries):
+    for _ in range(3):
+        place()
+    # 3 staff permission queries + the totals + the daily series
+    with django_assert_num_queries(5):
+        admin.get(STATS)

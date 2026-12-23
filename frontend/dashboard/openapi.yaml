@@ -2039,6 +2039,24 @@ paths:
           description: '{code, detail}: bad input'
         '409':
           description: '{code, detail}: not allowed in the order''s current state'
+  /api/staff/orders/stats/:
+    get:
+      operationId: staff_orders_stats_retrieve
+      description: |-
+        Order count and value for today, the last 7 days and this month, day by day for the
+        last 30 days, and the COD money still with couriers. Cancelled and returned orders
+        don't count. The work is in orders/stats.py.
+      tags:
+      - staff
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderStats'
+          description: ''
   /api/staff/orders/summary/:
     get:
       operationId: staff_orders_summary_retrieve
@@ -4079,6 +4097,36 @@ components:
       - subtotal
       - tax_rate
       - tax_total
+    OrderCountValue:
+      type: object
+      description: How many orders, and what they add up to (grand totals, VAT included).
+      properties:
+        orders:
+          type: integer
+        value:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+      required:
+      - orders
+      - value
+    OrderDay:
+      type: object
+      description: How many orders, and what they add up to (grand totals, VAT included).
+      properties:
+        orders:
+          type: integer
+        value:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        date:
+          type: string
+          format: date
+      required:
+      - date
+      - orders
+      - value
     OrderEvent:
       type: object
       properties:
@@ -4193,6 +4241,32 @@ components:
       - image
       - item_count
       - order_number
+    OrderStats:
+      type: object
+      description: The dashboard's home page numbers (GET /api/staff/orders/stats/).
+        Days are the shop's days.
+      properties:
+        today:
+          $ref: '#/components/schemas/OrderCountValue'
+        last_7_days:
+          $ref: '#/components/schemas/OrderCountValue'
+        this_month:
+          $ref: '#/components/schemas/OrderCountValue'
+        with_couriers:
+          allOf:
+          - $ref: '#/components/schemas/OrderCountValue'
+          description: COD orders shipped or delivered, not marked paid yet.
+        daily:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrderDay'
+          description: The last 30 days, oldest first, days without orders as 0.
+      required:
+      - daily
+      - last_7_days
+      - this_month
+      - today
+      - with_couriers
     OrderStatusCounts:
       type: object
       description: One field per Order.Status, so the dashboard's types know every

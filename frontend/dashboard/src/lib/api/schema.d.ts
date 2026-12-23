@@ -1167,6 +1167,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/staff/orders/stats/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Order count and value for today, the last 7 days and this month, day by day for the
+         *     last 30 days, and the COD money still with couriers. Cancelled and returned orders
+         *     don't count. The work is in orders/stats.py.
+         */
+        get: operations["staff_orders_stats_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/staff/orders/summary/": {
         parameters: {
             query?: never;
@@ -2123,6 +2144,20 @@ export interface components {
             /** Format: date-time */
             readonly created_at: string;
         };
+        /** @description How many orders, and what they add up to (grand totals, VAT included). */
+        OrderCountValue: {
+            orders: number;
+            /** Format: decimal */
+            value: string;
+        };
+        /** @description How many orders, and what they add up to (grand totals, VAT included). */
+        OrderDay: {
+            orders: number;
+            /** Format: decimal */
+            value: string;
+            /** Format: date */
+            date: string;
+        };
         OrderEvent: {
             /** Format: uuid */
             readonly id: string;
@@ -2167,6 +2202,16 @@ export interface components {
             readonly image: string | null;
             /** Format: date-time */
             readonly created_at: string;
+        };
+        /** @description The dashboard's home page numbers (GET /api/staff/orders/stats/). Days are the shop's days. */
+        OrderStats: {
+            today: components["schemas"]["OrderCountValue"];
+            last_7_days: components["schemas"]["OrderCountValue"];
+            this_month: components["schemas"]["OrderCountValue"];
+            /** @description COD orders shipped or delivered, not marked paid yet. */
+            with_couriers: components["schemas"]["OrderCountValue"];
+            /** @description The last 30 days, oldest first, days without orders as 0. */
+            daily: components["schemas"]["OrderDay"][];
         };
         /** @description One field per Order.Status, so the dashboard's types know every key. */
         OrderStatusCounts: {
@@ -5271,6 +5316,25 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    staff_orders_stats_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderStats"];
+                };
             };
         };
     };
