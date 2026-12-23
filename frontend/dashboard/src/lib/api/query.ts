@@ -4,13 +4,19 @@
  */
 import { QueryClient } from "@tanstack/react-query";
 
-/** The API answered, but not with data: the status says why (403, 404, 500…). */
+/**
+ * The API answered, but not with data: the status says why (403, 404, 500…). Order actions
+ * also send a code ({"code": "reason_required", ...}) that tells two 400s apart.
+ */
 export class ApiError extends Error {
   status: number;
+  code: string;
 
-  constructor(status: number) {
+  constructor(status: number, body?: unknown) {
     super(`The API answered ${status}.`);
     this.status = status;
+    this.code =
+      typeof body === "object" && body !== null && "code" in body && typeof body.code === "string" ? body.code : "";
   }
 }
 

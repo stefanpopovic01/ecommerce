@@ -21,6 +21,22 @@
   color: var(--color-muted);
 }
 
+/* What the last action did ("Porudžbina je potvrđena."), or why it didn't. */
+.result,
+.resultFailed {
+  margin: calc(-1 * var(--space-2)) 0 var(--space-5);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius);
+  background: var(--status-delivered-bg);
+  color: var(--status-delivered);
+  font-weight: 600;
+}
+
+.resultFailed {
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+}
+
 /* The customer's note is easy to miss and often matters ("call before delivery"). */
 .note {
   margin-bottom: var(--space-5);

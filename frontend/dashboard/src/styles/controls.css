@@ -43,6 +43,28 @@
   color: var(--color-on-accent);
 }
 
+/* Can't be undone (cancel, return): red text on the page, solid red where it's confirmed. */
+.button-danger {
+  color: var(--color-danger);
+}
+
+.button-danger:hover {
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+}
+
+.button-danger-solid {
+  border-color: var(--color-danger);
+  background: var(--color-danger);
+  color: var(--color-on-accent);
+}
+
+.button-danger-solid:hover {
+  border-color: var(--color-danger-hover);
+  background: var(--color-danger-hover);
+  color: var(--color-on-accent);
+}
+
 .field {
   display: grid;
   gap: var(--space-1);

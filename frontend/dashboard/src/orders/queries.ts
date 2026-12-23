@@ -1,8 +1,9 @@
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api } from "../lib/api/client";
 import { ApiError } from "../lib/api/query";
 
+import type { ActionName } from "./actions";
 import { toApiQuery, type OrderFilters } from "./filters";
 
 // Orders arrive while staff work: while the panel is open, ask again every minute (and,
@@ -48,6 +49,51 @@ export function useOrder(orderNumber: string) {
       });
       if (!data) throw new ApiError(response.status);
       return data;
+    },
+  });
+}
+
+const ACTION_PATHS = {
+  confirm: "/api/staff/orders/{order_number}/confirm/",
+  pack: "/api/staff/orders/{order_number}/pack/",
+  ship: "/api/staff/orders/{order_number}/ship/",
+  deliver: "/api/staff/orders/{order_number}/deliver/",
+  return: "/api/staff/orders/{order_number}/return/",
+  cancel: "/api/staff/orders/{order_number}/cancel/",
+  mark_paid: "/api/staff/orders/{order_number}/mark-paid/",
+  mark_refunded: "/api/staff/orders/{order_number}/mark-refunded/",
+  fiscal_receipt: "/api/staff/orders/{order_number}/fiscal-receipt/",
+} as const;
+
+/**
+ * Run one action on an order (confirm, ship, cancel…). The API answers with the whole
+ * updated order, which goes straight into the order page's cache: no second request.
+ */
+export function useOrderAction(orderNumber: string) {
+  const queryClient = useQueryClient();
+  const detailKey = ["orders", "detail", orderNumber];
+
+  return useMutation({
+    mutationFn: async ({ action, body }: { action: ActionName; body: Record<string, string | boolean> }) => {
+      const { data, error, response } = await api.POST(ACTION_PATHS[action], {
+        params: { path: { order_number: orderNumber } },
+        // Each action takes its own fields; actions.ts describes them, the API checks them.
+        body: body as never,
+      });
+      if (!data) throw new ApiError(response.status, error);
+      return data;
+    },
+    onSuccess: (order) => {
+      queryClient.setQueryData(detailKey, order);
+      // The list and the tab counts changed too: loaded again when they're next shown.
+      void queryClient.invalidateQueries({ queryKey: ["orders", "list"] });
+      void queryClient.invalidateQueries({ queryKey: ["orders", "summary"] });
+    },
+    onError: (error) => {
+      // 409: someone else changed the order first. Load it again, so the page (and its
+      // buttons) show what it is now.
+      if (error instanceof ApiError && error.status === 409)
+        void queryClient.invalidateQueries({ queryKey: detailKey });
     },
   });
 }

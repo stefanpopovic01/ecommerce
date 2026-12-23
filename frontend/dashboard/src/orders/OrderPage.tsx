@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Link, useLocation, useParams } from "react-router";
 
 import { PageHeader } from "../components/PageHeader";
@@ -21,13 +21,14 @@ import {
   type OrderDetail,
 } from "./details";
 import { PAYMENT_LABELS } from "./labels";
+import { OrderActions, type ActionResult } from "./OrderActions";
 import styles from "./OrderPage.module.css";
 import { useOrder } from "./queries";
 import { StatusBadge } from "./StatusBadge";
 
 const THUMBNAIL_SIZE = 48;
 
-/** One order, read-only: what was bought, by whom, where it goes, and what happened to it. */
+/** One order: what was bought, by whom, where it goes, what happened to it, and what to do next. */
 export function OrderPage() {
   const { orderNumber = "" } = useParams();
   const order = useOrder(orderNumber);
@@ -40,7 +41,8 @@ export function OrderPage() {
       ) : order.isError ? (
         <OrderError orderNumber={orderNumber} error={order.error} onRetry={() => void order.refetch()} />
       ) : (
-        <OrderDetails order={order.data} />
+        // key: a message from one order's action doesn't carry over to the next order.
+        <OrderDetails key={orderNumber} order={order.data} />
       )}
     </>
   );
@@ -63,14 +65,21 @@ function BackLink() {
 function OrderDetails({ order }: { order: OrderDetail }) {
   const shipping = readAddress(order.shipping_address);
   const billing = readAddress(order.billing_address);
+  const [result, setResult] = useState<ActionResult | null>(null);
 
   return (
     <>
-      <PageHeader title={`Porudžbina ${order.order_number}`} />
+      <PageHeader title={`Porudžbina ${order.order_number}`}>
+        <OrderActions order={order} onResult={setResult} />
+      </PageHeader>
       <p className={styles.summary}>
         <StatusBadge status={order.status ?? "pending"} />
         <span>Primljena {formatDateTime(order.created_at)}</span>
         <span>{PAYMENT_LABELS[order.payment_status ?? "unpaid"]}</span>
+      </p>
+      {/* Always on the page, so screen readers announce the text when it appears. */}
+      <p role="status" className={result ? (result.failed ? styles.resultFailed : styles.result) : undefined}>
+        {result?.text}
       </p>
 
       {order.customer_note && (
