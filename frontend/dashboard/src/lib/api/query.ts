@@ -11,10 +11,13 @@ import { QueryClient } from "@tanstack/react-query";
 export class ApiError extends Error {
   status: number;
   code: string;
+  /** The answer as sent: for a 400, which fields were wrong ({"phone": [...]}). */
+  body: unknown;
 
   constructor(status: number, body?: unknown) {
     super(`The API answered ${status}.`);
     this.status = status;
+    this.body = body;
     this.code =
       typeof body === "object" && body !== null && "code" in body && typeof body.code === "string" ? body.code : "";
   }

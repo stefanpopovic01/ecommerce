@@ -496,6 +496,10 @@ Revisit if the shop ever sells something where being a customer is itself sensit
 
 **Internal notes go on the order's history.** Staff who manage orders can add one at any status, from a form above the history; customers never see it. Staff notes and the backend's own notes share one event type, so the history titles both "Napomena". If saving fails, the text stays in the box to try again.
 
+**Changing an order's details sends the whole form.** "Izmeni" on the customer panel opens one form with the phone, the addresses and the customer's note, filled in. The panel sends every field and the API keeps and writes into the history only what differs ("Izmenjeno: telefon, adresa za dostavu"), so the panel never has to work out the difference itself. Allowed only before packing (`edit` in `allowed_actions`); if someone packs the order while the form is open, the API answers 409 and the page says so. A field the API refuses is outlined in red, read from the 400's field names. Changing what was bought (items, quantities) is not supported: it would touch stock, the discount, totals, the cash-on-delivery amount and the confirmation email, and is done today by cancelling and ordering again.
+
+**One dialog component for every form over the page.** `src/components/Modal.tsx` wraps the browser's `<dialog>` (focus kept inside, Esc closes, focus returns to the opening button, Esc blocked while a request runs) and its styles carry the form layout, so the action dialogs and the edit form look and behave the same.
+
 ## Deployment notes
 
 - Deploy only a commit with a green CI check (the repository's Actions tab).

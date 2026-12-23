@@ -1,11 +1,12 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 
 import { useCan } from "../auth/staff";
+import { Modal } from "../components/Modal";
+import styles from "../components/Modal.module.css";
 import { ApiError } from "../lib/api/query";
 
 import { actionErrorMessage, visibleActions, type OrderAction } from "./actions";
 import type { OrderDetail } from "./details";
-import styles from "./OrderActions.module.css";
 import { useOrderAction } from "./queries";
 
 export type ActionResult = { text: string; failed: boolean };
@@ -54,12 +55,6 @@ function ActionDialog({
   const [text, setText] = useState(field?.name === "fiscal_receipt_number" ? (order.fiscal_receipt_number ?? "") : "");
   const [restock, setRestock] = useState(true);
 
-  // The browser's own modal: it keeps focus inside, closes on Esc and puts focus back
-  // on the button that opened it. Opened once it's on the page.
-  useEffect(() => {
-    dialog.current?.showModal();
-  }, []);
-
   function submit(event: FormEvent) {
     event.preventDefault();
     const body: Record<string, string | boolean> = {};
@@ -87,14 +82,7 @@ function ActionDialog({
 
   const fieldId = `action-${action.name}-field`;
   return (
-    <dialog
-      ref={dialog}
-      className={styles.dialog}
-      aria-labelledby="action-title"
-      onClose={onClose}
-      // While the request runs, Esc would hide a dialog whose result is still coming.
-      onCancel={(event) => run.isPending && event.preventDefault()}
-    >
+    <Modal ref={dialog} labelledBy="action-title" busy={run.isPending} onClose={onClose}>
       <form onSubmit={submit} className={styles.form}>
         <h2 id="action-title">{action.title(order)}</h2>
         <p>{action.description(order)}</p>
@@ -159,6 +147,6 @@ function ActionDialog({
           </button>
         </div>
       </form>
-    </dialog>
+    </Modal>
   );
 }

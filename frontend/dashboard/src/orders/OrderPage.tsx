@@ -21,6 +21,7 @@ import {
   type OrderDetail,
 } from "./details";
 import { PAYMENT_LABELS } from "./labels";
+import { EditDetails } from "./EditDetails";
 import { NoteForm } from "./NoteForm";
 import { OrderActions, type ActionResult } from "./OrderActions";
 import styles from "./OrderPage.module.css";
@@ -103,7 +104,7 @@ function OrderDetails({ order }: { order: OrderDetail }) {
         </div>
 
         <div className={styles.side}>
-          <Panel title="Kupac">
+          <Panel title="Kupac" action={<EditDetails order={order} onResult={setResult} />}>
             <Customer order={order} />
           </Panel>
           {order.requires_address && (
@@ -129,10 +130,13 @@ function OrderDetails({ order }: { order: OrderDetail }) {
   );
 }
 
-function Panel({ title, children }: { title: string; children: ReactNode }) {
+function Panel({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
   return (
     <section className={styles.panel}>
-      <h2>{title}</h2>
+      <div className={styles.panelHeader}>
+        <h2>{title}</h2>
+        {action}
+      </div>
       {children}
     </section>
   );

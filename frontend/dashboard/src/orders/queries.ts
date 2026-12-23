@@ -66,8 +66,9 @@ const ACTION_PATHS = {
 } as const;
 
 /**
- * Run one action on an order (confirm, ship, cancel, add a note…). The API answers with the whole
- * updated order, which goes straight into the order page's cache: no second request.
+ * Run one action on an order (confirm, ship, cancel, add a note, change details…). The API
+ * answers with the whole updated order, which goes straight into the order page's cache: no
+ * second request.
  */
 export function useOrderAction(orderNumber: string) {
   const queryClient = useQueryClient();
@@ -78,14 +79,16 @@ export function useOrderAction(orderNumber: string) {
       action,
       body,
     }: {
-      action: keyof typeof ACTION_PATHS;
-      body: Record<string, string | boolean>;
+      action: keyof typeof ACTION_PATHS | "details";
+      body: Record<string, unknown>;
     }) => {
-      const { data, error, response } = await api.POST(ACTION_PATHS[action], {
-        params: { path: { order_number: orderNumber } },
-        // Each action takes its own fields; actions.ts describes them, the API checks them.
-        body: body as never,
-      });
+      const params = { path: { order_number: orderNumber } };
+      // Each action takes its own fields; actions.ts and EditDetails describe them, the API
+      // checks them. Changing details is a PATCH (send what changes), the rest are POSTs.
+      const { data, error, response } =
+        action === "details"
+          ? await api.PATCH("/api/staff/orders/{order_number}/details/", { params, body: body as never })
+          : await api.POST(ACTION_PATHS[action], { params, body: body as never });
       if (!data) throw new ApiError(response.status, error);
       return data;
     },
