@@ -1167,6 +1167,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/staff/orders/summary/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description How many orders are in each status, and how many still need a fiscal receipt: the
+         *     dashboard's tab counts. One query with a filtered COUNT per number, instead of the
+         *     dashboard sending a list request per tab just to read its count. Always over all
+         *     orders (not the list's search or dates), so a tab's number doesn't change as you type.
+         */
+        get: operations["staff_orders_summary_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/staff/products/": {
         parameters: {
             query?: never;
@@ -2146,6 +2168,16 @@ export interface components {
             /** Format: date-time */
             readonly created_at: string;
         };
+        /** @description One field per Order.Status, so the dashboard's types know every key. */
+        OrderStatusCounts: {
+            pending: number;
+            confirmed: number;
+            packed: number;
+            shipped: number;
+            delivered: number;
+            cancelled: number;
+            returned: number;
+        };
         /**
          * @description * `pending` - Pending
          *     * `confirmed` - Confirmed
@@ -2157,6 +2189,12 @@ export interface components {
          * @enum {string}
          */
         OrderStatusEnum: "pending" | "confirmed" | "packed" | "shipped" | "delivered" | "cancelled" | "returned";
+        /** @description Order counts for the dashboard's tabs (GET /api/staff/orders/summary/). */
+        OrderSummary: {
+            total: number;
+            missing_receipt: number;
+            by_status: components["schemas"]["OrderStatusCounts"];
+        };
         /** @description confirm, pack, deliver, mark-paid, mark-refunded: an optional note for the timeline. */
         Pack: {
             /** @default  */
@@ -5224,6 +5262,25 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    staff_orders_summary_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderSummary"];
+                };
             };
         };
     };

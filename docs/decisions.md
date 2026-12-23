@@ -478,6 +478,8 @@ Revisit if the shop ever sells something where being a customer is itself sensit
 
 **The panel looks quieter than the shop.** It's a tool people use for hours, so neutral greys and white carry it, with structure from lines and spacing instead of colour, and one deep wine accent (`--color-accent`) only on what can be clicked or is selected; the shop's pinks would tire the eye and compete with order statuses. It keeps the shop's typeface, Manrope, bundled with the panel (`@fontsource-variable/manrope`), so it contacts no font service. All numbers use tabular figures, so prices and quantities line up in columns. Its variables live in `src/styles/theme.css`, like the shop's `theme.css`, but the two files are separate: the panel doesn't change when a client changes the shop's colours.
 
+**Order counts come from one summary endpoint.** `GET /api/staff/orders/summary/` returns how many orders are in each status and how many still need a fiscal receipt, from a single query (a filtered `COUNT` per number). The panel's tabs show these; asking the list endpoint once per tab only to read its `count` would be seven requests and seven queries for seven numbers. The counts are over all orders, not the list's current search or dates, so a tab's number doesn't jump while someone types. "Missing receipt" is one condition (`MISSING_RECEIPT` in `orders/staff_views.py`) shared by the summary and the list's `?missing_receipt=true` filter, so the number on the tab always matches the list behind it. Reading it needs `view_order`, like the list.
+
 ## Deployment notes
 
 - Deploy only a commit with a green CI check (the repository's Actions tab).

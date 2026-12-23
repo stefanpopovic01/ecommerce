@@ -31,6 +31,24 @@ class StaffOrderListSerializer(serializers.ModelSerializer):
         return order.user_id is None
 
 
+class OrderStatusCountsSerializer(serializers.Serializer):
+    """One field per Order.Status, so the dashboard's types know every key."""
+    pending = serializers.IntegerField()
+    confirmed = serializers.IntegerField()
+    packed = serializers.IntegerField()
+    shipped = serializers.IntegerField()
+    delivered = serializers.IntegerField()
+    cancelled = serializers.IntegerField()
+    returned = serializers.IntegerField()
+
+
+class OrderSummarySerializer(serializers.Serializer):
+    """Order counts for the dashboard's tabs (GET /api/staff/orders/summary/)."""
+    total = serializers.IntegerField()
+    missing_receipt = serializers.IntegerField()
+    by_status = OrderStatusCountsSerializer()
+
+
 class OrderEventSerializer(serializers.ModelSerializer):
     created_by = serializers.SerializerMethodField()
 

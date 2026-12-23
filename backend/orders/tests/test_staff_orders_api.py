@@ -377,3 +377,60 @@ def test_filter_orders_missing_a_receipt(place, admin):
     rows = admin.get(f"{URL}?missing_receipt=true").data["results"]
 
     assert [r["order_number"] for r in rows] == [packed.order_number]     # not pending, not the one with a number
+
+# --- Summary (the dashboard's tab counts) ---------------------------------------------------
+
+SUMMARY = URL + "summary/"
+
+
+def test_summary_counts_orders_by_status_and_missing_receipts(place, admin):
+    pending, confirmed, packed, receipted, cancelled = place(), place(), place(), place(), place()
+    for order in (confirmed, packed, receipted):
+        services.confirm_order(order, by=None)
+    for order in (packed, receipted):
+        services.pack_order(order, by=None)
+    services.set_fiscal_receipt(receipted, by=None, fiscal_receipt_number="ABC-100")
+    services.cancel_order(cancelled, by=None, reason="Kupac odustao")
+
+    data = admin.get(SUMMARY).json()
+
+    assert data == {
+        "total": 5,
+        "missing_receipt": 1,       # packed without a number; the receipted one and pending don't count
+        "by_status": {"pending": 1, "confirmed": 1, "packed": 2, "shipped": 0, "delivered": 0,
+                      "cancelled": 1, "returned": 0},
+    }
+
+
+def test_summary_missing_receipt_matches_the_list_filter(place, admin):
+    """The tab's number and the list behind it come from the same condition."""
+    for order in (place(), place()):
+        services.confirm_order(order, by=None)
+        services.pack_order(order, by=None)
+    place()
+
+    listed_count = admin.get(f"{URL}?missing_receipt=true").data["count"]
+    assert admin.get(SUMMARY).json()["missing_receipt"] == listed_count == 2
+
+
+def test_summary_has_every_status_even_at_zero(admin):
+    """A new status added to Order.Status must show up here too (and in the serializer)."""
+    data = admin.get(SUMMARY).json()
+    assert set(data["by_status"]) == set(Order.Status.values)
+    assert data["total"] == 0
+
+
+def test_summary_needs_staff_and_view_permission(client_for, customer, staff_with):
+    assert client_for(customer).get(SUMMARY).status_code == 403
+    client, _ = staff_with()
+    assert client.get(SUMMARY).status_code == 403
+    client, _ = staff_with("view_order")
+    assert client.get(SUMMARY).status_code == 200
+
+
+def test_summary_is_one_query(place, admin, django_assert_num_queries):
+    for _ in range(3):
+        place()
+    # 3 staff permission queries + one aggregate, however many orders there are
+    with django_assert_num_queries(4):
+        admin.get(SUMMARY)

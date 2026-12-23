@@ -1,5 +1,5 @@
 import django_filters
-from django.db.models import Exists, OuterRef, Prefetch, Q
+from django.db.models import Count, Exists, OuterRef, Prefetch, Q
 from django_filters.rest_framework import DjangoFilterBackend
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import mixins, status, viewsets
@@ -17,6 +17,7 @@ from .staff_serializers import (
     CancelSerializer,
     FiscalReceiptSerializer,
     NoteSerializer,
+    OrderSummarySerializer,
     PackSerializer,
     RequiredNoteSerializer,
     ReturnSerializer,
@@ -34,6 +35,12 @@ PAYMENTS = [IsAdminUser, require_perm("orders.manage_payments")]
 # 400: what was sent is wrong (no reason, empty note, bad tracking number).
 CONFLICT_CODES = {"invalid_transition", "not_editable", "not_shipped", "not_returned", "invalid_payment_change",
                   "not_packed"}
+
+
+# Packed or further on, but nobody typed the fiscal receipt number yet. One condition for
+# the list filter (?missing_receipt=true) and the summary's count, so they always agree.
+MISSING_RECEIPT = Q(status__in=[Order.Status.PACKED, Order.Status.SHIPPED, Order.Status.DELIVERED],
+                    fiscal_receipt_number="")
 
 
 class StaffOrderFilter(django_filters.FilterSet):
@@ -59,9 +66,7 @@ class StaffOrderFilter(django_filters.FilterSet):
         fields = []
 
     def filter_missing_receipt(self, queryset, name, value):
-        missing = Q(status__in=[Order.Status.PACKED, Order.Status.SHIPPED, Order.Status.DELIVERED],
-                    fiscal_receipt_number="")
-        return queryset.filter(missing) if value else queryset.exclude(missing)
+        return queryset.filter(MISSING_RECEIPT) if value else queryset.exclude(MISSING_RECEIPT)
 
     def filter_search(self, queryset, name, value):
         value = value.strip()
@@ -108,6 +113,26 @@ class StaffOrderViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewse
 
     def get_serializer_class(self):
         return StaffOrderListSerializer if self.action == "list" else StaffOrderDetailSerializer
+
+    @extend_schema(responses=OrderSummarySerializer)
+    @action(detail=False, methods=["get"])
+    def summary(self, request):
+        """
+        How many orders are in each status, and how many still need a fiscal receipt: the
+        dashboard's tab counts. One query with a filtered COUNT per number, instead of the
+        dashboard sending a list request per tab just to read its count. Always over all
+        orders (not the list's search or dates), so a tab's number doesn't change as you type.
+        """
+        counts = Order.objects.aggregate(
+            total=Count("pk"),
+            missing_receipt=Count("pk", filter=MISSING_RECEIPT),
+            **{status: Count("pk", filter=Q(status=status)) for status in Order.Status.values},
+        )
+        return Response({
+            "total": counts.pop("total"),
+            "missing_receipt": counts.pop("missing_receipt"),
+            "by_status": counts,        # what's left: one count per status
+        })
 
     def _run(self, request, action_fn, input_serializer=None):
         """Validate input, run the service, answer with the fresh order or {code, detail}."""

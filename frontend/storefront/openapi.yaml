@@ -2039,6 +2039,25 @@ paths:
           description: '{code, detail}: bad input'
         '409':
           description: '{code, detail}: not allowed in the order''s current state'
+  /api/staff/orders/summary/:
+    get:
+      operationId: staff_orders_summary_retrieve
+      description: |-
+        How many orders are in each status, and how many still need a fiscal receipt: the
+        dashboard's tab counts. One query with a filtered COUNT per number, instead of the
+        dashboard sending a list request per tab just to read its count. Always over all
+        orders (not the list's search or dates), so a tab's number doesn't change as you type.
+      tags:
+      - staff
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderSummary'
+          description: ''
   /api/staff/products/:
     get:
       operationId: staff_products_list
@@ -4174,6 +4193,33 @@ components:
       - image
       - item_count
       - order_number
+    OrderStatusCounts:
+      type: object
+      description: One field per Order.Status, so the dashboard's types know every
+        key.
+      properties:
+        pending:
+          type: integer
+        confirmed:
+          type: integer
+        packed:
+          type: integer
+        shipped:
+          type: integer
+        delivered:
+          type: integer
+        cancelled:
+          type: integer
+        returned:
+          type: integer
+      required:
+      - cancelled
+      - confirmed
+      - delivered
+      - packed
+      - pending
+      - returned
+      - shipped
     OrderStatusEnum:
       enum:
       - pending
@@ -4192,6 +4238,20 @@ components:
         * `delivered` - Delivered
         * `cancelled` - Cancelled
         * `returned` - Returned
+    OrderSummary:
+      type: object
+      description: Order counts for the dashboard's tabs (GET /api/staff/orders/summary/).
+      properties:
+        total:
+          type: integer
+        missing_receipt:
+          type: integer
+        by_status:
+          $ref: '#/components/schemas/OrderStatusCounts'
+      required:
+      - by_status
+      - missing_receipt
+      - total
     Pack:
       type: object
       description: 'confirm, pack, deliver, mark-paid, mark-refunded: an optional
