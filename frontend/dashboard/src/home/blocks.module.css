@@ -1,0 +1,67 @@
+/* The home page's blocks: a white panel with a heading, the same as on the order page. */
+.panel {
+  display: grid;
+  gap: var(--space-4);
+  align-content: start;
+  min-width: 0;
+  padding: var(--space-4) var(--space-5);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
+}
+
+.panel h2 {
+  margin: 0;
+  font-size: var(--text-base);
+}
+
+.muted {
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+
+.link {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.link:hover {
+  text-decoration: underline;
+}
+
+/* A block that didn't load: says so, and offers to try again. */
+.error {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-3);
+}
+
+/* Skeleton pieces, in the shape of what's coming. */
+.bone {
+  display: block;
+  height: 0.875rem;
+  border-radius: var(--radius);
+  background: var(--color-skeleton);
+  animation: pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.5;
+  }
+}
+
+@media (max-width: 36rem) {
+  .panel {
+    padding: var(--space-4);
+  }
+}

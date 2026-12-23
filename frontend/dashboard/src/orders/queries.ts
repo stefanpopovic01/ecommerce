@@ -94,9 +94,11 @@ export function useOrderAction(orderNumber: string) {
     },
     onSuccess: (order) => {
       queryClient.setQueryData(detailKey, order);
-      // The list and the tab counts changed too: loaded again when they're next shown.
+      // The list, the tab counts and the home page's numbers changed too: loaded again when
+      // they're next shown.
       void queryClient.invalidateQueries({ queryKey: ["orders", "list"] });
       void queryClient.invalidateQueries({ queryKey: ["orders", "summary"] });
+      void queryClient.invalidateQueries({ queryKey: ["orders", "stats"] });
     },
     onError: (error) => {
       // 409: someone else changed the order first. Load it again, so the page (and its

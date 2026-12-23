@@ -21,3 +21,37 @@ export function formatMoney(amount: string) {
 export function formatDateTime(iso: string) {
   return dateTime.format(new Date(iso));
 }
+
+const compact = new Intl.NumberFormat("sr-Latn-RS", { notation: "compact" });
+const shortDay = new Intl.DateTimeFormat("sr-Latn-RS", { day: "numeric", month: "short" });
+const longDay = new Intl.DateTimeFormat("sr-Latn-RS", { weekday: "long", day: "numeric", month: "long" });
+const plural = new Intl.PluralRules("sr-Latn-RS");
+
+/** 25000 -> "25 hilj.": axis labels, where the full amount doesn't fit. */
+export function formatCompact(amount: number) {
+  return compact.format(amount);
+}
+
+/**
+ * An API date ("2026-12-18", no time) -> a Date at local midnight. new Date("2026-12-18")
+ * would read it as UTC midnight, which is still the 17th anywhere west of Greenwich.
+ */
+function localDate(isoDate: string) {
+  const [year, month, day] = isoDate.split("-").map(Number);
+  return new Date(year, month - 1, day);
+}
+
+/** "2026-12-18" -> "18. dec" */
+export function formatShortDay(isoDate: string) {
+  return shortDay.format(localDate(isoDate));
+}
+
+/** "2026-12-18" or a Date -> "petak, 18. decembar" */
+export function formatLongDay(day: string | Date) {
+  return longDay.format(typeof day === "string" ? localDate(day) : day);
+}
+
+/** 1 -> "1 porudžbina", 3 -> "3 porudžbine", 5 -> "5 porudžbina", 21 -> "21 porudžbina" */
+export function formatOrderCount(count: number) {
+  return `${count} ${plural.select(count) === "few" ? "porudžbine" : "porudžbina"}`;
+}

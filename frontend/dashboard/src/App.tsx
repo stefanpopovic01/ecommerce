@@ -8,7 +8,7 @@ import { StaffProvider } from "./auth/StaffProvider";
 import { SECTIONS } from "./layout/menu";
 import { queryClient } from "./lib/api/query";
 import { PanelLayout } from "./layout/PanelLayout";
-import { HomePage } from "./pages/HomePage";
+import { HomePage } from "./home/HomePage";
 import { LoginPage } from "./pages/LoginPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 import { PlaceholderPage } from "./pages/PlaceholderPage";
