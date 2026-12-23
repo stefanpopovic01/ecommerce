@@ -11,6 +11,7 @@
     "api:types": "openapi-typescript openapi.yaml -o src/lib/api/schema.d.ts"
   },
   "dependencies": {
+    "@fontsource-variable/manrope": "^5.3.2",
     "openapi-fetch": "^0.17.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

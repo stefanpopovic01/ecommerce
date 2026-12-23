@@ -1,23 +1,38 @@
-import { useStaff } from "../auth/staff";
+import { Link } from "react-router";
 
-// A placeholder: step 3 replaces it with the layout and the menu.
+import { useCan, useStaff } from "../auth/staff";
+import { PageHeader } from "../components/PageHeader";
+import { SECTIONS } from "../layout/menu";
+
+import styles from "./HomePage.module.css";
+
+// For now: the sections this person can use. When the backend has a stats endpoint,
+// today's numbers go here too.
 export function HomePage() {
-  const { state, logOut } = useStaff();
+  const { state } = useStaff();
+  const can = useCan();
   if (state.status !== "staff") return null; // RequireStaff lets only staff in
 
-  const { staff } = state;
-  const name = [staff.first_name, staff.last_name].filter(Boolean).join(" ") || staff.email;
-  const role = staff.is_superuser ? "sve dozvole" : staff.groups.join(", ") || "bez grupe";
+  const firstName = state.staff.first_name;
+  const sections = SECTIONS.filter((section) => can(section.permission));
 
   return (
-    <main className="screen">
-      <h1>Odsjaj panel</h1>
-      <p>
-        Prijavljeni ste kao {name} ({role}).
-      </p>
-      <button type="button" onClick={() => void logOut()}>
-        Odjavi se
-      </button>
-    </main>
+    <>
+      <PageHeader title={firstName ? `Zdravo, ${firstName}` : "Početna"} />
+      {sections.length > 0 ? (
+        <ul className={styles.list}>
+          {sections.map((section) => (
+            <li key={section.path}>
+              <Link to={section.path} className={styles.item}>
+                <span className={styles.label}>{section.label}</span>
+                <span className={styles.description}>{section.description}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p>Vaša uloga još nema pristup nijednom delu panela. Javite se administratoru.</p>
+      )}
+    </>
   );
 }

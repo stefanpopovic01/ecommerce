@@ -1,29 +1,65 @@
-/* Only a minimal reset for now: the panel's look comes with the layout (step 3). */
+@import "./styles/theme.css";
+@import "./styles/controls.css";
+
 *,
 *::before,
 *::after {
   box-sizing: border-box;
 }
 
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
 body {
   margin: 0;
-  font-family: system-ui, sans-serif;
-  line-height: 1.5;
+  background: var(--color-page);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
+  line-height: var(--leading-body);
+  /* Every number in the panel lines up in columns: prices, quantities, order numbers. */
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
 }
 
-/* Just enough to make the step-2 screens readable. */
-.screen {
-  max-width: 28rem;
-  margin: 4rem auto;
-  padding: 0 1rem;
+h1,
+h2,
+h3 {
+  margin: 0;
+  line-height: var(--leading-tight);
+  font-weight: 700;
 }
 
-.form {
-  display: grid;
-  gap: 1rem;
+h1 {
+  font-size: var(--text-xl);
+  letter-spacing: -0.01em;
 }
 
-.form label {
-  display: grid;
-  gap: 0.25rem;
+p {
+  margin: 0;
+}
+
+a {
+  color: var(--color-accent);
+  text-underline-offset: 0.2em;
+}
+
+a:hover {
+  color: var(--color-accent-hover);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0s !important;
+    animation-duration: 0s !important;
+    animation-iteration-count: 1 !important;
+  }
 }

@@ -1,0 +1,54 @@
+/*
+ * The panel's look: colours, type and sizes. Components use these variables, never
+ * their own values. Deliberately quieter than the shop: neutral greys and white do the
+ * work, and one deep accent marks what can be clicked or is selected.
+ */
+
+:root {
+  /* Colours */
+  --color-page: #f6f6f7; /* around the content, and the sidebar */
+  --color-surface: #ffffff; /* tables, forms, panels */
+  --color-surface-hover: #f0f0f2;
+  --color-text: #18181b;
+  --color-muted: #63636b; /* labels, secondary text: 5.9:1 on white */
+  --color-border: #e4e4e7;
+  --color-border-strong: #c9c9cf; /* inputs, so their edge is visible (WCAG asks 3:1 for controls) */
+  --color-accent: #7a2840; /* wine: main buttons, links, the active menu item, focus. 9:1 on white */
+  --color-accent-hover: #63203a;
+  --color-on-accent: #ffffff;
+  --color-danger: #b42318;
+  --color-danger-soft: #fef3f2;
+  --color-skeleton: #ebebee;
+
+  /* Type: Manrope (loaded in main.tsx from our own files, not from Google). */
+  --font-sans: "Manrope Variable", system-ui, sans-serif;
+
+  /* Scale: ratio 1.2 from a 15px base, a little denser than the shop. */
+  --text-xs: 0.75rem;
+  --text-sm: 0.8125rem;
+  --text-base: 0.9375rem;
+  --text-md: 1.125rem;
+  --text-lg: 1.375rem;
+  --text-xl: 1.625rem;
+
+  --leading-body: 1.5;
+  --leading-tight: 1.2;
+
+  /* Spacing */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+
+  /* Layout */
+  --sidebar-width: 15rem;
+  --content-max: 72rem;
+  --radius: 0.375rem; /* one small radius: buttons, inputs, panels */
+
+  /* Motion */
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --duration: 160ms;
+}

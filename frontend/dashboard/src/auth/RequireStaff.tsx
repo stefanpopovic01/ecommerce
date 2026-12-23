@@ -1,8 +1,9 @@
 import { Navigate, Outlet, useLocation } from "react-router";
 
+import { PanelSkeleton } from "../layout/PanelSkeleton";
 import { loginHref } from "../paths";
 
-import { LoadingScreen, NoAccessScreen, UnreachableScreen } from "./screens";
+import { NoAccessScreen, UnreachableScreen } from "./screens";
 import { useStaff } from "./staff";
 
 /**
@@ -15,7 +16,7 @@ export function RequireStaff() {
 
   switch (state.status) {
     case "loading":
-      return <LoadingScreen />;
+      return <PanelSkeleton />;
     case "unreachable":
       return <UnreachableScreen />;
     case "not-staff":

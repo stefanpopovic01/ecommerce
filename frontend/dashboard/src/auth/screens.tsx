@@ -1,11 +1,30 @@
 // The full-page screens for the states that aren't "a staff member is logged in".
-// Plain for now; they get the panel's look in step 3.
+import type { ReactNode } from "react";
+
+import styles from "./screens.module.css";
 import { useStaff } from "./staff";
 
+/** The centred layout these screens and the login page share. */
+export function CenteredScreen({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <main className={styles.screen}>
+      <title>{`${title} – Odsjaj panel`}</title>
+      <div className={styles.box}>
+        <p className={styles.brand}>Odsjaj panel</p>
+        <div className={styles.panel}>
+          <h1>{title}</h1>
+          {children}
+        </div>
+      </div>
+    </main>
+  );
+}
+
+/** Before /api/staff/me/ answers, on the login page: just the brand, nothing to read yet. */
 export function LoadingScreen() {
   return (
-    <main className="screen" aria-busy="true">
-      <p>Učitavanje…</p>
+    <main className={styles.screen} aria-busy="true">
+      <p className={`${styles.brand} ${styles.loading}`}>Odsjaj panel</p>
     </main>
   );
 }
@@ -14,13 +33,14 @@ export function LoadingScreen() {
 export function NoAccessScreen() {
   const { logOut } = useStaff();
   return (
-    <main className="screen">
-      <h1>Ovaj nalog nema pristup panelu</h1>
-      <p>Panel je samo za zaposlene. Ako ste zaposleni, prijavite se nalogom na koji ste dobili pozivnicu.</p>
-      <button type="button" onClick={() => void logOut()}>
+    <CenteredScreen title="Ovaj nalog nema pristup panelu">
+      <p className={styles.text}>
+        Panel je samo za zaposlene. Ako ste zaposleni, prijavite se nalogom na koji ste dobili pozivnicu.
+      </p>
+      <button type="button" className="button" onClick={() => void logOut()}>
         Odjavi se
       </button>
-    </main>
+    </CenteredScreen>
   );
 }
 
@@ -28,12 +48,13 @@ export function NoAccessScreen() {
 export function UnreachableScreen() {
   const { reload } = useStaff();
   return (
-    <main className="screen">
-      <h1>Server trenutno ne odgovara</h1>
-      <p>Proverite vezu sa internetom. Ako je veza u redu, server je verovatno privremeno nedostupan.</p>
-      <button type="button" onClick={() => void reload()}>
+    <CenteredScreen title="Server trenutno ne odgovara">
+      <p className={styles.text}>
+        Proverite vezu sa internetom. Ako je veza u redu, server je verovatno privremeno nedostupan.
+      </p>
+      <button type="button" className="button button-primary" onClick={() => void reload()}>
         Pokušaj ponovo
       </button>
-    </main>
+    </CenteredScreen>
   );
 }

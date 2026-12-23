@@ -1,10 +1,12 @@
 import { useState, type FormEvent } from "react";
 import { Navigate, useLocation } from "react-router";
 
-import { LoadingScreen, NoAccessScreen } from "../auth/screens";
+import { CenteredScreen, LoadingScreen, NoAccessScreen } from "../auth/screens";
 import { useStaff } from "../auth/staff";
 import { api } from "../lib/api/client";
 import { pathAfterLogin } from "../paths";
+
+import styles from "./LoginPage.module.css";
 
 function loginErrorMessage(status: number) {
   if (status === 401) {
@@ -53,22 +55,25 @@ export function LoginPage() {
   }
 
   return (
-    <main className="screen">
-      <h1>Prijava u panel</h1>
-      <form onSubmit={onSubmit} className="form">
-        <label>
+    <CenteredScreen title="Prijava">
+      <form onSubmit={onSubmit} className={styles.form}>
+        <label className="field">
           Email
-          <input name="email" type="email" autoComplete="username" required />
+          <input name="email" type="email" autoComplete="username" required className="input" />
         </label>
-        <label>
+        <label className="field">
           Lozinka
-          <input name="password" type="password" autoComplete="current-password" required />
+          <input name="password" type="password" autoComplete="current-password" required className="input" />
         </label>
-        {error && <p role="alert">{error}</p>}
-        <button type="submit" disabled={sending}>
+        {error && (
+          <p role="alert" className="form-error">
+            {error}
+          </p>
+        )}
+        <button type="submit" disabled={sending} className="button button-primary">
           {sending ? "Prijavljivanje…" : "Prijavi se"}
         </button>
       </form>
-    </main>
+    </CenteredScreen>
   );
 }
