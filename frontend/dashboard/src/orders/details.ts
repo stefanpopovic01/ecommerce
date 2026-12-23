@@ -57,7 +57,8 @@ export function eventTitle(event: OrderEvent) {
     case "shipment_created":
       return "Pošiljka je predata kuriru";
     case "note":
-      return "Interna napomena";
+      // Staff notes and the backend's own (a receipt number, changed details) share this type.
+      return "Napomena";
   }
 }
 

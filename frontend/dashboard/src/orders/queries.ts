@@ -3,7 +3,6 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import { api } from "../lib/api/client";
 import { ApiError } from "../lib/api/query";
 
-import type { ActionName } from "./actions";
 import { toApiQuery, type OrderFilters } from "./filters";
 
 // Orders arrive while staff work: while the panel is open, ask again every minute (and,
@@ -63,10 +62,11 @@ const ACTION_PATHS = {
   mark_paid: "/api/staff/orders/{order_number}/mark-paid/",
   mark_refunded: "/api/staff/orders/{order_number}/mark-refunded/",
   fiscal_receipt: "/api/staff/orders/{order_number}/fiscal-receipt/",
+  note: "/api/staff/orders/{order_number}/notes/",
 } as const;
 
 /**
- * Run one action on an order (confirm, ship, cancel…). The API answers with the whole
+ * Run one action on an order (confirm, ship, cancel, add a note…). The API answers with the whole
  * updated order, which goes straight into the order page's cache: no second request.
  */
 export function useOrderAction(orderNumber: string) {
@@ -74,7 +74,13 @@ export function useOrderAction(orderNumber: string) {
   const detailKey = ["orders", "detail", orderNumber];
 
   return useMutation({
-    mutationFn: async ({ action, body }: { action: ActionName; body: Record<string, string | boolean> }) => {
+    mutationFn: async ({
+      action,
+      body,
+    }: {
+      action: keyof typeof ACTION_PATHS;
+      body: Record<string, string | boolean>;
+    }) => {
       const { data, error, response } = await api.POST(ACTION_PATHS[action], {
         params: { path: { order_number: orderNumber } },
         // Each action takes its own fields; actions.ts describes them, the API checks them.

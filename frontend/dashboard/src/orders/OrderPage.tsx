@@ -21,6 +21,7 @@ import {
   type OrderDetail,
 } from "./details";
 import { PAYMENT_LABELS } from "./labels";
+import { NoteForm } from "./NoteForm";
 import { OrderActions, type ActionResult } from "./OrderActions";
 import styles from "./OrderPage.module.css";
 import { useOrder } from "./queries";
@@ -96,6 +97,7 @@ function OrderDetails({ order }: { order: OrderDetail }) {
             <Totals order={order} />
           </Panel>
           <Panel title="Istorija">
+            <NoteForm order={order} />
             <History order={order} />
           </Panel>
         </div>
