@@ -1,0 +1,44 @@
+/* Muted colours with dark text: every pair reads at 4.5:1 or better. */
+.badge {
+  display: inline-block;
+  padding: 0.125rem var(--space-2);
+  border-radius: var(--radius);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.pending {
+  background: var(--status-pending-bg);
+  color: var(--status-pending);
+}
+
+.confirmed {
+  background: var(--status-confirmed-bg);
+  color: var(--status-confirmed);
+}
+
+.packed {
+  background: var(--status-packed-bg);
+  color: var(--status-packed);
+}
+
+.shipped {
+  background: var(--status-shipped-bg);
+  color: var(--status-shipped);
+}
+
+.delivered {
+  background: var(--status-delivered-bg);
+  color: var(--status-delivered);
+}
+
+.cancelled {
+  background: var(--status-cancelled-bg);
+  color: var(--status-cancelled);
+}
+
+.returned {
+  background: var(--status-returned-bg);
+  color: var(--status-returned);
+}

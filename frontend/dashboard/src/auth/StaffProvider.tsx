@@ -1,8 +1,18 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 
 import { api, LOGGED_OUT_EVENT } from "../lib/api/client";
+import { queryClient } from "../lib/api/query";
 
 import { StaffContext, type StaffState } from "./staff";
+
+/**
+ * After a logout, drop everything the panel loaded (orders, customers…). Otherwise the next
+ * person to log in on this browser would briefly see the previous one's cached lists, even
+ * where their own role doesn't allow it.
+ */
+function forgetData() {
+  queryClient.clear();
+}
 
 /** Knows who is logged in, for the whole panel. Asks the API once when the panel opens. */
 export function StaffProvider({ children }: { children: ReactNode }) {
@@ -29,6 +39,7 @@ export function StaffProvider({ children }: { children: ReactNode }) {
     // Clears both cookies on the API's side. Even if this request fails, the panel
     // forgets the user; the cookies then simply expire (10 minutes, 14 days).
     await api.POST("/api/auth/token/logout/").catch(() => undefined);
+    forgetData();
     setState({ status: "logged-out" });
   }, []);
 
@@ -42,7 +53,10 @@ export function StaffProvider({ children }: { children: ReactNode }) {
   // The client found the login gone mid-session (password changed, account deactivated,
   // 14 days passed): show the login page instead of a panel whose every request fails.
   useEffect(() => {
-    const onLoggedOut = () => setState({ status: "logged-out" });
+    const onLoggedOut = () => {
+      forgetData();
+      setState({ status: "logged-out" });
+    };
     window.addEventListener(LOGGED_OUT_EVENT, onLoggedOut);
     return () => window.removeEventListener(LOGGED_OUT_EVENT, onLoggedOut);
   }, []);

@@ -20,6 +20,22 @@
   --color-danger-soft: #fef3f2;
   --color-skeleton: #ebebee;
 
+  /* Order statuses: a pale background and a dark text of the same hue. */
+  --status-pending: #92400e; /* amber: new, waiting for someone */
+  --status-pending-bg: #fef3c7;
+  --status-confirmed: #1e40af; /* blue */
+  --status-confirmed-bg: #dbeafe;
+  --status-packed: #5b21b6; /* violet */
+  --status-packed-bg: #ede9fe;
+  --status-shipped: #115e59; /* teal */
+  --status-shipped-bg: #ccfbf1;
+  --status-delivered: #166534; /* green: done */
+  --status-delivered-bg: #dcfce7;
+  --status-cancelled: #52525b; /* grey: over */
+  --status-cancelled-bg: #f0f0f2;
+  --status-returned: #991b1b; /* red */
+  --status-returned-bg: #fee2e2;
+
   /* Type: Manrope (loaded in main.tsx from our own files, not from Google). */
   --font-sans: "Manrope Variable", system-ui, sans-serif;
 

@@ -1,20 +1,33 @@
+import { QueryClientProvider } from "@tanstack/react-query";
+import type { ReactNode } from "react";
 import { BrowserRouter, Route, Routes } from "react-router";
 
 import { RequirePermission } from "./auth/RequirePermission";
 import { RequireStaff } from "./auth/RequireStaff";
 import { StaffProvider } from "./auth/StaffProvider";
 import { SECTIONS } from "./layout/menu";
+import { queryClient } from "./lib/api/query";
 import { PanelLayout } from "./layout/PanelLayout";
 import { HomePage } from "./pages/HomePage";
 import { LoginPage } from "./pages/LoginPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 import { PlaceholderPage } from "./pages/PlaceholderPage";
+import { OrdersRoutes } from "./orders/OrdersRoutes";
 import { LOGIN_PATH } from "./paths";
+
+// The sections built so far; the others show a placeholder until their step.
+const BUILT: Record<string, ReactNode> = {
+  "/porudzbine": <OrdersRoutes />,
+};
 
 export default function App() {
   return (
-    <StaffProvider>
-      <BrowserRouter>
+    <QueryClientProvider client={queryClient}>
+      <StaffProvider>
+        {/* Without transitions the address updates at once. The order filters read their
+            values from the address, and a delayed update would make a checkbox or a date
+            jump back for a moment (React restores a controlled input until it changes). */}
+        <BrowserRouter useTransitions={false}>
         <Routes>
           <Route path={LOGIN_PATH} element={<LoginPage />} />
           {/* Everything else is for staff only, the 404 page included: an outsider
@@ -23,17 +36,21 @@ export default function App() {
             <Route element={<PanelLayout />}>
               <Route index element={<HomePage />} />
               {/* Each section behind its permission, from the same list as the menu.
-                  The placeholders are replaced section by section in steps 4–6. */}
+                  */}
               {SECTIONS.map((section) => (
                 <Route key={section.path} element={<RequirePermission permission={section.permission} />}>
-                  <Route path={`${section.path}/*`} element={<PlaceholderPage title={section.label} />} />
+                  <Route
+                    path={`${section.path}/*`}
+                    element={BUILT[section.path] ?? <PlaceholderPage title={section.label} />}
+                  />
                 </Route>
               ))}
               <Route path="*" element={<NotFoundPage />} />
             </Route>
           </Route>
         </Routes>
-      </BrowserRouter>
-    </StaffProvider>
+        </BrowserRouter>
+      </StaffProvider>
+    </QueryClientProvider>
   );
 }
