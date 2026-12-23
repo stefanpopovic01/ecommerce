@@ -73,6 +73,9 @@ function OrderDetails({ order }: { order: OrderDetail }) {
     <>
       <PageHeader title={`Porudžbina ${order.order_number}`}>
         <OrderActions order={order} onResult={setResult} />
+        <Link to="stampa" className="button">
+          Lista za pakovanje
+        </Link>
       </PageHeader>
       <p className={styles.summary}>
         <StatusBadge status={order.status ?? "pending"} />

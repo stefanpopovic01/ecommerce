@@ -1,0 +1,200 @@
+/* On screen the sheet looks like the paper it becomes; printed, it is the page. */
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  max-width: 210mm;
+  margin-bottom: var(--space-4);
+}
+
+.back {
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.back:hover {
+  color: var(--color-accent);
+}
+
+.sheet {
+  display: grid;
+  gap: var(--space-5);
+  max-width: 210mm;
+  padding: 12mm;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: #ffffff;
+  color: #000000;
+  box-shadow: 0 0.25rem 1.5rem rgb(24 24 27 / 0.08);
+}
+
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  gap: var(--space-4);
+  padding-bottom: var(--space-4);
+  border-bottom: 2px solid #000000;
+}
+
+.shop {
+  margin: 0;
+  font-weight: 700;
+}
+
+.header h1 {
+  margin: 0;
+  font-size: var(--text-lg);
+}
+
+/* The order number is what's matched against the label on the box: large. */
+.number {
+  display: grid;
+  justify-items: end;
+  text-align: right;
+}
+
+.number strong {
+  font-size: var(--text-xl);
+  letter-spacing: 0.02em;
+}
+
+.number span {
+  font-size: var(--text-sm);
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-5);
+}
+
+.sheet h2 {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-sm);
+}
+
+.lines {
+  display: grid;
+  gap: 0.125rem;
+  font-style: normal;
+}
+
+.note {
+  padding: var(--space-3) var(--space-4);
+  border: 2px solid #000000;
+}
+
+.note p {
+  margin: 0;
+  white-space: pre-line;
+}
+
+.items {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.items th {
+  padding: var(--space-2);
+  border-bottom: 2px solid #000000;
+  font-size: var(--text-sm);
+  text-align: left;
+}
+
+.items td {
+  padding: var(--space-3) var(--space-2);
+  border-bottom: 1px solid #b4b4b4;
+  vertical-align: top;
+}
+
+.items tfoot td {
+  border-bottom: 0;
+  font-weight: 700;
+}
+
+.tick {
+  width: 2rem;
+}
+
+.box {
+  display: block;
+  width: 1.1rem;
+  height: 1.1rem;
+  border: 1.5px solid #000000;
+}
+
+.variant {
+  display: block;
+  font-size: var(--text-sm);
+}
+
+.sku {
+  white-space: nowrap;
+}
+
+.quantity {
+  width: 4rem;
+  text-align: right;
+}
+
+.many {
+  font-size: var(--text-md);
+  font-weight: 800;
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.bone {
+  display: block;
+  height: 0.875rem;
+  border-radius: var(--radius);
+  background: var(--color-skeleton);
+  animation: pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.5;
+  }
+}
+
+@media (max-width: 36rem) {
+  .sheet {
+    padding: var(--space-4);
+  }
+
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media print {
+  .toolbar {
+    display: none;
+  }
+
+  /* The page's own margins (@page in index.css) frame it. */
+  .sheet {
+    max-width: none;
+    padding: 0;
+    border: 0;
+    box-shadow: none;
+  }
+
+  /* A long order continues on the next page with its column headings repeated. */
+  .items tr {
+    break-inside: avoid;
+  }
+}

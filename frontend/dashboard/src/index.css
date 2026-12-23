@@ -63,3 +63,10 @@ a:hover {
     animation-iteration-count: 1 !important;
   }
 }
+
+/* Printed pages: A4 with even margins. Small margins also leave the browser no room for
+   its own header and footer (date, address), which it otherwise adds. */
+@page {
+  size: A4;
+  margin: 12mm;
+}

@@ -500,6 +500,8 @@ Revisit if the shop ever sells something where being a customer is itself sensit
 
 **One dialog component for every form over the page.** `src/components/Modal.tsx` wraps the browser's `<dialog>` (focus kept inside, Esc closes, focus returns to the opening button, Esc blocked while a request runs) and its styles carry the form layout, so the action dialogs and the edit form look and behave the same.
 
+**The packing slip is a print view, not a generated PDF.** `/porudzbine/SR-…/stampa` shows the sheet (what to pack with a box to tick, where it goes, the shipping method, the customer's note) and "Štampaj" opens the browser's print dialog, where "Save as PDF" also works. It uses the order the page already loads, so the backend didn't change and there's no PDF library to keep up to date. Its only amount is what the courier collects ("Naplatiti"); prices are on the fiscal receipt in the box. A quantity above one is printed larger, since it's the line most easily missed. When printing, the panel hides its menu and top bar (any page prints as just its content) and `@page` sets A4 with 12 mm margins; the browser may still add its own header and footer if the person leaves that on in the print dialog. Printing several orders at once is left for later.
+
 ## Deployment notes
 
 - Deploy only a commit with a green CI check (the repository's Actions tab).
