@@ -10,3 +10,20 @@ body {
   font-family: system-ui, sans-serif;
   line-height: 1.5;
 }
+
+/* Just enough to make the step-2 screens readable. */
+.screen {
+  max-width: 28rem;
+  margin: 4rem auto;
+  padding: 0 1rem;
+}
+
+.form {
+  display: grid;
+  gap: 1rem;
+}
+
+.form label {
+  display: grid;
+  gap: 0.25rem;
+}
