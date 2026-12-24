@@ -39,6 +39,7 @@ from .staff_serializers import (
     ReorderImagesSerializer,
     StaffImageSerializer,
     UploadSignatureSerializer,
+    ReorderCollectionsSerializer,
     SetCollectionProductsSerializer,
     StaffCollectionProductSerializer,
     StaffCollectionSerializer,
@@ -398,7 +399,8 @@ class StaffCollectionViewSet(viewsets.ModelViewSet):
     serializer_class = StaffCollectionSerializer
     pagination_class = None
     http_method_names = ["get", "post", "patch", "delete"]
-    queryset = Collection.objects.annotate(product_count=Count("items"))
+    # order_by explicitly: Meta.ordering is ignored once annotate() groups the rows.
+    queryset = Collection.objects.annotate(product_count=Count("items")).order_by("sort_order", "name")
 
     @extend_schema(methods=["GET"], request=None, responses=StaffCollectionProductSerializer(many=True))
     @extend_schema(methods=["POST"], request=SetCollectionProductsSerializer,
@@ -423,5 +425,41 @@ class StaffCollectionViewSet(viewsets.ModelViewSet):
                     for position, pid in enumerate(ids)
                 )
 
-        items = CollectionProduct.objects.filter(collection=collection).select_related("product")
+        items = (
+            CollectionProduct.objects.filter(collection=collection)
+            .select_related("product")
+            .prefetch_related(
+                # Each product's main photo, all in one query (as in the product list).
+                Prefetch(
+                    "product__images",
+                    queryset=ProductImage.objects.order_by("sort_order", "created_at")[:1],
+                    to_attr="primary_images",
+                )
+            )
+        )
         return Response(StaffCollectionProductSerializer(items, many=True).data)
+
+    @extend_schema(request=ReorderCollectionsSerializer, responses=StaffCollectionSerializer(many=True))
+    @action(detail=False, methods=["post"],
+            permission_classes=[IsAdminUser, require_perm("catalog.change_collection")])
+    def reorder(self, request):
+        """Set the order of all collections: it decides which ones the shop's home page shows."""
+        serializer = ReorderCollectionsSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        ids = serializer.validated_data["collection_ids"]
+
+        # One transaction: either every collection gets its new number, or none does.
+        with transaction.atomic():
+            collections = {collection.pk: collection for collection in Collection.objects.filter(pk__in=ids)}
+            if len(collections) != len(ids):
+                # One was deleted after the check above: someone else is editing collections.
+                return Response(
+                    {"collection_ids": ["Send every collection exactly once, in the new order."]},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            for position, collection_id in enumerate(ids):
+                collections[collection_id].sort_order = position
+            Collection.objects.bulk_update(collections.values(), ["sort_order"])
+
+        # The whole list, like GET, so the dashboard can replace what it has.
+        return Response(StaffCollectionSerializer(self.get_queryset(), many=True).data)

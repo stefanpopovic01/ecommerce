@@ -1249,6 +1249,30 @@ paths:
                 items:
                   $ref: '#/components/schemas/StaffCollectionProduct'
           description: ''
+  /api/staff/collections/reorder/:
+    post:
+      operationId: staff_collections_reorder_create
+      description: 'Set the order of all collections: it decides which ones the shop''s
+        home page shows.'
+      tags:
+      - staff
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReorderCollections'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/StaffCollection'
+          description: ''
   /api/staff/discount-codes/:
     get:
       operationId: staff_discount_codes_list
@@ -5472,6 +5496,17 @@ components:
       required:
       - category_ids
       - parent
+    ReorderCollections:
+      type: object
+      properties:
+        collection_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          description: Every collection, in the new order.
+      required:
+      - collection_ids
     ReorderImages:
       type: object
       properties:
@@ -5773,7 +5808,7 @@ components:
       properties:
         product:
           allOf:
-          - $ref: '#/components/schemas/StaffProductRef'
+          - $ref: '#/components/schemas/StaffCollectionProductRef'
           readOnly: true
         sort_order:
           type: integer
@@ -5781,6 +5816,34 @@ components:
           minimum: 0
       required:
       - product
+    StaffCollectionProductRef:
+      type: object
+      description: |-
+        A product as a collection lists it: enough to show it, and its status, since the shop
+        shows only active products, so a draft in a collection stays out of sight.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+          maxLength: 255
+        slug:
+          type: string
+          maxLength: 128
+          pattern: ^[-a-zA-Z0-9_]+$
+        status:
+          $ref: '#/components/schemas/ProductStatusEnum'
+        image:
+          type: string
+          nullable: true
+          readOnly: true
+      required:
+      - id
+      - image
+      - name
+      - slug
     StaffDiscountCode:
       type: object
       properties:

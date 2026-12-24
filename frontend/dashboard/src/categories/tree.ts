@@ -37,13 +37,3 @@ export function lastSortOrder(categories: Category[], parent: string | null) {
   const siblings = categories.filter((category) => (category.parent ?? null) === parent);
   return siblings.length === 0 ? 0 : Math.max(...siblings.map((category) => category.sort_order ?? 0)) + 1;
 }
-
-/** The level's ids with one moved a step up (-1) or down (+1). */
-export function moved(ids: string[], id: string, step: -1 | 1) {
-  const from = ids.indexOf(id);
-  const to = from + step;
-  if (from < 0 || to < 0 || to >= ids.length) return ids;
-  const next = [...ids];
-  [next[from], next[to]] = [next[to], next[from]];
-  return next;
-}

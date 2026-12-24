@@ -764,6 +764,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/staff/collections/reorder/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Set the order of all collections: it decides which ones the shop's home page shows. */
+        post: operations["staff_collections_reorder_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/staff/discount-codes/": {
         parameters: {
             query?: never;
@@ -2826,6 +2843,10 @@ export interface components {
             /** @description Every category at that level, in the new order. */
             category_ids: string[];
         };
+        ReorderCollections: {
+            /** @description Every collection, in the new order. */
+            collection_ids: string[];
+        };
         ReorderImages: {
             /** Format: uuid */
             product: string;
@@ -2948,8 +2969,20 @@ export interface components {
         };
         /** @description One product in a collection, in order. */
         StaffCollectionProduct: {
-            readonly product: components["schemas"]["StaffProductRef"];
+            readonly product: components["schemas"]["StaffCollectionProductRef"];
             sort_order?: number;
+        };
+        /**
+         * @description A product as a collection lists it: enough to show it, and its status, since the shop
+         *     shows only active products, so a draft in a collection stays out of sight.
+         */
+        StaffCollectionProductRef: {
+            /** Format: uuid */
+            readonly id: string;
+            name: string;
+            slug: string;
+            status?: components["schemas"]["ProductStatusEnum"];
+            readonly image: string | null;
         };
         StaffDiscountCode: {
             /** Format: uuid */
@@ -4641,6 +4674,29 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StaffCollectionProduct"][];
+                };
+            };
+        };
+    };
+    staff_collections_reorder_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReorderCollections"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffCollection"][];
                 };
             };
         };

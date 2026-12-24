@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties } from "react";
+import { useState, type CSSProperties } from "react";
 import { Link } from "react-router";
 
 import { useCan } from "../auth/staff";
@@ -7,6 +7,8 @@ import { PageHeader } from "../components/PageHeader";
 import { ApiError } from "../lib/api/query";
 import { formatProductCount } from "../lib/format";
 import { thumbnailUrl } from "../lib/image";
+import { moved } from "../lib/order";
+import { useMoveFocus } from "../lib/useMoveFocus";
 import type { Category } from "../products/categories";
 import productStyles from "../products/ProductPage.module.css";
 import { useCategories } from "../products/queries";
@@ -15,7 +17,7 @@ import styles from "./CategoriesPage.module.css";
 import { CategoryDialog } from "./CategoryDialog";
 import { DeleteCategoryDialog } from "./DeleteCategoryDialog";
 import { useReorderCategories } from "./queries";
-import { childrenByParent, moved } from "./tree";
+import { childrenByParent } from "./tree";
 
 const THUMB_SIZE = 40;
 
@@ -32,23 +34,13 @@ export function CategoriesPage() {
   const can = useCan();
   const categories = useCategories();
   const reorder = useReorderCategories();
+  const focusMoved = useMoveFocus(categories.data);
   const [dialog, setDialog] = useState<OpenDialog>(null);
   const [message, setMessage] = useState("");
-  /** The move button to focus once the list is in its new order. */
-  const [focusMove, setFocusMove] = useState<{ id: string; step: Step } | null>(null);
 
   const all = categories.data ?? [];
   const levels = childrenByParent(all);
   const opened = dialog && dialog.kind !== "new" ? all.find((category) => category.id === dialog.id) : undefined;
-
-  // The moved row is re-placed in the page, which takes focus off its button: put it back,
-  // on the other arrow if this one is now disabled (the row reached the top or bottom).
-  useEffect(() => {
-    if (!focusMove) return;
-    const button = document.querySelector<HTMLButtonElement>(`[data-move="${focusMove.id}:${focusMove.step}"]`);
-    const other = document.querySelector<HTMLButtonElement>(`[data-move="${focusMove.id}:${-focusMove.step}"]`);
-    (button && !button.disabled ? button : other)?.focus();
-  }, [focusMove, categories.data]);
 
   function move(category: Category, siblings: Category[], step: Step) {
     const ids = siblings.map((sibling) => sibling.id);
@@ -57,7 +49,7 @@ export function CategoriesPage() {
       { parent: category.parent ?? null, category_ids: moved(ids, category.id, step) },
       {
         onSuccess: () => {
-          setFocusMove({ id: category.id, step });
+          focusMoved(category.id, step);
           setMessage(`„${category.name}” je pomerena ${step < 0 ? "gore" : "dole"}.`);
         },
       },

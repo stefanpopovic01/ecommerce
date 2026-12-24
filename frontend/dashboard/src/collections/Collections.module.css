@@ -1,0 +1,313 @@
+/* The collection list and one collection's page. Panels, the summary line and the result
+   message come from the product page (ProductPage.module.css). */
+
+.note {
+  margin: calc(-1 * var(--space-3)) 0 var(--space-4);
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+
+.inlineError {
+  margin: calc(-1 * var(--space-2)) 0 var(--space-5);
+}
+
+.muted {
+  color: var(--color-muted);
+}
+
+/* --- The list ---------------------------------------------------------------------- */
+
+.list {
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  list-style: none;
+}
+
+/* Name | marks | products | arrows. */
+.collectionRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 8rem 4.5rem;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--color-border);
+}
+
+.collectionRow:first-child {
+  border-top: 0;
+}
+
+.collectionRow:hover {
+  background: var(--color-surface-hover);
+}
+
+.name {
+  display: grid;
+  min-width: 0;
+}
+
+.nameLink {
+  color: var(--color-text);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.nameLink:hover {
+  color: var(--color-accent);
+  text-decoration: underline;
+}
+
+.slug {
+  overflow: hidden;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.marks {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: end;
+  gap: var(--space-2);
+}
+
+.count {
+  font-size: var(--text-sm);
+}
+
+.moves {
+  display: flex;
+  gap: var(--space-1);
+}
+
+.moves button,
+.itemMoves button {
+  min-width: 2rem;
+  justify-content: center;
+}
+
+/* Small labels: shown or hidden, and the home page. */
+.mark {
+  padding: 0.125rem var(--space-2);
+  border-radius: 999px;
+  background: var(--status-cancelled-bg);
+  color: var(--status-cancelled);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.active {
+  background: var(--status-delivered-bg);
+  color: var(--status-delivered);
+}
+
+.home {
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+}
+
+/* Marked for the home page but not on it: a warning, so it gets noticed. */
+.homeMissed {
+  background: var(--status-pending-bg);
+  color: var(--status-pending);
+  white-space: normal;
+}
+
+@media (max-width: 40rem) {
+  .collectionRow {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--space-2) var(--space-3);
+  }
+
+  .name {
+    grid-column: 1 / -1;
+  }
+
+  .marks {
+    grid-column: 1 / -1;
+    justify-content: start;
+  }
+
+  .moves {
+    grid-row: 3;
+    grid-column: 2;
+  }
+
+  .count {
+    grid-row: 3;
+  }
+}
+
+/* --- One collection's products, and search results -------------------------------- */
+
+.focusHeading:focus {
+  outline: none; /* reached only by a script after a removal, never by Tab */
+}
+
+.items {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+  border-top: 1px solid var(--color-border);
+}
+
+.item:first-child {
+  border-top: 0;
+}
+
+.product {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.thumb {
+  flex: none;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: var(--radius);
+  background: var(--color-surface-hover);
+  object-fit: cover;
+  color: transparent; /* a broken picture's alt text mustn't show */
+}
+
+.productText {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.productLink {
+  color: var(--color-text);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.productLink:hover {
+  color: var(--color-accent);
+  text-decoration: underline;
+}
+
+.hiddenNote {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--status-pending);
+  font-size: var(--text-sm);
+}
+
+.itemActions {
+  display: flex;
+  flex: none;
+  gap: var(--space-2);
+}
+
+.itemMoves {
+  display: flex;
+  gap: var(--space-1);
+}
+
+/* An added product's button stays focusable (aria-disabled), but looks inactive. */
+.itemActions button[aria-disabled="true"] {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.stale {
+  opacity: 0.6;
+}
+
+.search {
+  display: flex;
+  align-items: end;
+  gap: var(--space-2);
+}
+
+.search .field,
+.search label {
+  flex: 1;
+}
+
+@media (max-width: 40rem) {
+  .item {
+    flex-wrap: wrap;
+  }
+
+  .itemActions {
+    width: 100%;
+    padding-left: 3.25rem; /* under the name, past the photo */
+  }
+}
+
+/* --- Dialog ------------------------------------------------------------------------ */
+
+.warning {
+  margin: calc(-1 * var(--space-2)) 0 0;
+  padding: var(--space-3);
+  border-radius: var(--radius);
+  background: var(--status-pending-bg);
+  color: var(--status-pending);
+  font-size: var(--text-sm);
+}
+
+/* --- Loading ----------------------------------------------------------------------- */
+
+.skeleton {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+}
+
+.skeleton .skeletonRow {
+  padding: var(--space-4);
+  border-top: 1px solid var(--color-border);
+}
+
+.skeleton .skeletonRow:first-child {
+  border-top: 0;
+}
+
+.itemsSkeleton {
+  display: grid;
+}
+
+.skeletonRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-2) 0;
+}
+
+.skeletonRow span {
+  height: 0.875rem;
+  border-radius: var(--radius);
+  background: var(--color-skeleton);
+  animation: pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.5;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeletonRow span {
+    animation: none;
+  }
+}

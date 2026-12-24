@@ -523,9 +523,23 @@ class StaffCollectionSerializer(serializers.ModelSerializer):
         return getattr(obj, "product_count", 0)
 
 
+class StaffCollectionProductRefSerializer(serializers.ModelSerializer):
+    """A product as a collection lists it: enough to show it, and its status, since the shop
+    shows only active products, so a draft in a collection stays out of sight."""
+    image = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Product
+        fields = ["id", "name", "slug", "status", "image"]
+
+    def get_image(self, obj) -> str | None:
+        images = getattr(obj, "primary_images", [])
+        return images[0].image.public_id if images and images[0].image else None
+
+
 class StaffCollectionProductSerializer(serializers.ModelSerializer):
     """One product in a collection, in order."""
-    product = StaffProductRefSerializer(read_only=True)
+    product = StaffCollectionProductRefSerializer(read_only=True)
 
     class Meta:
         model = CollectionProduct
@@ -545,4 +559,18 @@ class SetCollectionProductsSerializer(serializers.Serializer):
         missing = [str(i) for i in ids if i not in found]
         if missing:
             raise serializers.ValidationError(f"Unknown products: {', '.join(missing)}")
+        return ids
+
+class ReorderCollectionsSerializer(serializers.Serializer):
+    collection_ids = serializers.ListField(
+        child=serializers.UUIDField(), allow_empty=False,
+        help_text="Every collection, in the new order.",
+    )
+
+    def validate_collection_ids(self, ids):
+        # All of them, each once: a partial list would leave the rest with old numbers
+        # that could tie with the new ones.
+        current = set(Collection.objects.values_list("id", flat=True))
+        if len(ids) != len(set(ids)) or set(ids) != current:
+            raise serializers.ValidationError("Send every collection exactly once, in the new order.")
         return ids

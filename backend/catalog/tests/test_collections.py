@@ -10,7 +10,7 @@ import pytest
 from django.contrib.auth.models import Permission
 from rest_framework.test import APIClient
 
-from catalog.models import Collection, CollectionProduct, Product
+from catalog.models import Collection, CollectionProduct, Product, ProductImage
 from catalog.services import create_product
 
 pytestmark = pytest.mark.django_db
@@ -210,3 +210,60 @@ def test_change_permission_without_add_can_set_products(staff_with, summer):
     majica = str(Product.objects.get(slug="majica").pk)
     assert client.post(f"{STAFF_URL}{summer.pk}/products/", {"product_ids": [majica]},
                        format="json").status_code == 200
+
+def test_staff_products_show_status_and_main_photo(manager, summer):
+    haljina = Product.objects.get(slug="haljina")
+    ProductImage.objects.create(product=haljina, image="products/haljina-2", sort_order=1)
+    ProductImage.objects.create(product=haljina, image="products/haljina-1", sort_order=0)
+
+    data = {i["product"]["slug"]: i["product"] for i in manager.get(f"{STAFF_URL}{summer.pk}/products/").data}
+
+    assert data["haljina"]["image"] == "products/haljina-1"     # the first by position
+    assert data["sesir"]["image"] is None
+    assert data["haljina"]["status"] == "active"
+    assert data["skriveno"]["status"] == "draft"                # the panel marks it: the shop won't show it
+
+
+def test_staff_products_query_count(manager, summer, django_assert_num_queries):
+    # Three more products in the collection: the count must not grow with them.
+    for position, slug in enumerate(["torba", "kais", "sal"], start=10):
+        CollectionProduct.objects.create(collection=summer, product=product(slug), sort_order=position)
+    for p in Product.objects.all():
+        ProductImage.objects.create(product=p, image=f"products/{p.slug}", sort_order=0)
+    # Login and permission checks, the collection, the items with their products, the photos.
+    with django_assert_num_queries(6):
+        manager.get(f"{STAFF_URL}{summer.pk}/products/")
+
+
+# --- Staff: order -----------------------------------------------------------
+
+REORDER = f"{STAFF_URL}reorder/"
+
+
+@pytest.fixture
+def three():
+    return [Collection.objects.create(name=name, slug=name.lower(), sort_order=0) for name in ["A", "B", "C"]]
+
+
+def test_reorder_needs_change_permission(staff_with, three):
+    viewer = staff_with("view_collection", "add_collection")
+    body = {"collection_ids": [str(c.pk) for c in three]}
+    assert viewer.post(REORDER, body, format="json").status_code == 403
+
+
+def test_reorder_renumbers_even_equal_numbers(manager, three):
+    a, b, c = three
+    response = manager.post(REORDER, {"collection_ids": [str(c.pk), str(a.pk), str(b.pk)]}, format="json")
+    assert response.status_code == 200
+    assert [item["name"] for item in response.data] == ["C", "A", "B"]
+    for collection in three:
+        collection.refresh_from_db()
+    assert [a.sort_order, b.sort_order, c.sort_order] == [1, 2, 0]
+
+
+def test_reorder_must_send_every_collection_once(manager, three):
+    a, b, c = three
+    assert manager.post(REORDER, {"collection_ids": [str(a.pk), str(b.pk)]}, format="json").status_code == 400
+    duplicate = {"collection_ids": [str(a.pk), str(b.pk), str(c.pk), str(a.pk)]}
+    assert manager.post(REORDER, duplicate, format="json").status_code == 400
+    assert set(Collection.objects.values_list("sort_order", flat=True)) == {0}   # nothing changed

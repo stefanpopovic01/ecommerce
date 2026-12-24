@@ -556,6 +556,12 @@ On phones the table becomes one card per row. The product page's card layout pla
 
 The dialog leaves the category itself and its subcategories out of the parent choices, so it never offers a move the API would refuse (the API still checks). A picked picture is uploaded to Cloudinary only on "Sačuvaj", so closing the dialog doesn't leave an unused file there; if saving then fails, trying again reuses the uploaded file. Picking a picture needs the photo upload permission (`add_productimage`), since it uses the same signature. A category with products or subcategories can't be deleted: instead of a disabled button, the delete dialog says what to move first and links to its products. The API refuses it too, so a product never silently loses its category.
 
+**Collections have a list for their order and a page each for their products.** `/kolekcije` lists them in the shop's order, which decides the home page: it shows the first three active collections marked "Na početnoj". The list says which ones really make it there; a marked one that doesn't fit, or is hidden, says so instead of looking like it's on the home page. Order is changed with ↑↓ through `POST /api/staff/collections/reorder/`, all collections in one request and one transaction, for the same reasons as categories. A new collection is active and off the home page by default, goes last, and opens its own page, since adding products is the next step.
+
+`/kolekcije/:id` shows the collection's products in order, with their status: the shop shows only active products, so a draft in a collection is marked "Ne vidi se u prodavnici" rather than silently missing. Products are added from a search (the product list's own), moved and removed one action at a time, and each action sends the whole list in order to `POST {id}/products/`, which replaces it in one transaction. If two people change the same collection's products at the same moment, the later save wins; for a shop with a few staff that's acceptable, and simpler than tracking versions. Deleting a collection keeps its products. Only Katalog and Administrator can see collections at all; Magacin and Podrška don't have `view_collection`.
+
+The staff collection list had no reliable order before this: `Meta.ordering` is ignored once `annotate()` groups the rows (Django 3.1+), so the viewset now orders explicitly. The public list has no annotation, so its order was always right.
+
 ## Deployment notes
 
 - Deploy only a commit with a green CI check (the repository's Actions tab).
