@@ -167,15 +167,22 @@ class VariantInputSerializer(serializers.Serializer):
         return attrs
 
 
-def check_can_set_stock(request, stock):
+STARTING_STOCK_NEEDS_PERMISSION = (
+    "Starting stock needs the permission to change inventory. Leave it at 0 and receive the goods instead."
+)
+
+
+def may_set_stock(request):
     """
     Starting stock goes on the shelf like a delivery, so it needs the same permission as
     receiving goods. Without it, a catalog-only role could add stock just by creating a variant.
     """
-    if stock > 0 and not request.user.has_perm("catalog.change_inventory"):
-        raise serializers.ValidationError(
-            "Starting stock needs the permission to change inventory. Leave it at 0 and receive the goods instead."
-        )
+    return request.user.has_perm("catalog.change_inventory")
+
+
+def check_can_set_stock(request, stock):
+    if stock > 0 and not may_set_stock(request):
+        raise serializers.ValidationError(STARTING_STOCK_NEEDS_PERMISSION)
 
 
 def check_can_be_active(status, has_active_variant):
@@ -196,13 +203,30 @@ class StaffProductCreateSerializer(serializers.ModelSerializer):
                   "meta_title", "meta_description", "variants"]
 
     def validate_variants(self, variants):
+        """
+        A problem with one variant is reported on that variant, by its position in the list:
+        {"variants": {1: {"sku": ["..."]}}} (only the variants with errors). That's the shape
+        DRF itself uses for a variant's own errors (a negative price), so a form reads both
+        the same way and can mark the exact input.
+        """
         skus = [v["sku"] for v in variants]
-        if len(skus) != len(set(skus)):
-            raise serializers.ValidationError("The same SKU appears more than once.")
-        taken = list(ProductVariant.objects.filter(sku__in=skus).values_list("sku", flat=True))
-        if taken:
-            raise serializers.ValidationError(f"SKU already used by another product: {', '.join(sorted(taken))}")
-        check_can_set_stock(self.context["request"], max(v["stock"] for v in variants))
+        taken = set(ProductVariant.objects.filter(sku__in=skus).values_list("sku", flat=True))
+        stock_allowed = may_set_stock(self.context["request"])
+
+        errors = {}
+        for index, variant in enumerate(variants):
+            error = {}
+            if variant["sku"] in taken:
+                error["sku"] = ["This SKU is already used by another product."]
+            elif variant["sku"] in skus[:index]:
+                error["sku"] = ["The same SKU appears earlier in this list."]
+            if variant["stock"] > 0 and not stock_allowed:
+                error["stock"] = [STARTING_STOCK_NEEDS_PERMISSION]
+            if error:
+                errors[index] = error
+
+        if errors:
+            raise serializers.ValidationError(errors)
         return variants
 
     def validate(self, attrs):

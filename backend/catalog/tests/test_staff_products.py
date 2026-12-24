@@ -192,7 +192,9 @@ def test_catalog_only_staff_cannot_create_with_starting_stock(staff_with, shop):
     client = staff_with("view_product", "add_product", "change_product")
     response = client.post(URL, new_product(), format="json")      # DUKS-M has 10
     assert response.status_code == 400
-    assert "variants" in response.data
+    # On the variant that has stock (by its position); the other one has no error.
+    assert response.data["variants"].keys() == {0}
+    assert set(response.data["variants"][0]) == {"stock"}
     assert not Product.objects.filter(slug="duks").exists()
 
 
@@ -220,14 +222,28 @@ def test_create_requires_at_least_one_variant(manager, shop):
 
 def test_create_rejects_duplicate_sku_in_request(manager, shop):
     variants = [{"sku": "X-1", "price": "100.00"}, {"sku": "X-1", "price": "100.00"}]
-    assert manager.post(URL, new_product(variants=variants), format="json").status_code == 400
+    response = manager.post(URL, new_product(variants=variants), format="json")
+    assert response.status_code == 400
+    assert response.data["variants"].keys() == {1}             # the first one is fine
+    assert set(response.data["variants"][1]) == {"sku"}        # the repeat is marked
 
 
 def test_create_rejects_sku_used_by_another_product(manager, shop):
-    response = manager.post(URL, new_product(variants=[{"sku": "BM-S", "price": "100.00"}]), format="json")
+    variants = [{"sku": "NEW-1", "price": "100.00"}, {"sku": "BM-S", "price": "100.00"}]
+    response = manager.post(URL, new_product(variants=variants), format="json")
     assert response.status_code == 400
-    assert "BM-S" in str(response.data["variants"])
+    assert response.data["variants"].keys() == {1}
+    assert "already used" in str(response.data["variants"][1]["sku"])
     assert not Product.objects.filter(slug="duks").exists()
+
+
+def test_create_reports_a_variants_own_field_errors_on_that_variant(manager, shop):
+    variants = [{"sku": "X-1", "price": "100.00"}, {"sku": "X-2", "price": "100.00", "compare_at_price": "90.00"}]
+    response = manager.post(URL, new_product(variants=variants), format="json")
+    assert response.status_code == 400
+    # DRF's own shape, which ours follows: only the variant with the error, by position.
+    assert response.data["variants"].keys() == {1}
+    assert set(response.data["variants"][1]) == {"compare_at_price"}
 
 
 def test_create_rejects_duplicate_slug(manager, shop):

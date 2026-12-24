@@ -526,6 +526,10 @@ The limit for "running out" (`Inventory.low_stock_threshold`, default 5) is chan
 
 Variants are added and edited in a dialog on the product page (Katalog and Administrator). Like the product form, editing sends only the fields that changed. The panel checks that the original price is higher than the price before sending; the API checks it too, and is the only one to check whether a variant is the last active one of an active product, because only it knows the current state. Changing a SKU is safe for past orders: each order line keeps its own copy.
 
+**A new product is made with its variants in one request, and starts as a draft.** `/proizvodi/novi` (for `catalog.add_product`: Katalog and Administrator; the route checks it too) uses the same `ProductForm` as editing, plus a "Varijante" section with at least one variant. `POST /api/staff/products/` creates the product and all its variants in one transaction, so a refused variant never leaves a half-made product behind. The status starts at "Nacrt": a product without photos or a description shouldn't appear in the shop the moment it's saved. The address is filled in from the name as it's typed ("Noćni serum 0,3%" becomes `nocni-serum-0-3`; đ becomes dj, other accents are dropped) until someone edits it by hand; after that the form leaves it alone. The API still checks that it's free.
+
+The API reports a variant's errors on that variant: `{"variants": {"1": {"sku": [...]}}}`, keyed by the variant's place in the list and listing only the variants with problems. This is the shape DRF 3.18 itself uses for errors inside a list, so our own checks (a SKU another product has, the same SKU twice, starting stock without the permission) give the same shape as DRF's field checks (a price that's not a number). The panel marks the field on the right variant. Because the errors point at places in the list, removing a variant clears them: after the removal, "variant 2" would be a different one. The panel also catches the same SKU twice in the form before sending.
+
 ## Deployment notes
 
 - Deploy only a commit with a green CI check (the repository's Actions tab).

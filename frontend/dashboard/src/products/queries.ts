@@ -84,6 +84,29 @@ export function useUpdateProduct(productId: string) {
   });
 }
 
+export type NewProduct = components["schemas"]["StaffProductCreate"];
+
+/**
+ * A new product with its variants, in one request: the API makes them all or none. Its
+ * answer is the full product, so the page it opens on shows without loading again.
+ */
+export function useCreateProduct() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (product: NewProduct) => {
+      const { data, error, response } = await api.POST("/api/staff/products/", { body: product });
+      if (!data) throw new ApiError(response.status, error);
+      return data;
+    },
+    onSuccess: (product) => {
+      queryClient.setQueryData(["products", "detail", product.id], product);
+      void queryClient.invalidateQueries({ queryKey: ["products", "list"] });
+      void queryClient.invalidateQueries({ queryKey: ["stock", "low"] }); // a new variant can start low
+    },
+  });
+}
+
 /**
  * Receiving goods or correcting the count. Both answer with the updated variant, which
  * replaces the old one in the product already on screen: no second request. The lists

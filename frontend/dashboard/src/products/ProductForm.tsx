@@ -7,7 +7,7 @@ import { categoryOptions, type Category } from "./categories";
 import { STATUS_LABELS, type ProductStatus } from "./labels";
 import styles from "./ProductForm.module.css";
 import { AttributesEditor } from "./AttributesEditor";
-import { checkAttributes, toApi, type ProductFormValues } from "./productValues";
+import { checkAttributes, slugify, toApi, type ProductFormValues } from "./productValues";
 
 // Google shows about this much of a result's title and description; longer text gets cut.
 const TITLE_SHOWN = 60;
@@ -21,9 +21,9 @@ const STATUS_HINTS: Record<ProductStatus, string> = {
 };
 
 /**
- * The product's own fields, for editing now and for a new product later (5c-3). The page
- * around it decides what saving means; the form checks what it can before sending, and
- * shows in Serbian what the API refused.
+ * The product's own fields, for editing a product and for a new one. The page around it
+ * decides what saving means; the form checks what it can before sending, and shows in
+ * Serbian what the API refused.
  */
 export function ProductForm({
   initial,
@@ -33,6 +33,10 @@ export function ProductForm({
   error,
   cancelTo,
   cancelState,
+  autoSlug = false,
+  extraDirty = false,
+  extraCheck,
+  children,
 }: {
   initial: ProductFormValues;
   /** Loaded before the form shows: a <select> whose options arrive later keeps showing the first one. */
@@ -42,12 +46,21 @@ export function ProductForm({
   error: Error | null;
   cancelTo: To;
   cancelState?: unknown;
+  /** A new product: the address follows the name until it's edited by hand. */
+  autoSlug?: boolean;
+  /** Unsaved changes outside the form (the new product's variants), for the leaving warning. */
+  extraDirty?: boolean;
+  /** The page's own checks, run with the form's so every problem shows at once. False stops saving. */
+  extraCheck?: () => boolean;
+  /** More sections in the main column, after "Osnovno". */
+  children?: ReactNode;
 }) {
   const [values, setValues] = useState(initial);
+  const [slugTouched, setSlugTouched] = useState(false);
   const [rowErrors, setRowErrors] = useState<Record<number, string>>({});
   const fromApi = fieldErrors(error);
   const dirty = JSON.stringify(toApi(values)) !== JSON.stringify(toApi(initial));
-  useWarnBeforeLeaving(dirty && !pending);
+  useWarnBeforeLeaving((dirty || extraDirty) && !pending);
 
   function set<K extends keyof ProductFormValues>(key: K, value: ProductFormValues[K]) {
     setValues((old) => ({ ...old, [key]: value }));
@@ -57,7 +70,8 @@ export function ProductForm({
     event.preventDefault();
     const errors = checkAttributes(values.attributes);
     setRowErrors(errors);
-    if (Object.keys(errors).length > 0) return;
+    const extraOk = extraCheck ? extraCheck() : true;
+    if (Object.keys(errors).length > 0 || !extraOk) return;
     onSubmit(values);
   }
 
@@ -73,7 +87,10 @@ export function ProductForm({
                 id="product-name"
                 className="input"
                 value={values.name}
-                onChange={(event) => set("name", event.target.value)}
+                onChange={(event) => {
+                  const name = event.target.value;
+                  setValues((old) => ({ ...old, name, slug: autoSlug && !slugTouched ? slugify(name) : old.slug }));
+                }}
                 required
                 maxLength={255}
                 {...invalidProps("product-name", fromApi.name)}
@@ -90,6 +107,8 @@ export function ProductForm({
               />
             </Field>
           </Panel>
+
+          {children}
 
           <Panel title="Osobine">
             <p className={styles.hint}>
@@ -203,7 +222,10 @@ export function ProductForm({
                 id="product-slug"
                 className="input"
                 value={values.slug}
-                onChange={(event) => set("slug", event.target.value)}
+                onChange={(event) => {
+                  setSlugTouched(true);
+                  set("slug", event.target.value);
+                }}
                 required
                 maxLength={128}
                 // The same rule the storefront's links need; the API's own is looser (it allows capitals and _).
@@ -328,7 +350,7 @@ function fieldErrors(error: Error | null): Partial<Record<keyof ProductFormValue
 function formErrorMessage(error: Error) {
   if (error instanceof ApiError) {
     if (error.status === 400) return "Nije sačuvano. Proverite označena polja.";
-    if (error.status === 403) return "Vaša uloga ne dozvoljava izmenu proizvoda.";
+    if (error.status === 403) return "Vaša uloga ne dozvoljava ovu radnju.";
     if (error.status === 404) return "Ovaj proizvod više ne postoji.";
   }
   return "Nije sačuvano. Proverite vezu i pokušajte ponovo.";

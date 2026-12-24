@@ -1,6 +1,7 @@
 import type { FormEvent } from "react";
-import { Link, useSearchParams } from "react-router";
+import { Link, useLocation, useSearchParams } from "react-router";
 
+import { useCan } from "../auth/staff";
 import styles from "../components/ListPage.module.css";
 import { PageHeader } from "../components/PageHeader";
 import { ApiError } from "../lib/api/query";
@@ -19,6 +20,8 @@ export function ProductsPage() {
   const filters = readFilters(params);
   const products = useProducts(filters);
   const categories = useCategories();
+  const can = useCan();
+  const listSearch = useLocation().search; // so "← Proizvodi" on the new page comes back to these filters
 
   /** Change some filters; any change but the page itself goes back to page 1. */
   function update(changes: Partial<ProductFilters>) {
@@ -38,7 +41,13 @@ export function ProductsPage() {
 
   return (
     <>
-      <PageHeader title="Proizvodi" />
+      <PageHeader title="Proizvodi">
+        {can("catalog.add_product") && (
+          <Link to="novi" state={{ listSearch }} className="button button-primary">
+            Novi proizvod
+          </Link>
+        )}
+      </PageHeader>
 
       <nav aria-label="Status proizvoda" className={styles.tabs}>
         <Link to={tabHref(null)} className={styles.tab} aria-current={filters.status === null ? "page" : undefined}>
