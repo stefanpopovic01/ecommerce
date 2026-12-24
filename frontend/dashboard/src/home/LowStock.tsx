@@ -22,7 +22,7 @@ export function LowStock() {
       <div className={blocks.header}>
         <h2 id="stock-heading">Pri kraju</h2>
         {total > SHOWN && (
-          <Link to="/zalihe" className={blocks.link}>
+          <Link to="/zalihe?nivo=malo" className={blocks.link}>
             Sve zalihe ({total})
           </Link>
         )}

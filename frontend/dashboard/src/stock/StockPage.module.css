@@ -1,0 +1,85 @@
+/* The table, its cells and the stock marks come from the product page's variants table
+   (ProductPage.module.css), so the two read the same. Only what differs is here. */
+
+.note {
+  margin: calc(-1 * var(--space-3)) 0 var(--space-4);
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+
+.product {
+  color: var(--color-text);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.product:hover {
+  color: var(--color-accent);
+  text-decoration: underline;
+}
+
+.status {
+  margin-left: var(--space-2);
+}
+
+/* Phone: one block per variant. The product page's layout leaves a spot for the price,
+   which this table doesn't have, and finds the numbers by column position. Here they're
+   found by their label; "table" in the selector makes these win over those rules. */
+@media (max-width: 40rem) {
+  table.table tr {
+    grid-template-areas:
+      "variant variant variant"
+      "shelf reserved available"
+      "actions actions actions";
+  }
+
+  table.table td[data-label="Na polici"] {
+    grid-area: shelf;
+  }
+
+  table.table td[data-label="Rezervisano"] {
+    grid-area: reserved;
+  }
+
+  table.table td[data-label="Dostupno"] {
+    grid-area: available;
+  }
+
+  /* The fifth cell here is the buttons, which the product page's rules would put in "available". */
+  table.table td.actions {
+    grid-area: actions;
+  }
+}
+
+/* --- Loading ----------------------------------------------------------------------- */
+
+.skeleton {
+  border-top: 1px solid var(--color-border);
+}
+
+.skeletonRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  padding: var(--space-4) 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.skeletonRow span {
+  height: 0.875rem;
+  border-radius: var(--radius);
+  background: var(--color-skeleton);
+  animation: pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.5;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeletonRow span {
+    animation: none;
+  }
+}

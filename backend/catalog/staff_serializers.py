@@ -350,6 +350,23 @@ class StaffProductRefSerializer(serializers.ModelSerializer):
         fields = ["id", "name", "slug"]
 
 
+class StaffStockProductSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Product
+        fields = ["id", "name", "slug", "status"]
+
+
+class StaffStockRowSerializer(StaffVariantSerializer):
+    """
+    One row of the stock list: the variant exactly as the product page shows it (so the
+    same stock dialogs work with it), plus which product it belongs to.
+    """
+    product = StaffStockProductSerializer(read_only=True)
+
+    class Meta(StaffVariantSerializer.Meta):
+        fields = [*StaffVariantSerializer.Meta.fields, "product"]
+
+
 class LowStockSerializer(serializers.ModelSerializer):
     """A variant that's running out, for the dashboard's 'needs reordering' list."""
     product = StaffProductRefSerializer(read_only=True)

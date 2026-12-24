@@ -1318,6 +1318,30 @@ export interface paths {
         patch: operations["staff_shipping_methods_partial_update"];
         trace?: never;
     };
+    "/api/staff/stock/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Stock for the warehouse, one row per variant: active variants of active and draft
+         *     products (goods for a draft are received before it goes on sale). Inactive variants
+         *     and archived products are left out; they're still on their product page.
+         *
+         *     ?ordering=sku (default), product__name, available; a comma adds a tie-breaker
+         *     (available,sku: emptiest first).
+         */
+        get: operations["staff_stock_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/staff/stock/low/": {
         parameters: {
             query?: never;
@@ -2406,6 +2430,21 @@ export interface components {
             previous?: string | null;
             results: components["schemas"]["StaffProductList"][];
         };
+        PaginatedStaffStockRowList: {
+            /** @example 123 */
+            count: number;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=4
+             */
+            next?: string | null;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=2
+             */
+            previous?: string | null;
+            results: components["schemas"]["StaffStockRow"][];
+        };
         PaginatedStaffUserListList: {
             /** @example 123 */
             count: number;
@@ -3091,6 +3130,34 @@ export interface components {
             readonly created_at: string;
             /** Format: date-time */
             readonly updated_at: string;
+        };
+        StaffStockProduct: {
+            /** Format: uuid */
+            readonly id: string;
+            name: string;
+            slug: string;
+            status?: components["schemas"]["ProductStatusEnum"];
+        };
+        /**
+         * @description One row of the stock list: the variant exactly as the product page shows it (so the
+         *     same stock dialogs work with it), plus which product it belongs to.
+         */
+        StaffStockRow: {
+            /** Format: uuid */
+            readonly id: string;
+            sku: string;
+            /** Format: decimal */
+            price: string;
+            /** Format: decimal */
+            compare_at_price?: string | null;
+            attributes?: unknown;
+            weight_grams?: number | null;
+            is_active?: boolean;
+            readonly quantity: number;
+            readonly reserved_quantity: number;
+            readonly available: number;
+            readonly low_stock_threshold: number | null;
+            readonly product: components["schemas"]["StaffStockProduct"];
         };
         StaffUserDetail: {
             /** Format: uuid */
@@ -5596,6 +5663,36 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StaffShippingMethod"];
+                };
+            };
+        };
+    };
+    staff_stock_list: {
+        parameters: {
+            query?: {
+                /**
+                 * @description * `low` - low
+                 *     * `out` - out
+                 */
+                level?: "low" | "out";
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                search?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedStaffStockRowList"];
                 };
             };
         };

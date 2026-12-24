@@ -16,7 +16,7 @@ from rest_framework.response import Response
 
 from core.permissions import StrictModelPermissions, require_perm
 
-from .filters import StaffProductFilter
+from .filters import StaffProductFilter, StaffStockFilter
 from .inventory import InsufficientStock, adjust_stock, receive_stock
 from .models import Category, Collection, CollectionProduct, Product, ProductImage, ProductVariant, StockMovement
 from .staff_serializers import (
@@ -29,6 +29,7 @@ from .staff_serializers import (
     StaffVariantWriteSerializer,
     AdjustStockSerializer,
     LowStockSerializer,
+    StaffStockRowSerializer,
     ReceiveStockSerializer,
     StockMovementSerializer,
     ThresholdSerializer,
@@ -243,6 +244,31 @@ class StaffVariantViewSet(mixins.CreateModelMixin, mixins.RetrieveModelMixin,
         movements = StockMovement.objects.filter(variant=variant).select_related("created_by")
         page = self.paginate_queryset(movements)
         return self.get_paginated_response(StockMovementSerializer(page, many=True).data)
+
+
+class StaffStockListView(generics.ListAPIView):
+    """
+    Stock for the warehouse, one row per variant: active variants of active and draft
+    products (goods for a draft are received before it goes on sale). Inactive variants
+    and archived products are left out; they're still on their product page.
+
+    ?ordering=sku (default), product__name, available; a comma adds a tie-breaker
+    (available,sku: emptiest first).
+    """
+    permission_classes = [IsAdminUser, require_perm("catalog.view_inventory")]
+    serializer_class = StaffStockRowSerializer
+    filter_backends = [DjangoFilterBackend, OrderingFilter]
+    filterset_class = StaffStockFilter
+    ordering_fields = ["sku", "product__name", "available"]
+    ordering = ["sku"]
+
+    def get_queryset(self):
+        return (
+            ProductVariant.objects.filter(is_active=True)
+            .exclude(product__status=Product.Status.ARCHIVED)
+            .select_related("product", "inventory")
+            .annotate(available=F("inventory__quantity") - F("inventory__reserved_quantity"))
+        )
 
 
 class StaffLowStockView(generics.ListAPIView):

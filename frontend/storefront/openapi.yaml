@@ -2340,6 +2340,54 @@ paths:
               schema:
                 $ref: '#/components/schemas/StaffShippingMethod'
           description: ''
+  /api/staff/stock/:
+    get:
+      operationId: staff_stock_list
+      description: |-
+        Stock for the warehouse, one row per variant: active variants of active and draft
+        products (goods for a draft are received before it goes on sale). Inactive variants
+        and archived products are left out; they're still on their product page.
+
+        ?ordering=sku (default), product__name, available; a comma adds a tie-breaker
+        (available,sku: emptiest first).
+      parameters:
+      - in: query
+        name: level
+        schema:
+          type: string
+          enum:
+          - low
+          - out
+        description: |-
+          * `low` - low
+          * `out` - out
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - in: query
+        name: search
+        schema:
+          type: string
+      tags:
+      - staff
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedStaffStockRowList'
+          description: ''
   /api/staff/stock/low/:
     get:
       operationId: staff_stock_low_list
@@ -4579,6 +4627,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/StaffProductList'
+    PaginatedStaffStockRowList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/StaffStockRow'
     PaginatedStaffUserListList:
       type: object
       required:
@@ -6223,6 +6294,82 @@ components:
       - name
       - price
       - updated_at
+    StaffStockProduct:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+          maxLength: 255
+        slug:
+          type: string
+          maxLength: 128
+          pattern: ^[-a-zA-Z0-9_]+$
+        status:
+          $ref: '#/components/schemas/ProductStatusEnum'
+      required:
+      - id
+      - name
+      - slug
+    StaffStockRow:
+      type: object
+      description: |-
+        One row of the stock list: the variant exactly as the product page shows it (so the
+        same stock dialogs work with it), plus which product it belongs to.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        sku:
+          type: string
+          maxLength: 255
+        price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+        compare_at_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+          nullable: true
+        attributes: {}
+        weight_grams:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+          nullable: true
+        is_active:
+          type: boolean
+        quantity:
+          type: integer
+          readOnly: true
+        reserved_quantity:
+          type: integer
+          readOnly: true
+        available:
+          type: integer
+          readOnly: true
+        low_stock_threshold:
+          type: integer
+          nullable: true
+          readOnly: true
+        product:
+          allOf:
+          - $ref: '#/components/schemas/StaffStockProduct'
+          readOnly: true
+      required:
+      - available
+      - id
+      - low_stock_threshold
+      - price
+      - product
+      - quantity
+      - reserved_quantity
+      - sku
     StaffUserDetail:
       type: object
       properties:

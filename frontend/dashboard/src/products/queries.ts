@@ -79,7 +79,7 @@ export function useUpdateProduct(productId: string) {
     onSuccess: (product) => {
       queryClient.setQueryData(["products", "detail", productId], product);
       void queryClient.invalidateQueries({ queryKey: ["products", "list"] });
-      void queryClient.invalidateQueries({ queryKey: ["stock", "low"] }); // "Pri kraju" on the home page names the product
+      void queryClient.invalidateQueries({ queryKey: ["stock"] }); // the stock lists name the product
     },
   });
 }
@@ -102,7 +102,7 @@ export function useCreateProduct() {
     onSuccess: (product) => {
       queryClient.setQueryData(["products", "detail", product.id], product);
       void queryClient.invalidateQueries({ queryKey: ["products", "list"] });
-      void queryClient.invalidateQueries({ queryKey: ["stock", "low"] }); // a new variant can start low
+      void queryClient.invalidateQueries({ queryKey: ["stock"] }); // a new variant is a new stock row
     },
   });
 }
@@ -209,7 +209,7 @@ function putVariant(queryClient: QueryClient, productId: string, variant: Varian
     return { ...product, variants };
   });
   void queryClient.invalidateQueries({ queryKey: ["products", "list"] });
-  void queryClient.invalidateQueries({ queryKey: ["stock", "low"] });
+  void queryClient.invalidateQueries({ queryKey: ["stock"] }); // Zalihe, and "Pri kraju" on the home page
 }
 
 /** A variant's stock changes, newest first, one API page (25) at a time: "Učitaj još" asks for the next. */

@@ -6,6 +6,7 @@ from .staff_views import (
     StaffCollectionViewSet,
     StaffImageViewSet,
     StaffLowStockView,
+    StaffStockListView,
     StaffProductViewSet,
     StaffVariantViewSet,
 )
@@ -18,5 +19,6 @@ router.register("images", StaffImageViewSet, basename="staff-image")
 router.register("collections", StaffCollectionViewSet, basename="staff-collection")
 
 urlpatterns = [
+    path("stock/", StaffStockListView.as_view(), name="staff-stock"),
     path("stock/low/", StaffLowStockView.as_view(), name="staff-low-stock"),
 ] + router.urls

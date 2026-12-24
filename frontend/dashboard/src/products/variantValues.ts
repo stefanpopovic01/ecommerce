@@ -1,3 +1,5 @@
+import { variantText } from "../orders/details";
+
 import { attributeRows, attributesToApi, checkAttributes, type AttributeRow } from "./productValues";
 import type { Variant } from "./queries";
 
@@ -85,4 +87,9 @@ export function variantErrorMessages(errors: unknown): VariantProblems["fields"]
     if (field in known) messages[field as VariantField] = known[field as VariantField];
   }
   return messages;
+}
+
+/** "Zapremina: 30 ml", or the plain name for a product's only, attribute-less variant. */
+export function variantLabel(variant: Variant) {
+  return variantText(variant.attributes) || "Osnovna varijanta";
 }

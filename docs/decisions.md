@@ -542,6 +542,16 @@ The schema uses one type for requests and responses (drf-spectacular's `COMPONEN
 
 The browser test intercepts every request to `api.cloudinary.com`, and the test server runs with a fake `CLOUDINARY_URL`. So no test file reaches the client's account, and a test that deletes a photo can't delete a real file.
 
+**The stock page lists one row per variant, from its own endpoint.** `/zalihe` shows stock per variant, because that's where stock is kept. It reads from its own endpoint, `GET /api/staff/stock/`, which needs `view_inventory`, the same as seeing stock on the product page. It answers in one query plus the count (search by SKU or product name, ordering by SKU, product name or available quantity, pages of 25).
+
+What it lists: every active variant of draft and active products, so stock can be received before a product goes live. Archived products and inactive variants are left out; they can't be sold, and they're still reachable from the product page. The "Pri kraju" and "Rasprodato" tabs count only variants of active products, the same rule as the home page's low-stock list, so the two always show the same numbers. "Pri kraju" means available ≤ the variant's own low-stock limit, "Rasprodato" means available ≤ 0.
+
+The default order is by SKU; on the two level tabs it's emptiest first, since those tabs are for deciding what to order. The filters live in the address (`nivo`, `pretraga`, `redosled`, `strana`), so a filtered list can be bookmarked or linked, and the home page links straight to `/zalihe?nivo=malo`.
+
+The receive, count, limit and history dialogs are the product page's own, not copies, so the stock rules (one movement per change, a reason for every count) stay in one place. All stock queries share the cache key prefix `["stock"]`, and every stock change invalidates that prefix, so the home list, this page and the product page refresh together.
+
+On phones the table becomes one card per row. The product page's card layout places cells by position (`nth-child`), which put this page's buttons over "Dostupno", since this table has its own column order. This page places its cells by `data-label` and a class on the actions cell instead.
+
 ## Deployment notes
 
 - Deploy only a commit with a green CI check (the repository's Actions tab).

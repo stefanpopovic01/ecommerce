@@ -1,5 +1,5 @@
 import django_filters
-from django.db.models import Exists, OuterRef, Q, Subquery
+from django.db.models import Exists, F, OuterRef, Q, Subquery
 
 from .models import Category, CollectionProduct, Product, ProductVariant
 
@@ -112,3 +112,32 @@ class StaffProductFilter(django_filters.FilterSet):
         if value:
             return queryset.filter(available_stock__gt=0)
         return queryset.filter(Q(available_stock__lte=0) | Q(available_stock__isnull=True))
+
+class StaffStockFilter(django_filters.FilterSet):
+    """
+    Filters for the staff stock list (one row per variant):
+
+        ?search=MAJ-M            the SKU or the product's name contains the text
+        ?level=low               at or under its low-stock threshold (sold out included)
+        ?level=out               nothing left to sell
+
+    The levels count only what customers can buy (active variants of active products),
+    the same rule as the dashboard's "Pri kraju" list: a draft starts at 0 and would
+    otherwise fill the sold-out list. Works on StaffStockListView's queryset (`available`).
+    """
+
+    search = django_filters.CharFilter(method="filter_search")
+    level = django_filters.ChoiceFilter(choices=[("low", "low"), ("out", "out")], method="filter_level")
+
+    class Meta:
+        model = ProductVariant
+        fields = []
+
+    def filter_search(self, queryset, name, value):
+        return queryset.filter(Q(sku__icontains=value) | Q(product__name__icontains=value))
+
+    def filter_level(self, queryset, name, value):
+        on_sale = queryset.filter(product__status=Product.Status.ACTIVE)
+        if value == "low":
+            return on_sale.filter(available__lte=F("inventory__low_stock_threshold"))
+        return on_sale.filter(available__lte=0)

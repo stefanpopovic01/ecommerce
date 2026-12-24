@@ -5,17 +5,18 @@ import { useCan } from "../auth/staff";
 import { PageHeader } from "../components/PageHeader";
 import { ApiError } from "../lib/api/query";
 import { formatDateTime, formatMoney } from "../lib/format";
-import { variantText } from "../orders/details";
 
 import { stateText } from "./navigation";
 import styles from "./ProductPage.module.css";
 import { Photos } from "./Photos";
 import { ProductStatusBadge } from "./ProductStatusBadge";
-import { useProduct, type ProductDetail, type Variant } from "./queries";
+import { useProduct, type ProductDetail } from "./queries";
 import { StockDialog, type StockKind } from "./StockDialog";
+import { Available, Threshold } from "./StockCells";
 import { StockHistory } from "./StockHistory";
 import { ThresholdDialog } from "./ThresholdDialog";
 import { VariantDialog } from "./VariantDialog";
+import { variantLabel } from "./variantValues";
 
 /** One product: its variants and their stock, with receiving and counting, and a link to edit the rest. */
 export function ProductPage() {
@@ -45,11 +46,6 @@ function BackLink() {
       ← Proizvodi
     </Link>
   );
-}
-
-/** "Zapremina: 30 ml", or the plain name for a product's only, attribute-less variant. */
-function variantLabel(variant: Variant) {
-  return variantText(variant.attributes) || "Osnovna varijanta";
 }
 
 function ProductDetails({ product }: { product: ProductDetail }) {
@@ -303,36 +299,6 @@ function Variants({ product, onMessage }: { product: ProductDetail; onMessage: (
         />
       )}
     </Panel>
-  );
-}
-
-/** The sellable number, flagged when it's at or under the threshold where staff should reorder. */
-function Available({ variant }: { variant: Variant }) {
-  if (variant.available <= 0) return <span className={styles.soldOut}>Rasprodato</span>;
-  const low = variant.low_stock_threshold !== null && variant.available <= variant.low_stock_threshold;
-  return (
-    <span className={low ? styles.low : undefined}>
-      {variant.available}
-      {low && <span className={styles.lowLabel}> malo</span>}
-    </span>
-  );
-}
-
-/** "upozorenje na 5" under the number: a button for the warehouse, plain text for the rest. */
-function Threshold({ variant, onEdit }: { variant: Variant; onEdit?: () => void }) {
-  if (variant.low_stock_threshold === null) return null;
-  const text =
-    variant.low_stock_threshold === 0 ? "upozorenje kad nestane" : `upozorenje na ${variant.low_stock_threshold}`;
-  if (!onEdit) return <span className={styles.threshold}>{text}</span>;
-  return (
-    <button
-      type="button"
-      className={`${styles.threshold} ${styles.thresholdButton}`}
-      aria-label={`Promeni upozorenje za ${variant.sku} (sada ${variant.low_stock_threshold})`}
-      onClick={onEdit}
-    >
-      {text}
-    </button>
   );
 }
 
