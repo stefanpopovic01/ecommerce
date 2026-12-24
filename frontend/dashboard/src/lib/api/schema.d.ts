@@ -2591,6 +2591,8 @@ export interface components {
             is_active?: boolean;
             /** @description Uses that count: cancelled orders excluded. */
             readonly times_used?: number;
+            /** @description Used at least once, cancelled orders included: code, type and value are then fixed, and the code can't be deleted. */
+            readonly has_been_used?: boolean;
             /** Format: date-time */
             readonly created_at?: string;
             /** Format: date-time */
@@ -3003,6 +3005,8 @@ export interface components {
             is_active?: boolean;
             /** @description Uses that count: cancelled orders excluded. */
             readonly times_used: number;
+            /** @description Used at least once, cancelled orders included: code, type and value are then fixed, and the code can't be deleted. */
+            readonly has_been_used: boolean;
             /** Format: date-time */
             readonly created_at: string;
             /** Format: date-time */

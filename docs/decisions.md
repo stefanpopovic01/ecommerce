@@ -562,6 +562,16 @@ The dialog leaves the category itself and its subcategories out of the parent ch
 
 The staff collection list had no reliable order before this: `Meta.ordering` is ignored once `annotate()` groups the rows (Django 3.1+), so the viewset now orders explicitly. The public list has no annotation, so its order was always right.
 
+### Panel: discount codes
+
+`/popusti` lists every code with a status worked out in the browser from the same rules checkout uses, in the same order: Isključen, Zakazan, Istekao, Iskorišćen, Važi. Only "Važi" works at checkout. The status isn't stored anywhere: it's derived from `is_active`, the dates, `times_used` and `usage_limit`, so it can't go stale.
+
+The API sends two numbers that look alike but mean different things. `times_used` leaves out cancelled orders: it's what the usage limits count. `has_been_used` counts any use at all, cancelled orders included: that's what fixes the code, type and value and blocks deleting, because a cancelled order still shows the code and its discount. A code used only by cancelled orders therefore shows 0 uses and still can't be deleted. `has_been_used` is an `Exists` subquery, not a second `Count`: two counts over the same join could inflate each other.
+
+Times in the form are `datetime-local` inputs, read in the browser's time zone and sent with the zone attached (`toISOString`). The form says which zone it used, so someone working abroad can see that the times are their own. A time sent without a zone would be read as the shop's time on the server ("Times are the shop's time" above), but the panel never sends one: a naive time is ambiguous in the hour that repeats each October.
+
+Editing sends only the fields that changed, like the product form. "Predloži" makes an 8-character code from `crypto.getRandomValues`, with no 0/O or 1/I/L, so a code copied from a flyer can't be mistyped.
+
 ## Deployment notes
 
 - Deploy only a commit with a green CI check (the repository's Actions tab).

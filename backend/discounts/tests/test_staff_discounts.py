@@ -13,6 +13,7 @@ from catalog.models import Product
 from catalog.services import create_product
 from discounts.models import DiscountCode
 from orders import services
+from orders.models import Order
 from orders.services import place_order
 from shipping.models import ShippingMethod
 
@@ -115,6 +116,23 @@ def test_list_filters(admin):
     assert [r["code"] for r in admin.get(f"{URL}?is_active=true").data["results"]] == ["ZIMA10"]
     assert [r["code"] for r in admin.get(f"{URL}?type=free_shipping").data["results"]] == ["DOSTAVA"]
     assert [r["code"] for r in admin.get(f"{URL}?search=zim").data["results"]] == ["ZIMA10"]
+
+
+def test_has_been_used_counts_cancelled_orders_too(admin, used_code):
+    DiscountCode.objects.create(code="NOVA", type="percentage", value=D("5"))
+    for order in Order.objects.exclude(status="cancelled"):
+        services.cancel_order(order, by=None, reason="Odustao")
+    rows = {r["code"]: r for r in admin.get(URL).data["results"]}
+    # Every use was cancelled: none counts, but code, type and value stay locked.
+    assert (rows["ZIMA10"]["times_used"], rows["ZIMA10"]["has_been_used"]) == (0, True)
+    assert (rows["NOVA"]["times_used"], rows["NOVA"]["has_been_used"]) == (0, False)
+
+
+def test_create_and_update_responses_include_has_been_used(admin, used_code):
+    created = admin.post(URL, {"code": "NOVA", "type": "percentage", "value": "5"}, format="json")
+    assert created.data["has_been_used"] is False
+    updated = admin.patch(f"{URL}{used_code.pk}/", {"description": "x"}, format="json")
+    assert updated.data["has_been_used"] is True
 
 
 def test_usages_list_shows_every_order_with_its_status(admin, used_code):

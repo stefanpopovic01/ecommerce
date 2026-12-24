@@ -1,0 +1,369 @@
+/* The discount pages. Tabs, filters and paging come from ListPage.module.css; panels, the
+   summary line and the result message from the product page. */
+
+/* The code itself, as the customer types it: monospace, so 0 and O, 1 and I look different. */
+.code {
+  font-family: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.muted {
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+
+/* --- Status badge ------------------------------------------------------------------ */
+
+.badge {
+  display: inline-block;
+  padding: 0.125rem var(--space-2);
+  border-radius: var(--radius);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.valid {
+  background: var(--status-delivered-bg);
+  color: var(--status-delivered);
+}
+
+.scheduled {
+  background: var(--status-confirmed-bg);
+  color: var(--status-confirmed);
+}
+
+/* Amber: it still exists and is switched on, but checkout refuses it. Raise the limit or leave it. */
+.used_up {
+  background: var(--status-pending-bg);
+  color: var(--status-pending);
+}
+
+.expired,
+.off {
+  background: var(--status-cancelled-bg);
+  color: var(--status-cancelled);
+}
+
+/* --- The list ---------------------------------------------------------------------- */
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.table th {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.table td {
+  padding: var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+  vertical-align: middle;
+}
+
+.table th:first-child,
+.table td:first-child {
+  padding-left: 0;
+}
+
+.table th:last-child,
+.table td:last-child {
+  padding-right: 0;
+}
+
+.table .number {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.row {
+  cursor: pointer;
+  transition: background-color var(--duration) var(--ease);
+}
+
+.row:hover {
+  background: var(--color-surface-hover);
+}
+
+.codeCell {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.codeLink {
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.codeLink:hover {
+  color: var(--color-accent);
+  text-decoration: underline;
+}
+
+.benefit {
+  display: grid;
+  gap: 2px;
+  font-weight: 600;
+}
+
+.benefit .muted {
+  font-weight: 400;
+}
+
+.validity {
+  font-size: var(--text-sm);
+}
+
+/* The heading says "Korišćenja" on a wide screen; on a phone the word goes with the number. */
+.usesLabel {
+  display: none;
+}
+
+/* --- One code's page ---------------------------------------------------------------- */
+
+.title {
+  overflow-wrap: anywhere;
+}
+
+/* Why some buttons are missing: under the summary, quiet. */
+.lockNote {
+  margin: 0;
+  padding: var(--space-3);
+  border-radius: var(--radius);
+  background: var(--color-page);
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+
+.cancelledRow td {
+  color: var(--color-muted);
+}
+
+.cancelledRow .amount {
+  text-decoration: line-through;
+}
+
+.notCounted {
+  display: block;
+  font-size: var(--text-xs);
+}
+
+.orderLink {
+  color: var(--color-text);
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.orderLink:hover {
+  color: var(--color-accent);
+  text-decoration: underline;
+}
+
+.email {
+  overflow-wrap: break-word; /* breaks a long address only when it can't fit on a line of its own */
+}
+
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+
+/* --- The form ------------------------------------------------------------------------ */
+
+.codeRow {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.codeRow input {
+  flex: 1;
+  min-width: 0;
+  text-transform: uppercase;
+}
+
+/* A number with its unit after it: "15 %", "500 RSD". */
+.withUnit {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: 14rem;
+}
+
+.withUnit input {
+  flex: 1;
+  min-width: 0;
+  text-align: right;
+}
+
+.unit {
+  min-width: 2rem; /* "%" and "RSD" take the same room, so the boxes line up */
+  color: var(--color-muted);
+  font-weight: 600;
+}
+
+.twoFields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+
+.check {
+  display: flex;
+  align-items: start;
+  gap: var(--space-3);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.check input {
+  width: 1.125rem;
+  height: 1.125rem;
+  margin: 0.15rem 0 0;
+  accent-color: var(--color-accent);
+}
+
+/* Code, type and value of a used code: shown, not editable. */
+.locked {
+  padding: var(--space-3);
+  border-radius: var(--radius);
+  background: var(--color-page);
+  font-size: var(--text-sm);
+}
+
+/* --- Loading ------------------------------------------------------------------------- */
+
+.skeleton {
+  border-top: 1px solid var(--color-border);
+}
+
+.skeletonRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.skeletonRow span {
+  height: 0.875rem;
+  border-radius: var(--radius);
+  background: var(--color-skeleton);
+  animation: pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.5;
+  }
+}
+
+/* Phone: each code becomes a short block. Code and status on top, what it gives and the
+   uses below, the dates last. */
+@media (max-width: 48rem) {
+  .list thead {
+    display: none;
+  }
+
+  .list,
+  .list tbody {
+    display: block;
+  }
+
+  .list .row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "code status"
+      "benefit uses"
+      "validity validity";
+    gap: var(--space-2) var(--space-3);
+    padding: var(--space-3) 0;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .list td {
+    padding: 0;
+    border: 0;
+  }
+
+  .list td:nth-child(1) {
+    grid-area: code;
+  }
+
+  .list td:nth-child(2) {
+    grid-area: benefit;
+  }
+
+  .list td:nth-child(3) {
+    grid-area: validity;
+  }
+
+  .list td:nth-child(4) {
+    grid-area: uses;
+    align-self: start;
+  }
+
+  .list td:nth-child(5) {
+    grid-area: status;
+    justify-self: end;
+  }
+
+  .usesLabel {
+    display: inline;
+  }
+
+  /* The orders that used a code: each one a block, the amounts on their own line. */
+  .usages thead {
+    display: none;
+  }
+
+  .usages,
+  .usages tbody {
+    display: block;
+  }
+
+  .usages tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--space-1) var(--space-3);
+    padding: var(--space-3) 0;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .usages tr:last-child {
+    border-bottom: 0;
+  }
+
+  .usages td {
+    padding: 0;
+    border: 0;
+  }
+
+  .usages td[data-label] {
+    text-align: left;
+  }
+
+  .usages td[data-label]::before {
+    content: attr(data-label) ": ";
+    color: var(--color-muted);
+    font-size: var(--text-xs);
+  }
+
+  .twoFields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

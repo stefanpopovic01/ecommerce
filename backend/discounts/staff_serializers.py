@@ -12,11 +12,17 @@ LOCKED_AFTER_USE = ("code", "type", "value")
 
 class StaffDiscountCodeSerializer(serializers.ModelSerializer):
     times_used = serializers.IntegerField(read_only=True, help_text="Uses that count: cancelled orders excluded.")
+    has_been_used = serializers.BooleanField(
+        read_only=True,
+        help_text="Used at least once, cancelled orders included: code, type and value are then fixed, "
+                  "and the code can't be deleted.",
+    )
 
     class Meta:
         model = DiscountCode
         fields = ["id", "code", "description", "type", "value", "min_order_amount", "starts_at", "ends_at",
-                  "usage_limit", "usage_limit_per_email", "is_active", "times_used", "created_at", "updated_at"]
+                  "usage_limit", "usage_limit_per_email", "is_active", "times_used", "has_been_used",
+                  "created_at", "updated_at"]
         read_only_fields = ["id", "created_at", "updated_at"]
         extra_kwargs = {
             "value": {"required": False, "min_value": Decimal("0")},

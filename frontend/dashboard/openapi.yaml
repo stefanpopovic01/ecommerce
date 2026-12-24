@@ -4946,6 +4946,11 @@ components:
           type: integer
           readOnly: true
           description: 'Uses that count: cancelled orders excluded.'
+        has_been_used:
+          type: boolean
+          readOnly: true
+          description: 'Used at least once, cancelled orders included: code, type
+            and value are then fixed, and the code can''t be deleted.'
         created_at:
           type: string
           format: date-time
@@ -5892,6 +5897,11 @@ components:
           type: integer
           readOnly: true
           description: 'Uses that count: cancelled orders excluded.'
+        has_been_used:
+          type: boolean
+          readOnly: true
+          description: 'Used at least once, cancelled orders included: code, type
+            and value are then fixed, and the code can''t be deleted.'
         created_at:
           type: string
           format: date-time
@@ -5903,6 +5913,7 @@ components:
       required:
       - code
       - created_at
+      - has_been_used
       - id
       - times_used
       - type

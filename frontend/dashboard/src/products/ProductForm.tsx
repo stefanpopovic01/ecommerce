@@ -1,7 +1,8 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { Link, type To } from "react-router";
 
 import { ApiError } from "../lib/api/query";
+import { useWarnBeforeLeaving } from "../lib/useWarnBeforeLeaving";
 
 import { categoryOptions, type Category } from "./categories";
 import { STATUS_LABELS, type ProductStatus } from "./labels";
@@ -354,20 +355,6 @@ function formErrorMessage(error: Error) {
     if (error.status === 404) return "Ovaj proizvod više ne postoji.";
   }
   return "Nije sačuvano. Proverite vezu i pokušajte ponovo.";
-}
-
-/**
- * Closing the tab or reloading with unsaved changes asks first (the browser's own
- * question). Links inside the panel don't: that needs react-router's useBlocker, which
- * works only with a data router, and the panel uses the plain BrowserRouter.
- */
-function useWarnBeforeLeaving(when: boolean) {
-  useEffect(() => {
-    if (!when) return;
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [when]);
 }
 
 /** The form's shape while the product loads. */
