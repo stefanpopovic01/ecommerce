@@ -227,3 +227,72 @@ export function useStockHistory(variantId: string) {
     getNextPageParam: (lastPage, _pages, lastPageParam) => (lastPage.next ? lastPageParam + 1 : undefined),
   });
 }
+
+export type PhotoChanges = components["schemas"]["PatchedStaffImage"];
+
+/**
+ * The gallery changed: load the product again (its photos), and the list, whose
+ * thumbnail is the first photo.
+ */
+function photosChanged(queryClient: QueryClient, productId: string) {
+  void queryClient.invalidateQueries({ queryKey: ["products", "list"] });
+  // Resolves once the product is loaded again, for a caller that waits for the new photo to show.
+  return queryClient.invalidateQueries({ queryKey: ["products", "detail", productId] });
+}
+
+/** Refresh after a photo was added (photos.ts uploads them, one by one). */
+export function usePhotosAdded(productId: string) {
+  const queryClient = useQueryClient();
+  return () => photosChanged(queryClient, productId);
+}
+
+/**
+ * A new order for the whole gallery: the first photo is the main one. The API wants every
+ * photo exactly once, so if someone added or deleted one meanwhile it refuses (400); the
+ * product is loaded again either way, so the page shows the gallery as it is.
+ */
+export function useReorderPhotos(productId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (imageIds: string[]) => {
+      const { data, error, response } = await api.POST("/api/staff/images/reorder/", {
+        body: { product: productId, image_ids: imageIds },
+      });
+      if (!data) throw new ApiError(response.status, error);
+      return data;
+    },
+    onSettled: () => photosChanged(queryClient, productId),
+  });
+}
+
+/** Alt text, or the variant the photo shows. */
+export function useUpdatePhoto(productId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({ imageId, changes }: { imageId: string; changes: PhotoChanges }) => {
+      const { data, error, response } = await api.PATCH("/api/staff/images/{id}/", {
+        params: { path: { id: imageId } },
+        body: changes,
+      });
+      if (!data) throw new ApiError(response.status, error);
+      return data;
+    },
+    onSuccess: () => photosChanged(queryClient, productId),
+  });
+}
+
+/** Deletes the photo, and the API then deletes the file from Cloudinary. */
+export function useDeletePhoto(productId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (imageId: string) => {
+      const { response } = await api.DELETE("/api/staff/images/{id}/", { params: { path: { id: imageId } } });
+      // 404: someone else deleted it already; what we wanted is done.
+      if (!response.ok && response.status !== 404) throw new ApiError(response.status);
+    },
+    onSuccess: () => photosChanged(queryClient, productId),
+  });
+}

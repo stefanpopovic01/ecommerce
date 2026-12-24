@@ -5,19 +5,17 @@ import { useCan } from "../auth/staff";
 import { PageHeader } from "../components/PageHeader";
 import { ApiError } from "../lib/api/query";
 import { formatDateTime, formatMoney } from "../lib/format";
-import { thumbnailUrl } from "../lib/image";
 import { variantText } from "../orders/details";
 
 import { stateText } from "./navigation";
 import styles from "./ProductPage.module.css";
+import { Photos } from "./Photos";
 import { ProductStatusBadge } from "./ProductStatusBadge";
 import { useProduct, type ProductDetail, type Variant } from "./queries";
 import { StockDialog, type StockKind } from "./StockDialog";
 import { StockHistory } from "./StockHistory";
 import { ThresholdDialog } from "./ThresholdDialog";
 import { VariantDialog } from "./VariantDialog";
-
-const PHOTO_SIZE = 64;
 
 /** One product: its variants and their stock, with receiving and counting, and a link to edit the rest. */
 export function ProductPage() {
@@ -101,14 +99,12 @@ function ProductDetails({ product }: { product: ProductDetail }) {
               <p className={styles.muted}>Opis nije unet.</p>
             )}
           </Panel>
+          <Photos product={product} onMessage={setMessage} />
         </div>
 
         <div className={styles.side}>
           <Panel title="Podaci">
             <Facts product={product} />
-          </Panel>
-          <Panel title="Fotografije">
-            <Photos product={product} />
           </Panel>
           <Panel title="Pretraživači">
             <dl className={styles.facts}>
@@ -363,32 +359,6 @@ function Facts({ product }: { product: ProductDetail }) {
       <dt>Poslednja izmena</dt>
       <dd>{formatDateTime(product.updated_at)}</dd>
     </dl>
-  );
-}
-
-function Photos({ product }: { product: ProductDetail }) {
-  if (product.images.length === 0) return <p className={styles.muted}>Nema fotografija.</p>;
-  return (
-    <ul className={styles.photos}>
-      {product.images.map((image) => {
-        const url = thumbnailUrl(image.public_id ?? undefined, PHOTO_SIZE);
-        return (
-          <li key={image.id}>
-            {url ? (
-              <img
-                src={url}
-                alt={image.alt_text || product.name}
-                width={PHOTO_SIZE}
-                height={PHOTO_SIZE}
-                className={styles.photo}
-              />
-            ) : (
-              <span className={styles.photo} />
-            )}
-          </li>
-        );
-      })}
-    </ul>
   );
 }
 

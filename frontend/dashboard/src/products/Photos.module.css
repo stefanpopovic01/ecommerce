@@ -1,0 +1,180 @@
+/* Files dragged over the panel: show where they'll land. */
+.dragging {
+  outline: 2px dashed var(--color-accent);
+  outline-offset: -2px;
+  background: var(--color-accent-soft);
+}
+
+.add {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.count {
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.hint {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+
+.notes {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius);
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+  font-size: var(--text-sm);
+  list-style: none;
+}
+
+/* As many columns as fit; each photo at least 8rem, so a phone gets two. */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tile {
+  display: grid;
+  gap: var(--space-2);
+  align-content: start;
+  min-width: 0;
+}
+
+.frame {
+  position: relative;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-skeleton);
+}
+
+.image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  color: transparent; /* a photo that doesn't load shows an empty tile, not its alt text over it */
+}
+
+/* Labels on the photo: which one is the main one, and which variant a photo shows. */
+.main,
+.variant {
+  position: absolute;
+  left: var(--space-2);
+  padding: 0.125rem var(--space-2);
+  border-radius: var(--radius);
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+
+.main {
+  top: var(--space-2);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+.variant {
+  bottom: var(--space-2);
+  max-width: calc(100% - 2 * var(--space-2));
+  overflow: hidden;
+  background: var(--color-surface);
+  color: var(--color-text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tools {
+  display: flex;
+  gap: var(--space-1);
+}
+
+.edit {
+  margin-left: auto;
+}
+
+/* A file on its way, or one that failed. */
+.uploading,
+.failed {
+  display: grid;
+  place-items: center;
+  padding: var(--space-2);
+  text-align: center;
+}
+
+.uploading {
+  border-style: dashed;
+  background: var(--color-surface);
+  animation: pulse 1.6s var(--ease) infinite;
+}
+
+.failed {
+  border-color: var(--color-danger);
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+}
+
+.status {
+  font-size: var(--text-sm);
+}
+
+.tile > button {
+  justify-self: start;
+}
+
+.name {
+  overflow: hidden;
+  color: var(--color-muted);
+  font-size: var(--text-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .uploading {
+    animation: none;
+  }
+}
+
+/* The dialog's photo, with "Postavi kao glavnu" beside it. */
+.preview {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--space-3);
+}
+
+.preview img,
+.preview span {
+  display: block;
+  width: 10rem;
+  height: 10rem;
+  border-radius: var(--radius);
+  background: var(--color-skeleton);
+  object-fit: cover;
+}
+
+/* "Obriši" away from Save, on the left. */
+.dialogButtons {
+  flex-wrap: wrap;
+}
+
+.delete {
+  margin-right: auto;
+}

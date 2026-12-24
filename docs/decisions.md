@@ -530,6 +530,18 @@ Variants are added and edited in a dialog on the product page (Katalog and Admin
 
 The API reports a variant's errors on that variant: `{"variants": {"1": {"sku": [...]}}}`, keyed by the variant's place in the list and listing only the variants with problems. This is the shape DRF 3.18 itself uses for errors inside a list, so our own checks (a SKU another product has, the same SKU twice, starting stock without the permission) give the same shape as DRF's field checks (a price that's not a number). The panel marks the field on the right variant. Because the errors point at places in the list, removing a variant clears them: after the removal, "variant 2" would be a different one. The panel also catches the same SKU twice in the form before sending.
 
+**Photos are managed on the product page, uploaded straight from the browser to Cloudinary.** For each file the panel gets a signature from our API, sends the file to Cloudinary with it, then attaches the returned `public_id` to the product. Files never pass through our server, and the API secret never leaves it. The signature fixes the folder and the formats (jpg, png, webp), and Cloudinary checks the real content. The panel checks type and size (10 MB, Cloudinary's free-plan limit) first, only so mistakes get a clear Serbian message. Several files upload one after another, in the order picked, which becomes their order in the gallery. Uploading in parallel would be faster, but they'd land in whatever order they finished. A file that fails says why on its own tile, and the rest carry on. Files beyond the 10-photo limit are left out, with a note. Katalog and Administrator manage photos; others see them.
+
+Photos are reordered with "‹ ›" buttons and "Postavi kao glavnu", not drag and drop. They work with a keyboard and on a phone and need no library; drag and drop can be added later. The first photo is the main one (lists, Google, sharing). Reorder sends the whole list, so if someone added or deleted a photo meanwhile, the API refuses it (400). The panel then reloads the gallery and asks to try again, instead of saving an order based on a list that's out of date. A photo can be tied to one variant; the storefront shows it when a customer picks that variant. Deleting asks first, because the API also deletes the file from Cloudinary (after the database commit).
+
+Known gap: if the upload to Cloudinary succeeds but attaching fails (the tab closes, the connection drops), the file stays in Cloudinary with no row pointing to it. The panel can't delete it, because that needs the API secret. It costs a little storage and breaks nothing. If it becomes a real problem, add a management command that lists the `products/` folder and deletes files that no `ProductImage` uses.
+
+When the panel gets a CSP (at deployment), `connect-src` must allow `https://api.cloudinary.com` for uploads, and `img-src` must allow `https://res.cloudinary.com`.
+
+The schema uses one type for requests and responses (drf-spectacular's `COMPONENT_SPLIT_REQUEST` is off), so the generated type for attaching a photo lists `id` and `created_at`, which the server sets, as required. The panel casts that one request body. Turning the setting on would fix this everywhere, but it renames types in both frontends, so it's a separate change.
+
+The browser test intercepts every request to `api.cloudinary.com`, and the test server runs with a fake `CLOUDINARY_URL`. So no test file reaches the client's account, and a test that deletes a photo can't delete a real file.
+
 ## Deployment notes
 
 - Deploy only a commit with a green CI check (the repository's Actions tab).
