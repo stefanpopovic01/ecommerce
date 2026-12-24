@@ -167,6 +167,17 @@ class VariantInputSerializer(serializers.Serializer):
         return attrs
 
 
+def check_can_set_stock(request, stock):
+    """
+    Starting stock goes on the shelf like a delivery, so it needs the same permission as
+    receiving goods. Without it, a catalog-only role could add stock just by creating a variant.
+    """
+    if stock > 0 and not request.user.has_perm("catalog.change_inventory"):
+        raise serializers.ValidationError(
+            "Starting stock needs the permission to change inventory. Leave it at 0 and receive the goods instead."
+        )
+
+
 def check_can_be_active(status, has_active_variant):
     """Publishing rule: an active product needs at least one active variant to sell."""
     if status == Product.Status.ACTIVE and not has_active_variant:
@@ -191,6 +202,7 @@ class StaffProductCreateSerializer(serializers.ModelSerializer):
         taken = list(ProductVariant.objects.filter(sku__in=skus).values_list("sku", flat=True))
         if taken:
             raise serializers.ValidationError(f"SKU already used by another product: {', '.join(sorted(taken))}")
+        check_can_set_stock(self.context["request"], max(v["stock"] for v in variants))
         return variants
 
     def validate(self, attrs):
@@ -235,7 +247,8 @@ class StaffVariantWriteSerializer(serializers.ModelSerializer):
     """
     product = serializers.PrimaryKeyRelatedField(queryset=Product.objects.all())
     price = serializers.DecimalField(max_digits=10, decimal_places=2, min_value=0)
-    stock = serializers.IntegerField(write_only=True, required=False, default=0, min_value=0)
+    # No default: not sent means none (add_variant's own default), and the schema doesn't mark it as always sent.
+    stock = serializers.IntegerField(write_only=True, required=False, min_value=0)
 
     class Meta:
         model = ProductVariant
@@ -249,6 +262,10 @@ class StaffVariantWriteSerializer(serializers.ModelSerializer):
             fields["product"].read_only = True
             fields.pop("stock")
         return fields
+
+    def validate_stock(self, stock):
+        check_can_set_stock(self.context["request"], stock)
+        return stock
 
     def validate(self, attrs):
         # On PATCH, fields not sent keep their current value.
@@ -282,6 +299,13 @@ class ReceiveStockSerializer(serializers.Serializer):
 class AdjustStockSerializer(serializers.Serializer):
     quantity = serializers.IntegerField(min_value=0, help_text="The real count on the shelf.")
     note = serializers.CharField(required=False, allow_blank=True, default="", max_length=500)
+
+
+class ThresholdSerializer(serializers.Serializer):
+    low_stock_threshold = serializers.IntegerField(
+        min_value=0, max_value=1_000_000,
+        help_text="Warn when this many or fewer can still be sold. 0: only when sold out.",
+    )
 
 
 class StockMovementSerializer(serializers.ModelSerializer):

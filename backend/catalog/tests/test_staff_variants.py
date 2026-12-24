@@ -34,6 +34,13 @@ def staff_with(make_user, client_for):
 
 @pytest.fixture
 def manager(staff_with):
+    # Also allowed to change stock, like an administrator: most tests add starting stock.
+    return staff_with("view_productvariant", "add_productvariant", "change_productvariant", "change_inventory")
+
+
+@pytest.fixture
+def catalog_only(staff_with):
+    """Like the Katalog role: edits variants, can't change stock."""
     return staff_with("view_productvariant", "add_productvariant", "change_productvariant")
 
 
@@ -104,6 +111,20 @@ def test_new_variant_appears_in_the_shop(manager, product):
     manager.post(URL, new_variant(product), format="json")
     skus = [v["sku"] for v in APIClient().get("/api/products/majica/").data["variants"]]
     assert "MAJ-XL" in skus
+
+
+def test_catalog_only_staff_cannot_add_starting_stock(catalog_only, product):
+    response = catalog_only.post(URL, new_variant(product, stock=4), format="json")
+    assert response.status_code == 400
+    assert "stock" in response.data
+    assert not ProductVariant.objects.filter(sku="MAJ-XL").exists()
+
+
+def test_catalog_only_staff_can_add_a_variant_without_stock(catalog_only, product):
+    response = catalog_only.post(URL, new_variant(product, stock=0), format="json")
+    assert response.status_code == 201
+    assert response.data["quantity"] == 0
+    assert not StockMovement.objects.filter(variant__sku="MAJ-XL").exists()
 
 
 def test_add_rejects_existing_sku(manager, product):

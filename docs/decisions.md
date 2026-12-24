@@ -520,6 +520,12 @@ Changing a product's address (slug) breaks every link to the old one (Google, sh
 
 The panel uses the plain `<BrowserRouter>`, so react-router's `useBlocker` (which needs a data router) isn't available. With unsaved changes, closing the tab or reloading asks first (`beforeunload`), but clicking a link inside the panel doesn't. Switching to `createBrowserRouter` would allow it.
 
+**Starting stock needs the stock permission, and the low-stock limit has its own action.** A new variant (or a new product's variants) can start with stock, recorded as "Prijem robe" with the note "Početno stanje". Until now the API only checked the permission to add variants, so Katalog, which deliberately can't change stock, could put goods on the shelf just by creating a variant. Now a starting stock above 0 also needs `catalog.change_inventory`; without it the API answers 400 on `stock`. The panel shows the field only to roles that have the permission, but the API's check is what counts, since anyone can call the API directly.
+
+The limit for "running out" (`Inventory.low_stock_threshold`, default 5) is changed with `POST /api/staff/variants/{id}/threshold/`, not as part of editing a variant. Deciding when to reorder is warehouse work: Magacin has `change_inventory` but can't edit variants, and Katalog edits variants but shouldn't touch stock settings. So the action needs `change_inventory`, like Prijem robe and Popis. It saves with `save(update_fields=[...])`, which writes only that column, so a sale or delivery saved at the same moment keeps its quantity; it doesn't read and then write a number, so it needs no row lock. It isn't written to the stock history, because no quantity changes. 0 means "warn only when sold out".
+
+Variants are added and edited in a dialog on the product page (Katalog and Administrator). Like the product form, editing sends only the fields that changed. The panel checks that the original price is higher than the price before sending; the API checks it too, and is the only one to check whether a variant is the last active one of an active product, because only it knows the current state. Changing a SKU is safe for past orders: each order line keeps its own copy.
+
 ## Deployment notes
 
 - Deploy only a commit with a green CI check (the repository's Actions tab).

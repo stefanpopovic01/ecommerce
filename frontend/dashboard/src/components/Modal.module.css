@@ -73,6 +73,13 @@
   font-size: var(--text-sm);
 }
 
+/* What the API (or the form) found wrong with one field, under it. */
+.error {
+  color: var(--color-danger);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
 .check {
   display: flex;
   align-items: start;
@@ -118,6 +125,7 @@
   display: grid;
   grid-template-columns: 10rem minmax(0, 1fr);
   gap: var(--space-3);
+  align-items: start; /* a hint under one field mustn't stretch the other's input */
 }
 
 /* An input is about 20 characters wide by default: let it shrink to its column. */

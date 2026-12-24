@@ -6,7 +6,8 @@ import { ApiError } from "../lib/api/query";
 import { categoryOptions, type Category } from "./categories";
 import { STATUS_LABELS, type ProductStatus } from "./labels";
 import styles from "./ProductForm.module.css";
-import { row, toApi, type AttributeRow, type ProductFormValues } from "./productValues";
+import { AttributesEditor } from "./AttributesEditor";
+import { checkAttributes, toApi, type ProductFormValues } from "./productValues";
 
 // Google shows about this much of a result's title and description; longer text gets cut.
 const TITLE_SHOWN = 60;
@@ -52,13 +53,6 @@ export function ProductForm({
     setValues((old) => ({ ...old, [key]: value }));
   }
 
-  function setRow(id: number, changes: Partial<AttributeRow>) {
-    set(
-      "attributes",
-      values.attributes.map((old) => (old.id === id ? { ...old, ...changes } : old)),
-    );
-  }
-
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const errors = checkAttributes(values.attributes);
@@ -101,59 +95,12 @@ export function ProductForm({
             <p className={styles.hint}>
               Prikazuju se na stranici proizvoda, svaka u svom redu: na primer „Tip kože: Suva i osetljiva”.
             </p>
-            {values.attributes.length > 0 && (
-              <ul className={styles.rows}>
-                {values.attributes.map((attribute, index) => (
-                  <li key={attribute.id} className={styles.row}>
-                    <input
-                      className="input"
-                      aria-label={`Naziv osobine ${index + 1}`}
-                      placeholder="Naziv"
-                      value={attribute.name}
-                      onChange={(event) => setRow(attribute.id, { name: event.target.value })}
-                      maxLength={64}
-                      {...invalidProps(`attribute-${attribute.id}`, rowErrors[attribute.id])}
-                    />
-                    <textarea
-                      className={`input ${styles.textarea}`}
-                      aria-label={`Vrednost osobine ${index + 1}`}
-                      placeholder="Vrednost"
-                      value={attribute.value}
-                      onChange={(event) => setRow(attribute.id, { value: event.target.value })}
-                      rows={2}
-                    />
-                    <button
-                      type="button"
-                      className="button button-small"
-                      aria-label={`Ukloni osobinu ${attribute.name || index + 1}`}
-                      onClick={() =>
-                        set(
-                          "attributes",
-                          values.attributes.filter((old) => old.id !== attribute.id),
-                        )
-                      }
-                    >
-                      Ukloni
-                    </button>
-                    {rowErrors[attribute.id] && (
-                      <p id={`attribute-${attribute.id}-error`} className={styles.error}>
-                        {rowErrors[attribute.id]}
-                      </p>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            )}
+            <AttributesEditor
+              rows={values.attributes}
+              onChange={(rows) => set("attributes", rows)}
+              errors={rowErrors}
+            />
             {fromApi.attributes && <p className={styles.error}>{fromApi.attributes}</p>}
-            <div>
-              <button
-                type="button"
-                className="button button-small"
-                onClick={() => set("attributes", [...values.attributes, row()])}
-              >
-                Dodaj osobinu
-              </button>
-            </div>
           </Panel>
 
           <Panel title="Pretraživači">
@@ -356,19 +303,6 @@ function Counter({ length, shown, empty }: { length: number; shown: number; empt
       {length} / {shown} znakova{over && ": Google će prikazati samo početak."}
     </span>
   );
-}
-
-/** A row with a value needs a name, and two rows can't share one (the API keeps one value per name). */
-function checkAttributes(rows: AttributeRow[]) {
-  const errors: Record<number, string> = {};
-  const seen = new Set<string>();
-  for (const { id, name, value } of rows) {
-    const key = name.trim();
-    if (!key && value.trim()) errors[id] = "Upišite naziv osobine.";
-    else if (key && seen.has(key)) errors[id] = `Osobina „${key}” je već upisana iznad.`;
-    seen.add(key);
-  }
-  return errors;
 }
 
 /**

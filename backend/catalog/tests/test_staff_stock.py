@@ -3,6 +3,7 @@ Staff stock management:
   POST /api/staff/variants/{id}/receive/        a delivery arrived
   POST /api/staff/variants/{id}/adjust/         correction after a stock count
   GET  /api/staff/variants/{id}/stock-history/  every change, newest first
+  POST /api/staff/variants/{id}/threshold/      when it counts as running out
   GET  /api/staff/stock/low/                    what needs reordering
 """
 from decimal import Decimal
@@ -225,3 +226,45 @@ def test_low_stock_query_count(warehouse, product, django_assert_num_queries):
     # 3 fixed + count + variants with product and inventory
     with django_assert_num_queries(5):
         warehouse.get(LOW_STOCK_URL)
+
+
+# --- Low-stock threshold ----------------------------------------------------------
+
+def test_threshold_is_saved_and_returned(warehouse, product):
+    majica = variant(product, "MAJ-M")
+    movements = StockMovement.objects.count()
+
+    response = warehouse.post(action(majica, "threshold"), {"low_stock_threshold": 12}, format="json")
+
+    assert response.status_code == 200, response.data
+    assert response.data["low_stock_threshold"] == 12
+    assert response.data["quantity"] == 20                       # stock untouched
+    assert Inventory.objects.get(variant=majica).low_stock_threshold == 12
+    assert StockMovement.objects.count() == movements           # nothing moved, nothing logged
+
+
+def test_raising_the_threshold_puts_a_variant_on_the_low_stock_list(warehouse, product):
+    warehouse.post(action(variant(product, "MAJ-M"), "threshold"), {"low_stock_threshold": 20}, format="json")
+    skus = [r["sku"] for r in warehouse.get(LOW_STOCK_URL).data["results"]]
+    assert "MAJ-M" in skus                                      # 20 available, limit 20
+
+
+def test_threshold_zero_warns_only_when_sold_out(warehouse, product):
+    warehouse.post(action(variant(product, "MAJ-L"), "threshold"), {"low_stock_threshold": 0}, format="json")
+    skus = [r["sku"] for r in warehouse.get(LOW_STOCK_URL).data["results"]]
+    assert skus == ["MAJ-XL"]                                   # MAJ-L (3 left) no longer listed
+
+
+@pytest.mark.parametrize("body", [{"low_stock_threshold": -1}, {"low_stock_threshold": "pet"}, {}])
+def test_threshold_rejects_bad_values(warehouse, product, body):
+    response = warehouse.post(action(variant(product, "MAJ-M"), "threshold"), body, format="json")
+    assert response.status_code == 400
+    assert Inventory.objects.get(variant__sku="MAJ-M").low_stock_threshold == 5
+
+
+def test_threshold_needs_change_inventory(staff_with, client_for, customer, product):
+    url = action(variant(product, "MAJ-M"), "threshold")
+    catalog = staff_with("view_inventory", "view_productvariant", "change_productvariant")
+    assert catalog.post(url, {"low_stock_threshold": 1}, format="json").status_code == 403
+    assert client_for(customer).post(url, {"low_stock_threshold": 1}, format="json").status_code == 403
+    assert Inventory.objects.get(variant__sku="MAJ-M").low_stock_threshold == 5

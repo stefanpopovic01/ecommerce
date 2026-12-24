@@ -20,35 +20,55 @@ export const row = (name = "", value = ""): AttributeRow => ({ id: nextRowId++, 
 
 /** The form's starting values, from a product the API sent. */
 export function formValues(product: ProductDetail): ProductFormValues {
-  const attributes =
-    typeof product.attributes === "object" && product.attributes !== null
-      ? Object.entries(product.attributes as Record<string, unknown>).map(([name, value]) => row(name, String(value)))
-      : [];
   return {
     name: product.name,
     slug: product.slug,
     status: product.status ?? "draft",
     category: product.category?.id ?? "",
     description: product.description ?? "",
-    attributes,
+    attributes: attributeRows(product.attributes),
     meta_title: product.meta_title ?? "",
     meta_description: product.meta_description ?? "",
   };
 }
 
-/** The values as the API takes them: trimmed, empty attribute rows dropped. */
-export function toApi(values: ProductFormValues): Required<ProductChanges> {
+/** Rows as the API keeps them, {"Tip kože": "Suva"}: trimmed, rows without a name dropped. */
+export function attributesToApi(rows: AttributeRow[]) {
   const attributes: Record<string, string> = {};
-  for (const { name, value } of values.attributes) {
+  for (const { name, value } of rows) {
     if (name.trim()) attributes[name.trim()] = value.trim();
   }
+  return attributes;
+}
+
+/** Rows from what the API sent (a product's or a variant's attributes). */
+export function attributeRows(attributes: unknown): AttributeRow[] {
+  if (typeof attributes !== "object" || attributes === null) return [];
+  return Object.entries(attributes as Record<string, unknown>).map(([name, value]) => row(name, String(value)));
+}
+
+/** A row with a value needs a name, and two rows can't share one (the API keeps one value per name). */
+export function checkAttributes(rows: AttributeRow[]) {
+  const errors: Record<number, string> = {};
+  const seen = new Set<string>();
+  for (const { id, name, value } of rows) {
+    const key = name.trim();
+    if (!key && value.trim()) errors[id] = "Upišite naziv osobine.";
+    else if (key && seen.has(key)) errors[id] = `Osobina „${key}” je već upisana iznad.`;
+    seen.add(key);
+  }
+  return errors;
+}
+
+/** The values as the API takes them: trimmed, empty attribute rows dropped. */
+export function toApi(values: ProductFormValues): Required<ProductChanges> {
   return {
     name: values.name.trim(),
     slug: values.slug.trim(),
     status: values.status,
     category: values.category || null,
     description: values.description.trim(),
-    attributes,
+    attributes: attributesToApi(values.attributes),
     meta_title: values.meta_title.trim(),
     meta_description: values.meta_description.trim(),
   };

@@ -2809,6 +2809,38 @@ paths:
               schema:
                 $ref: '#/components/schemas/PaginatedStockMovementList'
           description: ''
+  /api/staff/variants/{id}/threshold/:
+    post:
+      operationId: staff_variants_threshold_create
+      description: |-
+        When this variant counts as running out (the "Pri kraju" list on the panel's home page). Not logged:
+        no stock moves. update_fields writes only this column, so a sale or a delivery
+        saved at the same moment keeps its quantity.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this product variant.
+        required: true
+      tags:
+      - staff
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Threshold'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffVariant'
+          description: ''
 components:
   schemas:
     AccountDeletionConfirm:
@@ -5006,7 +5038,6 @@ components:
           type: integer
           minimum: 0
           writeOnly: true
-          default: 0
     PatchedUpdateDetails:
       type: object
       description: The customer called with a change. Send only what changes.
@@ -6398,7 +6429,6 @@ components:
           type: integer
           minimum: 0
           writeOnly: true
-          default: 0
       required:
       - price
       - product
@@ -6445,6 +6475,17 @@ components:
       - quantity_after
       - reason
       - reserved_after
+    Threshold:
+      type: object
+      properties:
+        low_stock_threshold:
+          type: integer
+          maximum: 1000000
+          minimum: 0
+          description: 'Warn when this many or fewer can still be sold. 0: only when
+            sold out.'
+      required:
+      - low_stock_threshold
     TokenPair:
       type: object
       properties:

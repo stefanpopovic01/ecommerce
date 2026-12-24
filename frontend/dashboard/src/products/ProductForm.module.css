@@ -83,31 +83,6 @@
   font-size: var(--text-sm);
 }
 
-/* --- Attributes: name, value, remove, in one row ----------------------------------- */
-
-.rows {
-  display: grid;
-  gap: var(--space-3);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.row {
-  display: grid;
-  grid-template-columns: 12rem minmax(0, 1fr) auto;
-  gap: var(--space-1) var(--space-2);
-  align-items: start;
-}
-
-.row .error {
-  grid-column: 1 / -1;
-}
-
-.row button {
-  margin-top: 0.25rem; /* centred on the first line of the inputs (2.5rem against 2rem) */
-}
-
 /* --- Status: three choices, each with what it means ---------------------------------- */
 
 .statuses {
@@ -178,20 +153,8 @@
   }
 }
 
-/* Phone: the name above its value, the remove button under them. */
 @media (max-width: 40rem) {
   .panel {
     padding: var(--space-4);
-  }
-
-  .row {
-    grid-template-columns: minmax(0, 1fr);
-    padding-bottom: var(--space-3);
-    border-bottom: 1px solid var(--color-border);
-  }
-
-  .row button {
-    justify-self: start;
-    margin-top: 0;
   }
 }

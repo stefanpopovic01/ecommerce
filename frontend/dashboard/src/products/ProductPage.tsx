@@ -14,6 +14,8 @@ import { ProductStatusBadge } from "./ProductStatusBadge";
 import { useProduct, type ProductDetail, type Variant } from "./queries";
 import { StockDialog, type StockKind } from "./StockDialog";
 import { StockHistory } from "./StockHistory";
+import { ThresholdDialog } from "./ThresholdDialog";
+import { VariantDialog } from "./VariantDialog";
 
 const PHOTO_SIZE = 64;
 
@@ -87,9 +89,7 @@ function ProductDetails({ product }: { product: ProductDetail }) {
 
       {/* The variants across the whole width: their table has the most columns. */}
       <div className={styles.variants}>
-        <Panel title="Varijante">
-          <Variants product={product} onMessage={setMessage} />
-        </Panel>
+        <Variants product={product} onMessage={setMessage} />
       </div>
 
       <div className={styles.layout}>
@@ -124,131 +124,189 @@ function ProductDetails({ product }: { product: ProductDetail }) {
   );
 }
 
-function Panel({ title, children }: { title: string; children: ReactNode }) {
+function Panel({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
   return (
     <section className={styles.panel}>
-      <h2>{title}</h2>
+      <div className={styles.panelHeader}>
+        <h2>{title}</h2>
+        {action}
+      </div>
       {children}
     </section>
   );
 }
 
+/** Which dialog is open. By variant id, so it always gets the variant as it is now (after a reload), not a copy. */
+type OpenDialog = { kind: StockKind | "history" | "edit" | "threshold"; variantId: string } | { kind: "add" } | null;
+
 /**
  * Each variant with its three stock numbers. "Na polici" is what's physically there;
  * "Rezervisano" is promised to orders not yet shipped; "Dostupno" (shelf minus reserved)
- * is what the shop can still sell. Stock buttons only for roles that may use them.
+ * is what the shop can still sell. Buttons only for roles that may use them: the catalog
+ * adds and edits variants, the warehouse changes stock and the low-stock limit.
  */
 function Variants({ product, onMessage }: { product: ProductDetail; onMessage: (text: string) => void }) {
   const can = useCan();
-  const canChange = can("catalog.change_inventory");
+  const canAdd = can("catalog.add_productvariant");
+  const canEdit = can("catalog.change_productvariant");
+  const canChangeStock = can("catalog.change_inventory");
   const canSeeHistory = can("catalog.view_stockmovement");
-  // Which dialog is open, for which variant. By id, so the dialog always gets the variant
-  // as it is now (after a reload), not a copy from when it opened.
-  const [open, setOpen] = useState<{ variantId: string; kind: StockKind | "history" } | null>(null);
-  const openVariant = open && product.variants.find((variant) => variant.id === open.variantId);
+  const hasActions = canEdit || canChangeStock || canSeeHistory;
+  const [open, setOpen] = useState<OpenDialog>(null);
+  const openVariant = open && "variantId" in open ? product.variants.find((v) => v.id === open.variantId) : undefined;
+  const close = () => setOpen(null);
 
-  if (product.variants.length === 0) {
-    return <p className={styles.muted}>Ovaj proizvod još nema varijanti.</p>;
-  }
+  const addButton = canAdd && (
+    <button type="button" className="button button-small" onClick={() => setOpen({ kind: "add" })}>
+      Dodaj varijantu
+    </button>
+  );
 
   return (
-    <>
-      <table className={styles.table}>
-        <thead>
-          <tr>
-            <th scope="col">Varijanta</th>
-            <th scope="col" className={styles.number}>
-              Cena
-            </th>
-            <th scope="col" className={styles.number}>
-              Na polici
-            </th>
-            <th scope="col" className={styles.number}>
-              Rezervisano
-            </th>
-            <th scope="col" className={styles.number}>
-              Dostupno
-            </th>
-            {(canChange || canSeeHistory) && (
-              <th scope="col">
-                <span className={styles.visuallyHidden}>Radnje</span>
+    <Panel title="Varijante" action={addButton}>
+      {product.variants.length === 0 ? (
+        <p className={styles.muted}>Ovaj proizvod još nema varijanti.</p>
+      ) : (
+        <table className={styles.table}>
+          <thead>
+            <tr>
+              <th scope="col">Varijanta</th>
+              <th scope="col" className={styles.number}>
+                Cena
               </th>
-            )}
-          </tr>
-        </thead>
-        <tbody>
-          {product.variants.map((variant) => (
-            <tr key={variant.id} className={variant.is_active === false ? styles.inactive : undefined}>
-              <td className={styles.variant}>
-                <span className={styles.variantName}>{variantLabel(variant)}</span>
-                <span className={styles.muted}>
-                  šifra {variant.sku}
-                  {variant.is_active === false && <span className={styles.tag}>Neaktivna</span>}
-                </span>
-              </td>
-              <td className={`${styles.number} ${styles.price}`}>
-                {formatMoney(variant.price)}
-                {variant.compare_at_price && <s className={styles.oldPrice}>{formatMoney(variant.compare_at_price)}</s>}
-              </td>
-              <td className={styles.number} data-label="Na polici">
-                {variant.quantity}
-              </td>
-              <td className={styles.number} data-label="Rezervisano">
-                {variant.reserved_quantity}
-              </td>
-              <td className={styles.number} data-label="Dostupno">
-                <Available variant={variant} />
-              </td>
-              {(canChange || canSeeHistory) && (
-                <td className={styles.actions}>
-                  {canChange && (
-                    <>
-                      <button
-                        type="button"
-                        className="button button-small"
-                        onClick={() => setOpen({ variantId: variant.id, kind: "receive" })}
-                      >
-                        Prijem robe
-                      </button>
-                      <button
-                        type="button"
-                        className="button button-small"
-                        onClick={() => setOpen({ variantId: variant.id, kind: "adjust" })}
-                      >
-                        Popis
-                      </button>
-                    </>
-                  )}
-                  {canSeeHistory && (
-                    <button
-                      type="button"
-                      className="button button-small"
-                      onClick={() => setOpen({ variantId: variant.id, kind: "history" })}
-                    >
-                      Istorija
-                    </button>
-                  )}
-                </td>
+              <th scope="col" className={styles.number}>
+                Na polici
+              </th>
+              <th scope="col" className={styles.number}>
+                Rezervisano
+              </th>
+              <th scope="col" className={styles.number}>
+                Dostupno
+              </th>
+              {hasActions && (
+                <th scope="col">
+                  <span className={styles.visuallyHidden}>Radnje</span>
+                </th>
               )}
             </tr>
-          ))}
-        </tbody>
-      </table>
-
-      {open && openVariant && open.kind === "history" && (
-        <StockHistory variant={openVariant} label={variantLabel(openVariant)} onClose={() => setOpen(null)} />
+          </thead>
+          <tbody>
+            {product.variants.map((variant) => (
+              <tr key={variant.id} className={variant.is_active === false ? styles.inactive : undefined}>
+                <td className={styles.variant}>
+                  <span className={styles.variantName}>{variantLabel(variant)}</span>
+                  <span className={styles.muted}>
+                    šifra {variant.sku}
+                    {variant.is_active === false && <span className={styles.tag}>Neaktivna</span>}
+                  </span>
+                </td>
+                <td className={`${styles.number} ${styles.price}`}>
+                  {formatMoney(variant.price)}
+                  {variant.compare_at_price && (
+                    <s className={styles.oldPrice}>{formatMoney(variant.compare_at_price)}</s>
+                  )}
+                </td>
+                <td className={styles.number} data-label="Na polici">
+                  {variant.quantity}
+                </td>
+                <td className={styles.number} data-label="Rezervisano">
+                  {variant.reserved_quantity}
+                </td>
+                <td className={styles.number} data-label="Dostupno">
+                  <Available variant={variant} />
+                  <Threshold
+                    variant={variant}
+                    onEdit={canChangeStock ? () => setOpen({ kind: "threshold", variantId: variant.id }) : undefined}
+                  />
+                </td>
+                {hasActions && (
+                  <td className={styles.actions}>
+                    {canEdit && (
+                      <button
+                        type="button"
+                        className="button button-small"
+                        aria-label={`Izmeni varijantu ${variant.sku}`}
+                        onClick={() => setOpen({ kind: "edit", variantId: variant.id })}
+                      >
+                        Izmeni
+                      </button>
+                    )}
+                    {canChangeStock && (
+                      <>
+                        <button
+                          type="button"
+                          className="button button-small"
+                          onClick={() => setOpen({ kind: "receive", variantId: variant.id })}
+                        >
+                          Prijem robe
+                        </button>
+                        <button
+                          type="button"
+                          className="button button-small"
+                          onClick={() => setOpen({ kind: "adjust", variantId: variant.id })}
+                        >
+                          Popis
+                        </button>
+                      </>
+                    )}
+                    {canSeeHistory && (
+                      <button
+                        type="button"
+                        className="button button-small"
+                        onClick={() => setOpen({ kind: "history", variantId: variant.id })}
+                      >
+                        Istorija
+                      </button>
+                    )}
+                  </td>
+                )}
+              </tr>
+            ))}
+          </tbody>
+        </table>
       )}
-      {open && openVariant && open.kind !== "history" && (
+
+      {open?.kind === "add" && (
+        <VariantDialog
+          productId={product.id}
+          variant={null}
+          canSetStock={canChangeStock}
+          onClose={close}
+          onDone={onMessage}
+        />
+      )}
+      {open?.kind === "edit" && openVariant && (
+        <VariantDialog
+          productId={product.id}
+          variant={openVariant}
+          canSetStock={false}
+          onClose={close}
+          onDone={onMessage}
+        />
+      )}
+      {open?.kind === "threshold" && openVariant && (
+        <ThresholdDialog
+          productId={product.id}
+          variant={openVariant}
+          label={variantLabel(openVariant)}
+          onClose={close}
+          onDone={onMessage}
+        />
+      )}
+      {open?.kind === "history" && openVariant && (
+        <StockHistory variant={openVariant} label={variantLabel(openVariant)} onClose={close} />
+      )}
+      {(open?.kind === "receive" || open?.kind === "adjust") && openVariant && (
         <StockDialog
           productId={product.id}
           variant={openVariant}
           kind={open.kind}
           label={variantLabel(openVariant)}
-          onClose={() => setOpen(null)}
+          onClose={close}
           onDone={onMessage}
         />
       )}
-    </>
+    </Panel>
   );
 }
 
@@ -261,6 +319,24 @@ function Available({ variant }: { variant: Variant }) {
       {variant.available}
       {low && <span className={styles.lowLabel}> malo</span>}
     </span>
+  );
+}
+
+/** "upozorenje na 5" under the number: a button for the warehouse, plain text for the rest. */
+function Threshold({ variant, onEdit }: { variant: Variant; onEdit?: () => void }) {
+  if (variant.low_stock_threshold === null) return null;
+  const text =
+    variant.low_stock_threshold === 0 ? "upozorenje kad nestane" : `upozorenje na ${variant.low_stock_threshold}`;
+  if (!onEdit) return <span className={styles.threshold}>{text}</span>;
+  return (
+    <button
+      type="button"
+      className={`${styles.threshold} ${styles.thresholdButton}`}
+      aria-label={`Promeni upozorenje za ${variant.sku} (sada ${variant.low_stock_threshold})`}
+      onClick={onEdit}
+    >
+      {text}
+    </button>
   );
 }
 

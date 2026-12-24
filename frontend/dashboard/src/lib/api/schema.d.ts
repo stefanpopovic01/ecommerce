@@ -1567,6 +1567,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/staff/variants/{id}/threshold/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description When this variant counts as running out (the "Pri kraju" list on the panel's home page). Not logged:
+         *     no stock moves. update_fields writes only this column, so a sale or a delivery
+         *     saved at the same moment keeps its quantity.
+         */
+        post: operations["staff_variants_threshold_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2600,8 +2621,7 @@ export interface components {
             attributes?: unknown;
             weight_grams?: number | null;
             is_active?: boolean;
-            /** @default 0 */
-            stock: number;
+            stock?: number;
         };
         /** @description The customer called with a change. Send only what changes. */
         PatchedUpdateDetails: {
@@ -3157,8 +3177,7 @@ export interface components {
             attributes?: unknown;
             weight_grams?: number | null;
             is_active?: boolean;
-            /** @default 0 */
-            stock: number;
+            stock?: number;
         };
         StockMovement: {
             /** Format: uuid */
@@ -3172,6 +3191,10 @@ export interface components {
             readonly created_by: string | null;
             /** Format: date-time */
             readonly created_at: string;
+        };
+        Threshold: {
+            /** @description Warn when this many or fewer can still be sold. 0: only when sold out. */
+            low_stock_threshold: number;
         };
         TokenPair: {
             access: string;
@@ -6009,6 +6032,32 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PaginatedStockMovementList"];
+                };
+            };
+        };
+    };
+    staff_variants_threshold_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this product variant. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Threshold"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffVariant"];
                 };
             };
         };

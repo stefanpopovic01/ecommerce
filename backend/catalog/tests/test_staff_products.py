@@ -35,7 +35,8 @@ def staff_with(make_user, client_for):
 
 @pytest.fixture
 def manager(staff_with):
-    return staff_with("view_product", "add_product", "change_product")
+    # Also allowed to change stock, like an administrator: new_product() has starting stock.
+    return staff_with("view_product", "add_product", "change_product", "change_inventory")
 
 
 @pytest.fixture
@@ -185,6 +186,23 @@ def test_create_product_with_variants_inventory_and_stock_history(manager, shop)
     movement = StockMovement.objects.get(variant__sku="DUKS-M")
     assert movement.note == "Početno stanje"
     assert movement.created_by is not None                 # the staff member who created it
+
+
+def test_catalog_only_staff_cannot_create_with_starting_stock(staff_with, shop):
+    client = staff_with("view_product", "add_product", "change_product")
+    response = client.post(URL, new_product(), format="json")      # DUKS-M has 10
+    assert response.status_code == 400
+    assert "variants" in response.data
+    assert not Product.objects.filter(slug="duks").exists()
+
+
+def test_catalog_only_staff_can_create_without_stock(staff_with, shop):
+    client = staff_with("view_product", "add_product", "change_product")
+    variants = [{"sku": "DUKS-M", "price": "4490.00"}, {"sku": "DUKS-L", "price": "4490.00", "stock": 0}]
+    response = client.post(URL, new_product(variants=variants), format="json")
+    assert response.status_code == 201
+    assert {v["quantity"] for v in response.data["variants"]} == {0}
+    assert not StockMovement.objects.filter(variant__product__slug="duks").exists()
 
 
 def test_create_with_seo_fields(manager, shop):

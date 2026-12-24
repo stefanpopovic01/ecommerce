@@ -64,6 +64,15 @@
   font-size: var(--text-base);
 }
 
+/* The heading, and a button for the whole panel ("Dodaj varijantu") on its right. */
+.panelHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
 .muted {
   color: var(--color-muted);
   font-size: var(--text-sm);
@@ -162,6 +171,32 @@
 
 .lowLabel {
   font-size: var(--text-xs);
+}
+
+/* The low-stock limit, small under "Dostupno". */
+.threshold {
+  display: block;
+  margin-top: 2px;
+  color: var(--color-muted);
+  font-size: var(--text-xs);
+  font-weight: 400;
+}
+
+/* For the warehouse it opens the dialog: looks like a quiet link. */
+.thresholdButton {
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: var(--text-xs);
+  text-decoration: underline dotted;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.thresholdButton:hover {
+  color: var(--color-accent);
 }
 
 .soldOut {
@@ -310,8 +345,14 @@
 
   .table td[data-label] {
     display: grid;
+    align-content: start; /* the number on the same line in all three, with or without the limit under it */
+    justify-items: start;
     gap: 2px;
     text-align: left;
+  }
+
+  .thresholdButton {
+    margin-left: 0;
   }
 
   .table td[data-label]::before {

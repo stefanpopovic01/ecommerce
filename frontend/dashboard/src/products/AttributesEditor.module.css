@@ -1,0 +1,50 @@
+/* Name, value and remove in one row; stacked when the box is narrow (a phone, or a dialog).
+   A container query, so it follows the room it has, not the window. */
+.rows {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  container-type: inline-size;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 12rem minmax(0, 1fr) auto;
+  gap: var(--space-1) var(--space-2);
+  align-items: start;
+}
+
+/* One line to start with, growing with the text (where the browser can). */
+.value {
+  min-height: 2.5rem;
+  padding-block: var(--space-2);
+  resize: vertical;
+  field-sizing: content;
+}
+
+.row button {
+  margin-top: 0.25rem; /* centred on the inputs (2.5rem against 2rem) */
+}
+
+.error {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--color-danger);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+@container (max-width: 32rem) {
+  .row {
+    grid-template-columns: minmax(0, 1fr);
+    padding-bottom: var(--space-3);
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .row button {
+    justify-self: start;
+    margin-top: 0;
+  }
+}

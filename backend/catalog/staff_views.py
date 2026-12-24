@@ -31,6 +31,7 @@ from .staff_serializers import (
     LowStockSerializer,
     ReceiveStockSerializer,
     StockMovementSerializer,
+    ThresholdSerializer,
     IMAGE_FOLDER,
     IMAGE_FORMATS,
     ReorderImagesSerializer,
@@ -214,6 +215,23 @@ class StaffVariantViewSet(mixins.CreateModelMixin, mixins.RetrieveModelMixin,
                          user=request.user, note=serializer.validated_data["note"])
         except InsufficientStock as e:
             return Response({"quantity": [str(e)]}, status=status.HTTP_400_BAD_REQUEST)
+        return self._variant_response(variant, status.HTTP_200_OK)
+
+    @extend_schema(request=ThresholdSerializer, responses=StaffVariantSerializer)
+    @action(detail=True, methods=["post"],
+            permission_classes=[IsAdminUser, require_perm("catalog.change_inventory")])
+    def threshold(self, request, pk=None):
+        """
+        When this variant counts as running out (the "Pri kraju" list on the panel's home page). Not logged:
+        no stock moves. update_fields writes only this column, so a sale or a delivery
+        saved at the same moment keeps its quantity.
+        """
+        variant = self.get_object()
+        serializer = ThresholdSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        inventory = variant.inventory
+        inventory.low_stock_threshold = serializer.validated_data["low_stock_threshold"]
+        inventory.save(update_fields=["low_stock_threshold", "updated_at"])
         return self._variant_response(variant, status.HTTP_200_OK)
 
     @extend_schema(responses=StockMovementSerializer(many=True))
