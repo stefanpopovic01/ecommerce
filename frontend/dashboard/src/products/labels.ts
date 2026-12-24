@@ -19,3 +19,13 @@ export const STATUS_TABS: { status: ProductStatus; label: string }[] = [
 export function isProductStatus(value: string | null): value is ProductStatus {
   return value !== null && value in STATUS_LABELS;
 }
+
+/** Why stock changed (StockMovement.Reason in backend/catalog/models.py). */
+export const REASON_LABELS: Record<components["schemas"]["ReasonEnum"], string> = {
+  received: "Prijem robe",
+  sale: "Poslato kupcu",
+  reservation: "Rezervisano za porudžbinu",
+  release: "Rezervacija oslobođena",
+  return: "Vraćeno na stanje",
+  correction: "Popis",
+};

@@ -15,6 +15,7 @@
   --color-border-strong: #c9c9cf; /* inputs, so their edge is visible (WCAG asks 3:1 for controls) */
   --color-accent: #7a2840; /* wine: main buttons, links, the active menu item, focus. 9:1 on white */
   --color-accent-hover: #63203a;
+  --color-accent-soft: #f7eef1; /* behind a selected choice */
   --color-on-accent: #ffffff;
   --color-danger: #b42318;
   --color-danger-hover: #912018;

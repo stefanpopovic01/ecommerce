@@ -1,14 +1,21 @@
 import { Route, Routes } from "react-router";
 
-import { PlaceholderPage } from "../pages/PlaceholderPage";
+import { RequirePermission } from "../auth/RequirePermission";
+
+import { ProductEditPage } from "./ProductEditPage";
+import { ProductPage } from "./ProductPage";
 import { ProductsPage } from "./ProductsPage";
 
-/** Everything under /proizvodi. The product page comes in the next step. */
+/** Everything under /proizvodi. */
 export function ProductsRoutes() {
   return (
     <Routes>
       <Route index element={<ProductsPage />} />
-      <Route path=":productId" element={<PlaceholderPage title="Proizvod" />} />
+      <Route path=":productId" element={<ProductPage />} />
+      {/* The product page shows "Izmeni" only with this permission; a typed address gets the same check. */}
+      <Route element={<RequirePermission permission="catalog.change_product" />}>
+        <Route path=":productId/izmena" element={<ProductEditPage />} />
+      </Route>
     </Routes>
   );
 }

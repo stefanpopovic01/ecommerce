@@ -3,9 +3,9 @@ import { Link, useSearchParams } from "react-router";
 
 import styles from "../components/ListPage.module.css";
 import { PageHeader } from "../components/PageHeader";
-import type { components } from "../lib/api/schema";
 import { ApiError } from "../lib/api/query";
 
+import { categoryOptions } from "./categories";
 import { hasFilters, readFilters, SORTS, writeFilters, type ProductFilters, type StockFilter } from "./filters";
 import { STATUS_TABS } from "./labels";
 import { ProductsTable, ProductsTableSkeleton } from "./ProductsTable";
@@ -167,29 +167,6 @@ export function ProductsPage() {
       )}
     </>
   );
-}
-
-type Category = components["schemas"]["StaffCategory"];
-
-/**
- * Categories for the dropdown, each subcategory right under its parent and named with
- * it ("Nega lica › Serumi"), so two "Serumi" in different places can be told apart.
- */
-function categoryOptions(categories: Category[]) {
-  const byId = new Map(categories.map((category) => [category.id, category]));
-  const childrenOf = (parent: string | null) => categories.filter((category) => (category.parent ?? null) === parent);
-  const options: { id: string; label: string }[] = [];
-
-  function add(category: Category, prefix: string) {
-    const label = prefix ? `${prefix} › ${category.name}` : category.name;
-    options.push({ id: category.id, label });
-    for (const child of childrenOf(category.id)) add(child, label);
-  }
-  // Top level: no parent, or a parent that isn't in the list (shouldn't happen, but then it still shows).
-  for (const category of categories) {
-    if (!category.parent || !byId.has(category.parent)) add(category, "");
-  }
-  return options;
 }
 
 function ListError({ error, onRetry, onFirstPage }: { error: Error; onRetry: () => void; onFirstPage: () => void }) {
