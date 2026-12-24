@@ -1,0 +1,24 @@
+/* The order statuses' colour pairs, reused: green = in the shop, amber = not yet, grey = out. */
+.badge {
+  display: inline-block;
+  padding: 0.125rem var(--space-2);
+  border-radius: var(--radius);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.active {
+  background: var(--status-delivered-bg);
+  color: var(--status-delivered);
+}
+
+.draft {
+  background: var(--status-pending-bg);
+  color: var(--status-pending);
+}
+
+.archived {
+  background: var(--status-cancelled-bg);
+  color: var(--status-cancelled);
+}

@@ -13,11 +13,13 @@ import { LoginPage } from "./pages/LoginPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 import { PlaceholderPage } from "./pages/PlaceholderPage";
 import { OrdersRoutes } from "./orders/OrdersRoutes";
+import { ProductsRoutes } from "./products/ProductsRoutes";
 import { LOGIN_PATH } from "./paths";
 
 // The sections built so far; the others show a placeholder until their step.
 const BUILT: Record<string, ReactNode> = {
   "/porudzbine": <OrdersRoutes />,
+  "/proizvodi": <ProductsRoutes />,
 };
 
 export default function App() {

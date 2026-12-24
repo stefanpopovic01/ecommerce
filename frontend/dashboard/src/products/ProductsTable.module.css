@@ -1,0 +1,192 @@
+.table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.table th {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.table td {
+  padding: var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+  vertical-align: middle;
+}
+
+.row {
+  cursor: pointer;
+  transition: background-color var(--duration) var(--ease);
+}
+
+.row:hover {
+  background: var(--color-surface-hover);
+}
+
+.table .number {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+/* Photo, then the name with its category under it. */
+.product {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.thumb {
+  flex: none;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: var(--radius);
+  background: var(--color-skeleton);
+  object-fit: cover;
+}
+
+.name {
+  display: block;
+  color: var(--color-text);
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.name:hover {
+  color: var(--color-accent);
+  text-decoration: underline;
+}
+
+.category,
+.updated,
+.muted {
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+
+.category {
+  display: block;
+}
+
+.price {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.updated,
+.status {
+  white-space: nowrap;
+}
+
+.soldOut {
+  padding: 0.125rem var(--space-2);
+  border-radius: var(--radius);
+  background: var(--status-returned-bg);
+  color: var(--status-returned);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.unit {
+  display: none;
+}
+
+.skeleton {
+  border-top: 1px solid var(--color-border);
+}
+
+.skeletonRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  padding: var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.skeletonRow span {
+  height: 0.875rem;
+  border-radius: var(--radius);
+  background: var(--color-skeleton);
+  animation: pulse 1.4s ease-in-out infinite;
+}
+
+.skeletonRow .skeletonThumb {
+  width: 2.5rem;
+  height: 2.5rem;
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.5;
+  }
+}
+
+/* Phone: each product becomes a short block. Photo on the left; name and status on top,
+   price and stock below. The variant count and the date wait for the product page. */
+@media (max-width: 48rem) {
+  .table thead {
+    display: none;
+  }
+
+  .table,
+  .table tbody {
+    display: block;
+  }
+
+  .row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "product status"
+      "price stock";
+    gap: var(--space-2) var(--space-3);
+    padding: var(--space-3) 0;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .table td {
+    padding: 0;
+    border: 0;
+  }
+
+  .product {
+    grid-area: product;
+  }
+
+  .status {
+    grid-area: status;
+    text-align: right;
+  }
+
+  /* Under the name, past the photo. ".table" in front so it outranks ".table td" and
+     ".table .number" above. */
+  .table .price {
+    grid-area: price;
+    padding-left: calc(2.5rem + var(--space-3));
+    text-align: left;
+  }
+
+  .stock {
+    grid-area: stock;
+  }
+
+  .variants,
+  .updated {
+    display: none;
+  }
+
+  .unit {
+    display: inline;
+    color: var(--color-muted);
+    font-size: var(--text-sm);
+  }
+
+  .skeletonRow span:nth-child(n + 3) {
+    display: none;
+  }
+}

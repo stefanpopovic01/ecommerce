@@ -508,6 +508,8 @@ Revisit if the shop ever sells something where being a customer is itself sensit
 
 **The chart is plain HTML and CSS, not a chart library.** One series (order value per day) in one colour, so no legend; columns at most 24 px wide with rounded tops, hairline gridlines at round values ("10 hilj."). Each column is a list item labelled for screen readers ("petak, 18. decembar: 3.440,00 RSD, 1 porudžbina"); hovering or focusing it shows a tooltip, and the chart is one Tab stop with the arrow keys moving between days. "Prikaži kao tabelu" shows the same 30 days as a table, so no number is reachable only by hovering. About 175 lines we can read in full, and no dependency to keep updated; if the panel later needs zooming or many chart types, a library (Recharts or similar) would pay off.
 
+**The product list works like the order list.** `/proizvodi` keeps its filters in the address (`?status=active&pretraga=serum&kategorija=…&zalihe=rasprodato&redosled=cena&strana=2`): tabs per status, search by name or a variant's SKU, a category dropdown, stock (all, in stock, sold out), and sorting by date, name, price or stock. Sold out is its own choice because finding what ran out is the common need, and the API already filters for it (`in_stock=false`). The price is a range when variants cost differently, and only active variants count. Subcategories are named with their parent in the dropdown ("Nega lica › Serumi"), so two with the same name can be told apart. The two lists share their page styles (`src/components/ListPage.module.css`) but each has its own filters file: their fields differ, and two short files read more easily than one generic helper.
+
 ## Deployment notes
 
 - Deploy only a commit with a green CI check (the repository's Actions tab).

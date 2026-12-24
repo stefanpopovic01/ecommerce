@@ -6,7 +6,7 @@ import { ApiError } from "../lib/api/query";
 
 import { hasFilters, readFilters, writeFilters, type OrderFilters } from "./filters";
 import { STATUS_TABS } from "./labels";
-import styles from "./OrdersPage.module.css";
+import styles from "../components/ListPage.module.css";
 import { OrdersTable, OrdersTableSkeleton } from "./OrdersTable";
 import { useOrders, useOrderSummary } from "./queries";
 

@@ -1,3 +1,5 @@
+/* The list pages (orders, products): tabs, the filter row, empty and error states, paging. */
+
 /* Tabs: one line; on a narrow screen it scrolls sideways instead of wrapping. */
 .tabs {
   display: flex;
