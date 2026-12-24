@@ -671,6 +671,23 @@ export interface paths {
         patch: operations["staff_categories_partial_update"];
         trace?: never;
     };
+    "/api/staff/categories/reorder/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Set the order of one level (a parent's subcategories, or the top level). */
+        post: operations["staff_categories_reorder_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/staff/collections/": {
         parameters: {
             query?: never;
@@ -2800,6 +2817,15 @@ export interface components {
             password: string;
             phone?: string;
         };
+        ReorderCategories: {
+            /**
+             * Format: uuid
+             * @description The level being reordered: its parent's id, or null for the top level.
+             */
+            parent: string | null;
+            /** @description Every category at that level, in the new order. */
+            category_ids: string[];
+        };
         ReorderImages: {
             /** Format: uuid */
             product: string;
@@ -4433,6 +4459,29 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StaffCategory"];
+                };
+            };
+        };
+    };
+    staff_categories_reorder_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReorderCategories"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffCategory"][];
                 };
             };
         };

@@ -15,6 +15,7 @@ import { PlaceholderPage } from "./pages/PlaceholderPage";
 import { OrdersRoutes } from "./orders/OrdersRoutes";
 import { ProductsRoutes } from "./products/ProductsRoutes";
 import { StockPage } from "./stock/StockPage";
+import { CategoriesPage } from "./categories/CategoriesPage";
 import { LOGIN_PATH } from "./paths";
 
 // The sections built so far; the others show a placeholder until their step.
@@ -22,6 +23,7 @@ const BUILT: Record<string, ReactNode> = {
   "/porudzbine": <OrdersRoutes />,
   "/proizvodi": <ProductsRoutes />,
   "/zalihe": <StockPage />,
+  "/kategorije": <CategoriesPage />,
 };
 
 export default function App() {

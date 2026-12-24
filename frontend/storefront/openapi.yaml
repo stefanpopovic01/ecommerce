@@ -1051,6 +1051,30 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/staff/categories/reorder/:
+    post:
+      operationId: staff_categories_reorder_create
+      description: Set the order of one level (a parent's subcategories, or the top
+        level).
+      tags:
+      - staff
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReorderCategories'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/StaffCategory'
+          description: ''
   /api/staff/collections/:
     get:
       operationId: staff_collections_list
@@ -5430,6 +5454,24 @@ components:
       - first_name
       - last_name
       - password
+    ReorderCategories:
+      type: object
+      properties:
+        parent:
+          type: string
+          format: uuid
+          nullable: true
+          description: 'The level being reordered: its parent''s id, or null for the
+            top level.'
+        category_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          description: Every category at that level, in the new order.
+      required:
+      - category_ids
+      - parent
     ReorderImages:
       type: object
       properties:

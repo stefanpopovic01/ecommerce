@@ -79,6 +79,28 @@ class StaffCategorySerializer(serializers.ModelSerializer):
         return attrs
 
 
+class ReorderCategoriesSerializer(serializers.Serializer):
+    parent = serializers.PrimaryKeyRelatedField(
+        queryset=Category.objects.all(), allow_null=True,
+        help_text="The level being reordered: its parent's id, or null for the top level.",
+    )
+    category_ids = serializers.ListField(
+        child=serializers.UUIDField(), allow_empty=False,
+        help_text="Every category at that level, in the new order.",
+    )
+
+    def validate(self, attrs):
+        # All of the level, each once: a partial list would leave the rest with old numbers
+        # that could tie with the new ones.
+        current = set(Category.objects.filter(parent=attrs["parent"]).values_list("id", flat=True))
+        sent = attrs["category_ids"]
+        if len(sent) != len(set(sent)) or set(sent) != current:
+            raise serializers.ValidationError(
+                {"category_ids": "Send every category at this level exactly once, in the new order."}
+            )
+        return attrs
+
+
 # --- Products ---------------------------------------------------------------
 
 class StaffCategoryRefSerializer(serializers.ModelSerializer):

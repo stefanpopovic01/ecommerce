@@ -55,3 +55,8 @@ export function formatLongDay(day: string | Date) {
 export function formatOrderCount(count: number) {
   return `${count} ${plural.select(count) === "few" ? "porudžbine" : "porudžbina"}`;
 }
+
+/** 1 -> "1 proizvod", 3 -> "3 proizvoda", 5 -> "5 proizvoda", 21 -> "21 proizvod" */
+export function formatProductCount(count: number) {
+  return `${count} ${plural.select(count) === "one" ? "proizvod" : "proizvoda"}`;
+}

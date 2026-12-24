@@ -20,6 +20,7 @@ from .filters import StaffProductFilter, StaffStockFilter
 from .inventory import InsufficientStock, adjust_stock, receive_stock
 from .models import Category, Collection, CollectionProduct, Product, ProductImage, ProductVariant, StockMovement
 from .staff_serializers import (
+    ReorderCategoriesSerializer,
     StaffCategorySerializer,
     StaffProductCreateSerializer,
     StaffProductDetailSerializer,
@@ -79,6 +80,31 @@ class StaffCategoryViewSet(viewsets.ModelViewSet):
 
         category.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+    @extend_schema(request=ReorderCategoriesSerializer, responses=StaffCategorySerializer(many=True))
+    @action(detail=False, methods=["post"],
+            permission_classes=[IsAdminUser, require_perm("catalog.change_category")])
+    def reorder(self, request):
+        """Set the order of one level (a parent's subcategories, or the top level)."""
+        serializer = ReorderCategoriesSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        ids = serializer.validated_data["category_ids"]
+
+        # One transaction: either the whole level gets its new numbers, or none of it does.
+        with transaction.atomic():
+            categories = {category.pk: category for category in Category.objects.filter(pk__in=ids)}
+            if len(categories) != len(ids):
+                # One was deleted after the check above: someone else is editing this level.
+                return Response(
+                    {"category_ids": ["Send every category at this level exactly once, in the new order."]},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            for position, category_id in enumerate(ids):
+                categories[category_id].sort_order = position
+            Category.objects.bulk_update(categories.values(), ["sort_order"])
+
+        # The whole list, like GET, so the dashboard can replace what it has.
+        return Response(StaffCategorySerializer(self.get_queryset(), many=True).data)
 
 
 # --- Products ---------------------------------------------------------------

@@ -217,3 +217,57 @@ def test_delete_with_products_is_refused(manager, tree):
     response = manager.delete(detail(tree["shirts"]))
     assert response.status_code == 400
     assert Product.objects.get(slug="majica").category == tree["shirts"]
+
+# --- Reordering -------------------------------------------------------------
+
+REORDER = f"{URL}reorder/"
+
+
+def order_of(*categories):
+    for category in categories:
+        category.refresh_from_db()
+    return [category.sort_order for category in categories]
+
+
+def test_reorder_needs_change_permission(staff_with, tree):
+    viewer = staff_with("view_category", "add_category")
+    body = {"parent": str(tree["men"].pk), "category_ids": [str(tree["shoes"].pk), str(tree["shirts"].pk)]}
+    assert viewer.post(REORDER, body, format="json").status_code == 403
+
+
+def test_reorder_subcategories(manager, tree):
+    body = {"parent": str(tree["men"].pk), "category_ids": [str(tree["shoes"].pk), str(tree["shirts"].pk)]}
+    response = manager.post(REORDER, body, format="json")
+    assert response.status_code == 200
+    assert order_of(tree["shoes"], tree["shirts"]) == [0, 1]
+    # The answer is the whole list in the new order, like GET.
+    names = [category["name"] for category in response.data]
+    assert names.index("Patike") < names.index("Majice")
+    assert len(names) == 4
+
+
+def test_reorder_top_level_with_equal_numbers(manager, tree):
+    # Two categories with the same number: swapping numbers would do nothing; reorder renumbers.
+    Category.objects.filter(pk=tree["women"].pk).update(sort_order=0)
+    body = {"parent": None, "category_ids": [str(tree["women"].pk), str(tree["men"].pk)]}
+    assert manager.post(REORDER, body, format="json").status_code == 200
+    assert order_of(tree["women"], tree["men"]) == [0, 1]
+
+
+def test_reorder_must_send_the_whole_level(manager, tree):
+    body = {"parent": str(tree["men"].pk), "category_ids": [str(tree["shoes"].pk)]}
+    response = manager.post(REORDER, body, format="json")
+    assert response.status_code == 400
+    assert "category_ids" in response.data
+
+
+def test_reorder_refuses_categories_from_another_level(manager, tree):
+    body = {"parent": None, "category_ids": [str(tree["men"].pk), str(tree["women"].pk), str(tree["shirts"].pk)]}
+    assert manager.post(REORDER, body, format="json").status_code == 400
+
+
+def test_reorder_refuses_duplicates(manager, tree):
+    ids = [str(tree["shoes"].pk), str(tree["shirts"].pk), str(tree["shoes"].pk)]
+    body = {"parent": str(tree["men"].pk), "category_ids": ids}
+    assert manager.post(REORDER, body, format="json").status_code == 400
+    assert order_of(tree["shirts"], tree["shoes"]) == [0, 0]

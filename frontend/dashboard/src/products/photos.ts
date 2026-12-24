@@ -27,10 +27,10 @@ export async function getUploadSignature() {
 }
 
 /**
- * Upload one photo: the file goes straight to Cloudinary (never through our server), then
- * the API attaches what Cloudinary stored to the product, at the end of its gallery.
+ * Send one file straight to Cloudinary (never through our server) and return the id it was
+ * stored under ("products/abc123"). Product photos and category pictures both use it.
  */
-export async function addPhoto(productId: string, file: File, signature: UploadSignature) {
+export async function uploadToCloudinary(file: File, signature: UploadSignature) {
   const form = new FormData();
   form.append("file", file);
   form.append("api_key", signature.api_key);
@@ -47,6 +47,15 @@ export async function addPhoto(productId: string, file: File, signature: UploadS
   }
   if (!uploaded.ok) throw new Error("Cloudinary nije prihvatio fajl. Proverite da je fotografija JPG, PNG ili WebP.");
   const { public_id: publicId } = (await uploaded.json()) as { public_id: string };
+  return publicId;
+}
+
+/**
+ * Upload one photo to Cloudinary, then let the API attach what Cloudinary stored to the
+ * product, at the end of its gallery.
+ */
+export async function addPhoto(productId: string, file: File, signature: UploadSignature) {
+  const publicId = await uploadToCloudinary(file, signature);
 
   const { data, response } = await api.POST("/api/staff/images/", {
     // The schema uses one type for the request and the answer, so it lists id and
