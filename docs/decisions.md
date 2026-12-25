@@ -572,6 +572,16 @@ Times in the form are `datetime-local` inputs, read in the browser's time zone a
 
 Editing sends only the fields that changed, like the product form. "Predloži" makes an 8-character code from `crypto.getRandomValues`, with no 0/O or 1/I/L, so a code copied from a flyer can't be mistyped.
 
+### Panel: shipping methods
+
+`/dostava` is one page with a dialog, not a list and separate pages: a shop has two or three methods, and each has only a few fields. The list is in checkout's order, set with ↑↓ through `POST /api/staff/shipping-methods/reorder/` (the same pattern as categories and collections: every id once, one transaction, the whole list back).
+
+There's still no delete. Old orders point at their method (`PROTECT`), so a method that's no longer offered is switched off; it keeps its place on the list. Because every order needs a method, the panel guards against stopping checkout by accident: switching off the last active method asks first, and when none is active the page says, in red, that customers can't order.
+
+The courier choice comes from `GET .../couriers/` and shows only when there is more than one. Today there's only "manual", so staff don't see a dropdown of one. When a courier integration is added for a client, it's registered in `shipping/couriers.py` and the choice appears without a panel change.
+
+The delivery time needs both numbers or neither, because checkout shows it only with both: a method with only "od 2" would look fine in the panel and show nothing to customers. The panel writes the time the way checkout does ("2–3 radna dana"), so staff see what customers see.
+
 ## Deployment notes
 
 - Deploy only a commit with a green CI check (the repository's Actions tab).

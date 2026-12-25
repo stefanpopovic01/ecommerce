@@ -43,3 +43,23 @@ class StaffShippingMethodSerializer(serializers.ModelSerializer):
         if low is not None and high is not None and low > high:
             raise serializers.ValidationError({"estimated_days_max": "Must be at least estimated_days_min."})
         return attrs
+
+class ReorderShippingMethodsSerializer(serializers.Serializer):
+    method_ids = serializers.ListField(
+        child=serializers.UUIDField(), allow_empty=False,
+        help_text="Every shipping method, switched-off ones included, in the new order.",
+    )
+
+    def validate_method_ids(self, ids):
+        # All of them, each once: a partial list would leave the rest with old numbers
+        # that could tie with the new ones.
+        current = set(ShippingMethod.objects.values_list("id", flat=True))
+        if len(ids) != len(set(ids)) or set(ids) != current:
+            raise serializers.ValidationError("Send every shipping method exactly once, in the new order.")
+        return ids
+
+
+class CourierSerializer(serializers.Serializer):
+    """A courier this shop can use for a shipping method."""
+    code = serializers.CharField()
+    name = serializers.CharField()

@@ -2388,6 +2388,47 @@ paths:
               schema:
                 $ref: '#/components/schemas/StaffShippingMethod'
           description: ''
+  /api/staff/shipping-methods/couriers/:
+    get:
+      operationId: staff_shipping_methods_couriers_list
+      description: The couriers this deployment has, for the method form. Only "manual"
+        until one is integrated.
+      tags:
+      - staff
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Courier'
+          description: ''
+  /api/staff/shipping-methods/reorder/:
+    post:
+      operationId: staff_shipping_methods_reorder_create
+      description: 'Set the order of all methods: checkout lists them in this order.'
+      tags:
+      - staff
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReorderShippingMethods'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/StaffShippingMethod'
+          description: ''
   /api/staff/stock/:
     get:
       operationId: staff_stock_list
@@ -3939,6 +3980,17 @@ components:
         * `YE` - Yemen
         * `ZM` - Zambia
         * `ZW` - Zimbabwe
+    Courier:
+      type: object
+      description: A courier this shop can use for a shipping method.
+      properties:
+        code:
+          type: string
+        name:
+          type: string
+      required:
+      - code
+      - name
     CourierEnum:
       enum:
       - manual
@@ -5527,6 +5579,18 @@ components:
       required:
       - image_ids
       - product
+    ReorderShippingMethods:
+      type: object
+      properties:
+        method_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          description: Every shipping method, switched-off ones included, in the new
+            order.
+      required:
+      - method_ids
     RequiredNote:
       type: object
       properties:

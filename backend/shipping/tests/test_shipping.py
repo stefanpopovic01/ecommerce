@@ -179,3 +179,45 @@ def test_model_rejects_unknown_courier():
     method = ShippingMethod(name="X", price=Decimal("1"), courier="dhl")
     with pytest.raises(ValidationError):
         method.full_clean()
+
+# --- Order (the panel's ↑↓) -----------------------------------------------------
+
+def test_reorder_sets_the_order_checkout_shows(methods, staff_with):
+    new_order = [methods["pickup"].pk, methods["old"].pk, methods["address"].pk]
+    response = staff_with("change_shippingmethod").post(
+        f"{STAFF}reorder/", {"method_ids": [str(pk) for pk in new_order]}, format="json")
+    assert response.status_code == 200, response.data
+    # The answer is the whole list in the new order, switched-off ones included.
+    assert [row["id"] for row in response.data] == [str(pk) for pk in new_order]
+    assert [row["sort_order"] for row in response.data] == [0, 1, 2]
+    public = APIClient().get(PUBLIC).data
+    assert [row["name"] for row in public] == ["Lično preuzimanje", "Dostava na adresu"]
+
+
+@pytest.mark.parametrize("pick", [
+    lambda m: [m["pickup"].pk, m["address"].pk],                        # one missing
+    lambda m: [m["pickup"].pk, m["address"].pk, m["address"].pk],       # one twice
+])
+def test_reorder_needs_every_method_once(methods, staff_with, pick):
+    response = staff_with("change_shippingmethod").post(
+        f"{STAFF}reorder/", {"method_ids": [str(pk) for pk in pick(methods)]}, format="json")
+    assert response.status_code == 400 and "method_ids" in response.data
+    assert list(ShippingMethod.objects.order_by("sort_order").values_list("sort_order", flat=True)) == [0, 1, 2]
+
+
+def test_reorder_needs_change_permission(methods, staff_with):
+    ids = [str(m.pk) for m in methods.values()]
+    assert staff_with("view_shippingmethod").post(f"{STAFF}reorder/", {"method_ids": ids},
+                                                  format="json").status_code == 403
+
+
+# --- Couriers ---------------------------------------------------------------------
+
+def test_couriers_lists_the_manual_one(staff_with):
+    response = staff_with("view_shippingmethod").get(f"{STAFF}couriers/")
+    assert response.status_code == 200
+    assert [row["code"] for row in response.data] == ["manual"]
+
+
+def test_couriers_needs_view_permission(staff_with):
+    assert staff_with().get(f"{STAFF}couriers/").status_code == 403

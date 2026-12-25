@@ -18,6 +18,7 @@ import { StockPage } from "./stock/StockPage";
 import { CategoriesPage } from "./categories/CategoriesPage";
 import { CollectionsRoutes } from "./collections/CollectionsRoutes";
 import { DiscountsRoutes } from "./discounts/DiscountsRoutes";
+import { ShippingPage } from "./shipping/ShippingPage";
 import { LOGIN_PATH } from "./paths";
 
 // The sections built so far; the others show a placeholder until their step.
@@ -28,6 +29,7 @@ const BUILT: Record<string, ReactNode> = {
   "/kategorije": <CategoriesPage />,
   "/kolekcije": <CollectionsRoutes />,
   "/popusti": <DiscountsRoutes />,
+  "/dostava": <ShippingPage />,
 };
 
 export default function App() {

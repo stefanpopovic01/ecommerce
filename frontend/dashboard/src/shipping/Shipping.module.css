@@ -1,0 +1,212 @@
+/* Dostava: the list of methods and the method dialog's own bits. The result message comes
+   from the product page, the dialog's form classes from Modal.module.css. */
+
+.note {
+  margin: calc(-1 * var(--space-3)) 0 var(--space-4);
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+
+/* No active method: checkout is stopped. Loud on purpose. */
+.alarm {
+  margin: 0 0 var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-danger);
+  border-radius: var(--radius);
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+  font-weight: 600;
+}
+
+.inlineError {
+  margin: calc(-1 * var(--space-2)) 0 var(--space-5);
+}
+
+.muted {
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+  font-weight: 400;
+}
+
+/* --- The list ---------------------------------------------------------------------- */
+
+.list {
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  list-style: none;
+}
+
+/* What it is | what it costs | buttons. */
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 12rem auto;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--color-border);
+}
+
+.row:first-child {
+  border-top: 0;
+}
+
+/* Switched off: still listed (it keeps its place), but clearly out of checkout. */
+.off .name,
+.off .price {
+  color: var(--color-muted);
+}
+
+.main {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: 700;
+}
+
+.facts {
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+
+.facts:empty {
+  display: none;
+}
+
+.price {
+  display: grid;
+  gap: 2px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.mark {
+  padding: 0.125rem var(--space-2);
+  border-radius: 999px;
+  background: var(--status-cancelled-bg);
+  color: var(--status-cancelled);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.moves {
+  display: flex;
+  gap: var(--space-1);
+}
+
+.moves button {
+  min-width: 2rem;
+  justify-content: center;
+}
+
+/* --- The dialog ---------------------------------------------------------------------- */
+
+.twoFields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start; /* without it the shorter field stretches, and its input slides down */
+  gap: var(--space-4);
+}
+
+/* A number with its unit after it: "450 RSD". */
+.withUnit {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.withUnit input {
+  flex: 1;
+  min-width: 0;
+  text-align: right;
+}
+
+.unit {
+  color: var(--color-muted);
+  font-weight: 600;
+}
+
+.days {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.days legend {
+  margin-bottom: var(--space-2);
+  padding: 0;
+}
+
+/* --- Loading ------------------------------------------------------------------------- */
+
+.skeleton {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+}
+
+.skeletonRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  padding: var(--space-4);
+  border-top: 1px solid var(--color-border);
+}
+
+.skeletonRow:first-child {
+  border-top: 0;
+}
+
+.skeletonRow span {
+  height: 0.875rem;
+  border-radius: var(--radius);
+  background: var(--color-skeleton);
+  animation: pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.5;
+  }
+}
+
+/* Tablet and phone: the price moves beside the name, the buttons go below. */
+@media (max-width: 48rem) {
+  .row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--space-2) var(--space-3);
+  }
+
+  .price {
+    align-self: start;
+  }
+
+  .actions {
+    grid-column: 1 / -1;
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 30rem) {
+  .twoFields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
