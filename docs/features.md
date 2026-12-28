@@ -8,7 +8,7 @@ What the shop does today, built and tested. It has three parts:
 
 How things are built, and why, is in `decisions.md`.
 
-# Backend
+# Backend  
 
 ## 1. Product Catalog
 - Product listing (name, description, images, price, SKU)
